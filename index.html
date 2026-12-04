@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HeyARI — 멀티 계좌 자동매매 · AI 자동화 데모</title>
+<meta name="description" content="4개 계좌를 한 시스템에서 운용하는 자동매매 플랫폼 HeyARI의 실행 모니터링·전략 검증·장애 대응 데모. 샘플 데이터와 배수 기준으로만 구성했습니다.">
+<style>
+:root{
+  --bg:#F4F7FA; --card:#FFFFFF; --ink:#1B2430; --navy:#173A5E; --navy2:#22496F;
+  --mut:#5C6773; --mut2:#8A95A3; --line:#DCE4EC; --line2:#EAF0F6;
+  --acc:#3B6FB6; --acc-soft:#E7EFF9;
+  --ok:#0F9D74; --ok-soft:#E4F5EF;
+  --warn:#C8862A; --warn-soft:#FBF1DF;
+  --bad:#C94F4A; --bad-soft:#FBEAE9;
+  --shadow:0 1px 2px rgba(23,58,94,.06),0 8px 24px rgba(23,58,94,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Roboto,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 72px}
+a{color:var(--acc)}
+h1,h2,h3,h4{margin:0;line-height:1.3}
+.mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+
+/* ── top bar ── */
+.top{background:linear-gradient(180deg,#112B47 0%,#173A5E 100%);color:#EAF1F8;padding:26px 0 0}
+.top .wrap{padding-bottom:0}
+.brand{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:25px;letter-spacing:-.02em}
+.logo .mark{width:30px;height:30px;border-radius:9px;background:#EAF1F8;color:#173A5E;display:grid;place-items:center;font-size:15px;font-weight:900}
+.brand .sub{color:#A9BDD2;font-size:13.5px;padding-bottom:3px}
+.pill{font-size:11.5px;font-weight:700;letter-spacing:.04em;padding:3px 9px;border-radius:99px;
+  background:rgba(234,241,248,.12);border:1px solid rgba(234,241,248,.28);color:#DCE8F4}
+.hash{margin:14px 0 0;color:#B9CBDB;font-size:13px}
+.top .links{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.top .links a{color:#DCE8F4;text-decoration:none;font-size:12.5px;border:1px solid rgba(220,232,244,.28);
+  padding:5px 11px;border-radius:8px;transition:.15s}
+.top .links a:hover{background:rgba(234,241,248,.12)}
+
+/* ── tabs ── */
+nav.tabs{position:sticky;top:0;z-index:20;background:rgba(244,247,250,.92);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);margin-bottom:26px}
+nav.tabs .wrap{display:flex;gap:4px;padding:8px 20px;overflow-x:auto;scrollbar-width:none}
+nav.tabs .wrap::-webkit-scrollbar{display:none}
+.tab{appearance:none;border:0;background:transparent;white-space:nowrap;cursor:pointer;
+  font:inherit;font-size:13.5px;font-weight:700;color:var(--mut);padding:9px 14px;border-radius:9px;
+  display:flex;align-items:center;gap:8px;transition:.15s}
+.tab .no{font-size:10.5px;font-weight:800;color:var(--mut2);letter-spacing:.06em}
+.tab:hover{background:#EAF0F6;color:var(--navy)}
+.tab[aria-selected="true"]{background:var(--navy);color:#fff}
+.tab[aria-selected="true"] .no{color:#9FBBD6}
+
+.panel{display:none;animation:fade .25s ease}
+.panel.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ── generic ── */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.pad{padding:20px}
+.sec-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 12px}
+.sec-head h2{font-size:17.5px;color:var(--navy);letter-spacing:-.01em}
+.sec-head .hint{font-size:12.5px;color:var(--mut)}
+.lead{color:var(--mut);font-size:14px;margin:0 0 18px}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--acc);text-transform:uppercase;margin-bottom:6px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;
+  padding:2px 8px;border-radius:99px;background:var(--acc-soft);color:var(--navy2)}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.bad{background:var(--bad-soft);color:var(--bad)}
+.badge.gray{background:#EFF2F6;color:var(--mut)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.btn{appearance:none;cursor:pointer;font:inherit;font-size:13px;font-weight:700;color:var(--navy);
+  background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 14px;transition:.15s;
+  display:inline-flex;align-items:center;gap:7px}
+.btn:hover{border-color:#B9C9DA;background:#F8FAFC}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.primary:hover{background:#1F4A76}
+.btn.ghost{border-color:transparent;background:#EFF3F8}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.spread{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.note{font-size:12px;color:var(--mut2);line-height:1.55}
+hr.sep{border:0;border-top:1px solid var(--line2);margin:18px 0}
+
+/* ── KPI ── */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px 16px;box-shadow:var(--shadow)}
+.kpi .v{font-size:26px;font-weight:800;color:var(--navy);letter-spacing:-.02em;line-height:1.15}
+.kpi .v small{font-size:13px;font-weight:700;color:var(--mut);margin-left:2px}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:4px}
+
+/* ── banner ── */
+.banner{display:flex;gap:12px;align-items:flex-start;border-radius:13px;padding:14px 16px;
+  border:1px solid var(--line);background:#fff;box-shadow:var(--shadow);margin-bottom:18px;transition:.2s}
+.banner .icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:17px;flex:none;
+  background:var(--ok-soft);color:var(--ok)}
+.banner .t{font-weight:800;font-size:14.5px;color:var(--navy)}
+.banner .d{font-size:12.5px;color:var(--mut);margin-top:2px}
+.banner.warn{border-color:#EAD3AC;background:#FEFAF3}
+.banner.warn .icon{background:var(--warn-soft);color:var(--warn)}
+.banner.warn .t{color:#8A5A14}
+
+/* ── accounts ── */
+.accs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.acc{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;gap:9px}
+.acc .nm{font-weight:800;font-size:14.5px;color:var(--navy);display:flex;justify-content:space-between;align-items:center;gap:6px}
+.acc .mk{font-size:11px;color:var(--mut2);font-weight:600}
+.acc .role{font-size:12.5px;color:var(--mut);min-height:34px}
+.acc .meta{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut2);border-top:1px dashed var(--line);padding-top:8px}
+.acc .meta b{color:var(--navy2);font-weight:700}
+
+/* ── table ── */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line2);white-space:nowrap}
+th{font-size:11.5px;letter-spacing:.03em;color:var(--mut);background:#F8FAFC;font-weight:800;
+  position:sticky;top:0;border-bottom:1px solid var(--line)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#FAFCFE}
+tr.hl td{background:#F2F8FF}
+tr.hl:hover td{background:#EAF4FF}
+.up{color:var(--ok);font-weight:700}
+.down{color:var(--bad);font-weight:700}
+.mutc{color:var(--mut)}
+
+/* ── reconciler ── */
+.reco{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-bottom:20px}
+.log{background:#101B29;border-radius:12px;padding:14px 15px;color:#C7D4E2;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12px;line-height:1.75;min-height:232px;max-height:300px;overflow:auto}
+.log .ln{display:flex;gap:8px;white-space:pre-wrap}
+.log .ts{color:#6C8299;flex:none}
+.log .ok{color:#5FD3A6}
+.log .warn{color:#F0BD6B}
+.log .bad{color:#F08A85}
+.log .dim{color:#7E93A8}
+.log .head{color:#8FB2D4;font-weight:700}
+
+/* ── safety cards ── */
+.safes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.safe{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;gap:10px}
+.safe h4{font-size:13.5px;color:var(--navy)}
+.safe p{margin:0;font-size:12.5px;color:var(--mut);flex:1}
+.safe .res{font-size:12px;color:var(--ok);font-weight:700;min-height:18px}
+.safe .steps{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--mut);line-height:1.7;
+  background:#F7F9FC;border-radius:8px;padding:8px 10px;min-height:0;display:none}
+.safe.run .steps{display:block}
+
+/* ── charts ── */
+.chart-box{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px 16px 8px;box-shadow:var(--shadow)}
+.chart-box svg{display:block;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;color:var(--mut);padding:8px 2px 6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{appearance:none;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;color:var(--mut);
+  background:#fff;border:1px solid var(--line);border-radius:99px;padding:6px 13px;transition:.15s}
+.chip:hover{border-color:#B9C9DA;color:var(--navy)}
+.chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+
+/* ── cases ── */
+.case{background:#fff;border:1px solid var(--line);border-left:3px solid var(--navy);border-radius:12px;
+  padding:18px 20px;box-shadow:var(--shadow);margin-bottom:14px}
+.case h3{font-size:15.5px;color:var(--navy);display:flex;gap:10px;align-items:baseline}
+.case h3 .n{font-size:12px;color:var(--acc);font-weight:800;letter-spacing:.08em}
+.case .tags{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 12px}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:6px}
+.step{border:1px solid var(--line);border-radius:10px;padding:10px 11px;background:#FBFCFE;cursor:pointer;
+  transition:.18s;position:relative;min-height:96px}
+.step .k{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--mut2);margin-bottom:3px}
+.step .s{font-size:12px;color:var(--mut);line-height:1.5}
+.step.done{border-color:#BBD6EA;background:#F3F9FE}
+.step.done .s{color:var(--ink)}
+.step .arrow{position:absolute;right:-9px;top:50%;transform:translateY(-50%);color:#C6D5E3;font-size:12px;z-index:1}
+.step:last-child .arrow{display:none}
+.step .btn-mini{display:none;margin-top:6px;font-size:11px;font-weight:800;color:var(--acc);background:none;border:0;padding:0;cursor:pointer}
+.flow.all .step .btn-mini{display:none}
+.flow .step:not(.done) .btn-mini{display:block}
+
+/* ── agent ── */
+.agent{display:grid;grid-template-columns:1.05fr 1fr;gap:14px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#F7F9FC;border:1px solid var(--line2);border-radius:11px;padding:13px 14px}
+.stat .v{font-size:22px;font-weight:800;color:var(--navy);letter-spacing:-.02em}
+.stat .l{font-size:11.5px;color:var(--mut);margin-top:2px}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{position:relative;padding:0 0 16px 22px;border-left:2px solid var(--line);margin-left:4px}
+.tl li:last-child{padding-bottom:0;border-left-color:transparent}
+.tl li:last-child::before{border-color:var(--navy)}
+.tl li::before{content:"";position:absolute;left:-6px;top:3px;width:10px;height:10px;border-radius:50%;
+  background:#fff;border:2px solid var(--acc)}
+.tl .yr{font-size:11.5px;font-weight:800;color:var(--acc);letter-spacing:.03em}
+.tl .tt{font-size:13.5px;font-weight:700;color:var(--navy);margin:1px 0 2px}
+.tl .dd{font-size:12.5px;color:var(--mut);line-height:1.55}
+
+/* ── footer ── */
+footer{border-top:1px solid var(--line);margin-top:36px;padding:22px 0 8px;color:var(--mut2);font-size:12px;line-height:1.7}
+footer b{color:var(--mut)}
+
+@media (max-width:900px){
+  .kpis,.accs{grid-template-columns:repeat(2,1fr)}
+  .reco,.agent{grid-template-columns:1fr}
+  .safes{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr 1fr}
+  .step .arrow{display:none}
+}
+@media (max-width:560px){
+  body{font-size:14px}
+  .wrap{padding:0 14px 56px}
+  .kpis{grid-template-columns:1fr 1fr}
+  .accs{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr}
+  .brand .sub{font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"><span class="mark">H</span>HeyARI</div>
+      <div class="sub">멀티 계좌 자동매매 · AI 자동화 포트폴리오</div>
+      <span class="pill">LIVE DEMO · 샘플 데이터</span>
+    </div>
+    <p class="hash">4개 계좌 · 7개 무인 프로세스 · cron 489줄. 금액은 모두 <b style="color:#EAF1F8">배수(1x)·비율(%)</b> 기준이며, 실제 계좌 정보·금액·키는 포함하지 않았습니다.</p>
+    <div class="links">
+      <a href="#tab-1" data-goto="1">실행 모니터링</a>
+      <a href="#tab-2" data-goto="2">전략 검증 OOS</a>
+      <a href="#tab-3" data-goto="3">문제 해결 &amp; AI 에이전트</a>
+      <a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener">GitHub 저장소 ↗</a>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="데모 섹션">
+  <div class="wrap" role="tablist">
+    <button class="tab" id="t1" role="tab" aria-selected="true" aria-controls="tab-1" data-tab="1"><span class="no">01</span>실행 모니터링</button>
+    <button class="tab" id="t2" role="tab" aria-selected="false" aria-controls="tab-2" data-tab="2"><span class="no">02</span>전략 검증 · OOS</button>
+    <button class="tab" id="t3" role="tab" aria-selected="false" aria-controls="tab-3" data-tab="3"><span class="no">03</span>문제 해결 · AI 에이전트</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<!-- ══════════════ TAB 1 ══════════════ -->
+<section class="panel on" id="tab-1" role="tabpanel" aria-labelledby="t1">
+  <div class="sec-head">
+    <div>
+      <div class="eyebrow">01 · Operations</div>
+      <h2>실행 모니터링 대시보드</h2>
+    </div>
+    <span class="badge gray">샘플 모드 · 실시간 아님</span>
+  </div>
+  <p class="lead">한 시스템이 서로 다른 4개 시장의 봇을 같은 규칙으로 감시합니다. 이 화면은 실제 운영 화면의 <b>구조</b>를 그대로 옮긴 샘플이며, 수치는 배수·비율만 씁니다.</p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="v">7<small>개</small></div><div class="l">무인 실행 프로세스 (봇 6 + 파킹 1)</div></div>
+    <div class="kpi"><div class="v">4<small>곳</small></div><div class="l">거래소·증권사 API 연동</div></div>
+    <div class="kpi"><div class="v">489<small>줄</small></div><div class="l">cron 스케줄 (2026.12 기준)</div></div>
+    <div class="kpi"><div class="v">매시<small> :05</small></div><div class="l">실잔고 ↔ 봇 장부 대조</div></div>
+  </div>
+
+  <div class="banner" id="recoBanner">
+    <div class="icon" id="recoIcon">✓</div>
+    <div>
+      <div class="t" id="recoTitle">전 계좌 장부 일치 — 마지막 대조 14:05</div>
+      <div class="d" id="recoDesc">4개 계좌의 실잔고와 봇 장부가 모두 일치합니다. 불일치 0건.</div>
+    </div>
+  </div>
+
+  <div class="accs">
+    <article class="acc">
+      <div class="nm">업비트 <span class="badge ok"><i class="dot"></i>가동</span></div>
+      <div class="mk">코인 · 24시간</div>
+      <div class="role">롱 코어 2전략 · 15분 신호</div>
+      <div class="meta"><span>다음 실행 <b>14:15</b></span><span>대조 <b>일치</b></span></div>
+    </article>
+    <article class="acc">
+      <div class="nm">바이비트 <span class="badge ok"><i class="dot"></i>가동</span></div>
+      <div class="mk">코인 파생 · 24시간</div>
+      <div class="role">롱 1.8x + 숏 오버레이 0.5x</div>
+      <div class="meta"><span>다음 실행 <b>09:10</b></span><span>대조 <b>일치</b></span></div>
+    </article>
+    <article class="acc">
+      <div class="nm">키움증권 <span class="badge ok"><i class="dot"></i>가동</span></div>
+      <div class="mk">국내장 09:00–15:30</div>
+      <div class="role">자사주·모멘텀 · 장중 감시</div>
+      <div class="meta"><span>다음 실행 <b>15:20</b></span><span>대조 <b>일치</b></span></div>
+    </article>
+    <article class="acc">
+      <div class="nm">한국투자증권 <span class="badge warn"><i class="dot"></i>대기</span></div>
+      <div class="mk">미국장 22:30–05:00</div>
+      <div class="role">분할 청산 예약 · 장 개시 대기</div>
+      <div class="meta"><span>다음 실행 <b>22:35</b></span><span>대조 <b>일치</b></span></div>
+    </article>
+  </div>
+
+  <div class="reco">
+    <div class="card pad">
+      <div class="spread" style="margin-bottom:10px">
+        <div>
+          <h3 style="font-size:14.5px;color:var(--navy)">매시 장부 대조기</h3>
+          <div class="note">실잔고와 봇 장부를 매시 비교 — 불일치는 대시보드 최상단 경고로</div>
+        </div>
+        <div class="row">
+          <button class="btn" id="btnSim">불일치 시뮬레이션</button>
+          <button class="btn ghost" id="btnReset">정상 복구</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>시각</th><th>계좌</th><th>봇 장부</th><th>실잔고</th><th>판정</th></tr></thead>
+          <tbody id="recoRows">
+            <tr><td class="mono">12:05</td><td>업비트</td><td class="mono">일치</td><td class="mono">일치</td><td><span class="badge ok">OK</span></td></tr>
+            <tr><td class="mono">12:05</td><td>바이비트</td><td class="mono">일치</td><td class="mono">일치</td><td><span class="badge ok">OK</span></td></tr>
+            <tr><td class="mono">13:05</td><td>키움증권</td><td class="mono">일치</td><td class="mono">일치</td><td><span class="badge ok">OK</span></td></tr>
+            <tr><td class="mono">13:05</td><td>한국투자증권</td><td class="mono">일치</td><td class="mono">일치</td><td><span class="badge ok">OK</span></td></tr>
+            <tr><td class="mono">14:05</td><td>업비트</td><td class="mono">일치</td><td class="mono">일치</td><td><span class="badge ok">OK</span></td></tr>
+            <tr><td class="mono">14:05</td><td>바이비트</td><td class="mono">일치</td><td class="mono">일치</td><td><span class="badge ok">OK</span></td></tr>
+            <tr><td class="mono">14:05</td><td>키움증권</td><td class="mono">일치</td><td class="mono">일치</td><td><span class="badge ok">OK</span></td></tr>
+            <tr><td class="mono">14:05</td><td>한국투자증권</td><td class="mono">일치</td><td class="mono">일치</td><td><span class="badge ok">OK</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card pad">
+      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">대조 로그</h3>
+      <div class="log" id="recoLog" aria-live="polite">
+        <div class="ln head"># 장부 대조기 · 14:05 실행</div>
+        <div class="ln"><span class="ts">14:05:02</span><span>4개 계좌 실잔고 조회 — 성공 4/4</span></div>
+        <div class="ln"><span class="ts">14:05:03</span><span class="dim">봇 상태 파일 7개 읽기 (봇 6 + 파킹 1)</span></div>
+        <div class="ln"><span class="ts">14:05:04</span><span class="ok">전 계좌 수량·평단 일치 — 불일치 0건</span></div>
+        <div class="ln"><span class="ts">14:05:04</span><span class="dim">알림 없음 · 다음 실행 15:05</span></div>
+      </div>
+      <p class="note" style="margin:10px 0 0">불일치가 나면 <b>실매매 봇과 본체 대조기는 건드리지 않고</b>, 원인 확정 → 예외 등록만으로 되돌립니다.</p>
+    </div>
+  </div>
+
+  <div class="sec-head" style="margin-top:6px">
+    <div><h2 style="font-size:15.5px">3중 안전장치</h2></div>
+    <span class="note">버튼을 누르면 주문 직전 검증이 어떤 순서로 도는지 보여 줍니다</span>
+  </div>
+  <div class="safes">
+    <article class="safe" data-safe="dup">
+      <h4>① 중복 주문 차단</h4>
+      <p>같은 신호가 두 번 실행돼도 주문은 한 번만. 주문 키(전략·종목·방향)를 원장에 먼저 적고, 있으면 보내지 않습니다.</p>
+      <div class="res"></div>
+      <div class="steps"></div>
+      <button class="btn primary" style="align-self:flex-start">시험 실행</button>
+    </article>
+    <article class="safe" data-safe="neg">
+      <h4>② 음수 잔고 차단</h4>
+      <p>보유 수량을 넘는 매도, 잔고를 넘는 매수를 계산 단계에서 거부합니다. 부분 체결 뒤 남은 수량도 다시 셉니다.</p>
+      <div class="res"></div>
+      <div class="steps"></div>
+      <button class="btn primary" style="align-self:flex-start">시험 실행</button>
+    </article>
+    <article class="safe" data-safe="fill">
+      <h4>③ 체결 확인</h4>
+      <p>주문 응답은 “접수”일 뿐입니다. 체결 조회로 실제 수량을 확인하고, 부분 체결은 남은 수량만 재주문합니다.</p>
+      <div class="res"></div>
+      <div class="steps"></div>
+      <button class="btn primary" style="align-self:flex-start">시험 실행</button>
+    </article>
+  </div>
+</section>
+
+<!-- ══════════════ TAB 2 ══════════════ -->
+<section class="panel" id="tab-2" role="tabpanel" aria-labelledby="t2">
+  <div class="sec-head">
+    <div>
+      <div class="eyebrow">02 · Validation</div>
+      <h2>전략 검증 &amp; 워크포워드 OOS</h2>
+    </div>
+    <span class="badge gray">배수 기준 · 백테스트</span>
+  </div>
+  <p class="lead">같은 기간·같은 비용 조건에서 후보를 나란히 놓고, <b>워크포워드 OOS</b>와 <b>비용 스트레스</b>를 통과한 것만 실매매에 넣습니다. IS 2020.06–2023.12 · OOS 2024.01–2026.12.</p>
+
+  <div class="card pad" style="margin-bottom:14px">
+    <div class="spread" style="margin-bottom:14px">
+      <div class="chips" role="group" aria-label="비용 조건">
+        <span class="note" style="align-self:center;margin-right:2px">비용</span>
+        <button class="chip" data-cost="1" aria-pressed="true">1배</button>
+        <button class="chip" data-cost="2" aria-pressed="false">2배</button>
+        <button class="chip" data-cost="3" aria-pressed="false">3배</button>
+      </div>
+      <div class="chips" role="group" aria-label="정렬">
+        <span class="note" style="align-self:center;margin-right:2px">정렬</span>
+        <button class="chip" data-sort="cagr" aria-pressed="true">OOS 수익</button>
+        <button class="chip" data-sort="sharpe" aria-pressed="false">Sharpe</button>
+        <button class="chip" data-sort="mdd" aria-pressed="false">낙폭</button>
+      </div>
+    </div>
+    <div class="chart-box" style="box-shadow:none;border:0;padding:0">
+      <svg id="oosChart" viewBox="0 0 860 330" role="img" aria-label="워크포워드 OOS 연 수익 비교 막대 차트"></svg>
+    </div>
+    <div class="legend">
+      <span><i style="background:#173A5E"></i>숏 오버레이 조합</span>
+      <span><i style="background:#9FB1C6"></i>기준선(롱 단독)</span>
+      <span><i style="background:#DCE4EC"></i>비용 스트레스 미측정</span>
+    </div>
+    <p class="note" style="margin-top:2px">막대는 <b>OOS 연 수익률(%)</b>. 3배 비용은 숏 오버레이가 들어간 조합만 실측했습니다. 백테스트 결과이며 실현 수익이 아닙니다.</p>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;overflow:hidden">
+    <div class="tbl-wrap" style="border:0;border-radius:0">
+      <table id="oosTable">
+        <thead>
+          <tr><th>전략</th><th>구조</th><th class="num">OOS 연 수익</th><th class="num" id="costHead">3배 비용</th><th class="num">Sharpe</th><th class="num">MDD</th><th>판정</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="row" style="align-items:stretch;gap:14px">
+    <div class="card pad" style="flex:1 1 320px">
+      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">기각된 후보 — 버린 것도 결과입니다</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>후보</th><th class="num">OOS</th><th class="num">MDD</th><th>이유</th></tr></thead>
+          <tbody>
+            <tr><td>4시간봉 브레이크아웃</td><td class="num down">−9.9%</td><td class="num">−38.6%</td><td class="mutc">거래 63회 · 비용에 잠식</td></tr>
+            <tr><td>200일선 필터 숏</td><td class="num">+0.9%</td><td class="num">−38.3%</td><td class="mutc">필터가 신호를 죽임</td></tr>
+            <tr><td>데드크로스 단독</td><td class="num">+3.5%</td><td class="num">−19.3%</td><td class="mutc">파킹(연 4%)보다 낮음</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note" style="margin:10px 0 0">표본 20회 미만 후보는 성적이 좋아도 채택하지 않습니다.</p>
+    </div>
+    <div class="card pad" style="flex:1 1 320px">
+      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">채택 전 통과해야 하는 게이트</h3>
+      <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--mut);line-height:1.9">
+        <li>워크포워드 <b>OOS 연 수익 &gt; 0</b> (IS에서 고른 파라미터로)</li>
+        <li>비용 <b>2배</b>에서도 부호 유지</li>
+        <li>부트스트랩 5% 분위가 치명적이지 않을 것</li>
+        <li>연도별 부호가 한 해에 몰리지 않을 것</li>
+        <li>거래 수 ≥ 20 · <b>청산 0건</b> (격리 청산가 사전 계산)</li>
+      </ul>
+      <p class="note" style="margin:10px 0 0">변동성 타겟팅 전략은 이 게이트 <b>9개 중 8개</b>를 통과했습니다(연 +12.8% · MDD −12.8%).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ TAB 3 ══════════════ -->
+<section class="panel" id="tab-3" role="tabpanel" aria-labelledby="t3">
+  <div class="sec-head">
+    <div>
+      <div class="eyebrow">03 · Incidents &amp; Agents</div>
+      <h2>문제 해결 3건 &amp; AI 에이전트</h2>
+    </div>
+    <span class="note">단계를 누르면 그때의 판단이 열립니다</span>
+  </div>
+  <p class="lead">실제 운영 중에 발생한 장애를 <b>증상 → 추적 → 원인 → 최소 수정 → 재검증</b> 순서로 기록했습니다. 금액은 모두 배수·비율 기준입니다.</p>
+
+  <article class="case">
+    <h3><span class="n">CASE 01</span>실잔고와 봇 장부가 어긋난 날</h3>
+    <div class="tags"><span class="badge">정합성</span><span class="badge">매시 대조기</span><span class="badge ok">당일 복구</span></div>
+    <div class="flow" data-flow="1">
+      <div class="step" data-i="0"><div class="k">증상</div><div class="s">대시보드 최상단에 경고 — 장부에 없는 보유분이 실계좌에 잡힘</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="1"><div class="k">추적</div><div class="s">대조 로그에서 해당 계좌·종목·수량을 먼저 특정</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="2"><div class="k">원인</div><div class="s">만기 지정 예외가 빠진 채 잔고만 남아 있던 케이스</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="3"><div class="k">최소 수정</div><div class="s">실매매 봇·본체 대조기 무수정, 예외 등록만</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="4"><div class="k">재검증</div><div class="s">다음 대조 사이클에서 ‘전부 맞음’ 확인</div><button class="btn-mini">열기 →</button></div>
+    </div>
+    <div class="note" data-detail="1" style="margin-top:10px"></div>
+  </article>
+
+  <article class="case">
+    <h3><span class="n">CASE 02</span>API가 실패하면 “0주”를 정상값처럼 돌려주던 버그</h3>
+    <div class="tags"><span class="badge">어댑터 규약</span><span class="badge">재시도 정책</span><span class="badge ok">재발 방지</span></div>
+    <div class="flow" data-flow="2">
+      <div class="step" data-i="0"><div class="k">증상</div><div class="s">잔고가 갑자기 0으로 보이는 날, 주문 판단이 흔들림</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="1"><div class="k">추적</div><div class="s">토큰 만료 시 빈 목록 응답 → 그대로 장부 반영</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="2"><div class="k">원인</div><div class="s">“실패”와 “실제 0건”을 같은 값으로 표현한 반환 규약</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="3"><div class="k">수정</div><div class="s">실패는 예외로 올리고, 조회 실패·0건을 분리 처리</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="4"><div class="k">재검증</div><div class="s">토큰 만료를 일부러 만들어 재시도 경로 확인</div><button class="btn-mini">열기 →</button></div>
+    </div>
+    <div class="note" data-detail="2" style="margin-top:10px"></div>
+  </article>
+
+  <article class="case">
+    <h3><span class="n">CASE 03</span>주문 필드 누락(에러코드 APBK1234) 추적과 핫픽스</h3>
+    <div class="tags"><span class="badge">핫픽스</span><span class="badge">에러코드 → payload</span><span class="badge ok">전량 체결 확인</span></div>
+    <div class="flow" data-flow="3">
+      <div class="step" data-i="0"><div class="k">증상</div><div class="s">매도 주문이 반복 거절 — 장 마감이 다가옴</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="1"><div class="k">추적</div><div class="s">거래소 에러코드 → 요청 payload 순으로 좁힘</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="2"><div class="k">원인</div><div class="s">지정가 필드 누락 — 시장가만 있던 경로 재사용</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="3"><div class="k">수정</div><div class="s">장 마감 후 핫픽스, 주문 전 필드 검사 추가</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="4"><div class="k">재검증</div><div class="s">전량 체결 확인 → 같은 요청 재발 0건</div><button class="btn-mini">열기 →</button></div>
+    </div>
+    <div class="note" data-detail="3" style="margin-top:10px"></div>
+  </article>
+
+  <hr class="sep">
+
+  <div class="sec-head">
+    <div><h2 style="font-size:15.5px">AI 에이전트 — 개인 AI 비서와 멀티 에이전트 조직</h2></div>
+    <span class="note">2026.03 ~ 2026.10 · 1인 설계·운영</span>
+  </div>
+  <div class="agent">
+    <div class="card pad">
+      <div class="stats">
+        <div class="stat"><div class="v">76</div><div class="l">비서에 연결한 도구</div></div>
+        <div class="stat"><div class="v">1,491</div><div class="l">실사용 대화 건수</div></div>
+        <div class="stat"><div class="v">16</div><div class="l">페르소나 개별 LoRA</div></div>
+        <div class="stat"><div class="v">6,761</div><div class="l">운영 사이클</div></div>
+      </div>
+      <hr class="sep">
+      <h4 style="font-size:13px;color:var(--navy);margin-bottom:6px">에이전트가 숫자를 다루는 방식</h4>
+      <p style="margin:0;font-size:12.5px;color:var(--mut);line-height:1.7">
+        대화 → 도구 라우팅 → 실행 → <b>원장 대조</b> 순서로 돕니다. AI가 그럴듯한 숫자를 지어내는 문제를 겪은 뒤로,
+        숫자는 반드시 원장과 대조해 통과분만 쓰게 고정했습니다. 이 규칙은 지금 HeyARI의 장부 검증에도 그대로 이어집니다.
+      </p>
+      <div class="row" style="margin-top:12px">
+        <span class="badge">일정·기억</span><span class="badge">서버·NAS</span><span class="badge">PC 원격</span>
+        <span class="badge">봇 조작</span><span class="badge">알림</span><span class="badge">검증</span>
+      </div>
+    </div>
+    <div class="card pad">
+      <ul class="tl">
+        <li><div class="yr">2025.06</div><div class="tt">첫 자동매매 코드</div><div class="dd">Colab에서 빗썸 XRP 봇 — 실제 주문 0건.</div></li>
+        <li><div class="yr">2026.01</div><div class="tt">24시간 무인 운영</div><div class="dd">NAS Docker로 상시 가동 전환.</div></li>
+        <li><div class="yr">2026.03–10</div><div class="tt">개인 AI 비서</div><div class="dd">도구 76개 · 대화 1,491건 · 마지막 12.5일 사람 접속 0건.</div></li>
+        <li><div class="yr">2026.05–08</div><div class="tt">AI 직원 회사화</div><div class="dd">페르소나 16명 · 개별 LoRA 16개 · 사이클 6,761회.</div></li>
+        <li><div class="yr">2026.08–현재</div><div class="tt">4계좌 실전 시스템</div><div class="dd">봇 6 + 파킹 1 · 매시 대조 · 푸시 리포트.</div></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card pad" style="margin-top:14px">
+    <div class="spread">
+      <div>
+        <h4 style="font-size:13.5px;color:var(--navy)">현장에서 시작된 시각화 — 2D 도면을 3D로</h4>
+        <p style="margin:4px 0 0;font-size:12.5px;color:var(--mut);max-width:720px">
+          전기공사 현장에서 3D 모델링 역량으로 도면을 3D로 다시 세워 확인했습니다. 지금은 같은 방식으로 시스템 구조를
+          그림으로 그려 설명합니다 — 이 페이지의 구조도가 그 결과입니다.
+        </p>
+      </div>
+      <span class="badge">두화전기 · 도면 3D화</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap" style="padding:0">
+    <b>샘플 데이터 고지</b> — 이 데모의 모든 수치는 배수(1x)와 비율(%)로 표현한 예시이며, 계좌번호·잔고 금액·API 키·서버 주소·개인 연락처는 포함하지 않았습니다.
+    OOS·백테스트 수치는 과거 검증 결과이고 실현 수익이 아닙니다.<br>
+    HeyARI · 김민송 · <a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener">github.com/kmt1379-sys/heyari-portfolio</a>
+  </div>
+</footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ── tabs ── */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  var panels = {1:document.getElementById('tab-1'),2:document.getElementById('tab-2'),3:document.getElementById('tab-3')};
+  function go(n, push){
+    n = String(n);
+    tabs.forEach(function(b){
+      var on = b.dataset.tab === n;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    Object.keys(panels).forEach(function(k){ panels[k].classList.toggle('on', k === n); });
+    if(push !== false && history.replaceState){ history.replaceState(null,'','#tab-'+n); }
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  tabs.forEach(function(b){ b.addEventListener('click', function(){ go(b.dataset.tab); }); });
+  document.querySelectorAll('[data-goto]').forEach(function(a){
+    a.addEventListener('click', function(e){ e.preventDefault(); go(a.dataset.goto); });
+  });
+  tabs.forEach(function(b,i){
+    b.addEventListener('keydown', function(e){
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+        e.preventDefault();
+        var j = (i + (e.key==='ArrowRight'?1:-1) + tabs.length) % tabs.length;
+        tabs[j].focus(); go(tabs[j].dataset.tab);
+      }
+    });
+  });
+  var m = location.hash.match(/^#tab-([123])$/);
+  if(m) go(m[1], false);
+
+  /* ── reconciler simulation ── */
+  var rows = document.getElementById('recoRows');
+  var banner = document.getElementById('recoBanner');
+  var bTitle = document.getElementById('recoTitle');
+  var bDesc = document.getElementById('recoDesc');
+  var bIcon = document.getElementById('recoIcon');
+  var log = document.getElementById('recoLog');
+  var simmed = false;
+
+  function line(t, txt, cls){
+    var d = document.createElement('div');
+    d.className = 'ln';
+    d.innerHTML = '<span class="ts">'+t+'</span><span'+(cls?' class="'+cls+'"':'')+'>'+txt+'</span>';
+    return d;
+  }
+  function pushLines(lines, delay){
+    log.innerHTML = '';
+    lines.forEach(function(l, i){
+      window.setTimeout(function(){
+        log.appendChild(line(l[0], l[1], l[2]));
+        log.scrollTop = log.scrollHeight;
+      }, (delay||220) * i);
+    });
+  }
+
+  document.getElementById('btnSim').addEventListener('click', function(){
+    if(simmed) return;
+    simmed = true;
+    var target = rows.children[5]; // 14:05 바이비트
+    target.classList.add('hl');
+    target.children[2].innerHTML = '<span class="mutc">일치</span>';
+    target.children[3].innerHTML = '<span class="up">+1건</span>';
+    target.children[4].innerHTML = '<span class="badge warn">불일치</span>';
+
+    banner.className = 'banner warn';
+    bIcon.textContent = '!';
+    bTitle.textContent = '불일치 감지 — 바이비트 14:05 (실잔고에 장부 밖 보유 1건)';
+    bDesc.textContent = '경고는 대시보드 최상단에 고정됩니다. 실매매 봇과 본체 대조기는 그대로 두고 원인만 확정합니다.';
+
+    pushLines([
+      ['14:05:02','4개 계좌 실잔고 조회 — 성공 4/4'],
+      ['14:05:03','바이비트: 봇 장부에 없는 보유 1건 감지','warn'],
+      ['14:05:04','경고 생성 → 대시보드 최상단 · 푸시 알림 발송','warn'],
+      ['14:06:10','추적: 해당 종목의 최근 주문·체결 로그 대조','dim'],
+      ['14:06:31','원인 확정 — 만기 지정 예외가 등록되지 않은 잔고','dim'],
+      ['14:07:02','수정: 예외 등록(만기일 지정)만 추가 · 봇/대조기 무수정','ok'],
+      ['15:05:03','다음 대조 사이클 — 전 계좌 수량·평단 일치','ok'],
+      ['15:05:03','경고 해제 · 불일치 0건','ok']
+    ], 260);
+  });
+
+  document.getElementById('btnReset').addEventListener('click', function(){
+    if(!simmed) {
+      pushLines([['14:05:02','4개 계좌 실잔고 조회 — 성공 4/4'],
+                 ['14:05:03','봇 상태 파일 7개 읽기 (봇 6 + 파킹 1)','dim'],
+                 ['14:05:04','전 계좌 수량·평단 일치 — 불일치 0건','ok']], 200);
+      return;
+    }
+    simmed = false;
+    var target = rows.children[5];
+    target.classList.remove('hl');
+    target.children[2].innerHTML = '일치';
+    target.children[3].innerHTML = '일치';
+    target.children[4].innerHTML = '<span class="badge ok">OK</span>';
+    banner.className = 'banner';
+    bIcon.textContent = '✓';
+    bTitle.textContent = '전 계좌 장부 일치 — 마지막 대조 15:05';
+    bDesc.textContent = '4개 계좌의 실잔고와 봇 장부가 모두 일치합니다. 불일치 0건.';
+    pushLines([['15:05:02','4개 계좌 실잔고 조회 — 성공 4/4'],
+               ['15:05:03','예외 등록 확인 — 만기일 지정 1건','dim'],
+               ['15:05:03','전 계좌 수량·평단 일치 — 불일치 0건','ok'],
+               ['15:05:04','경고 해제 · 다음 실행 16:05','dim']], 200);
+  });
+
+  /* ── safety tests ── */
+  var safeScripts = {
+    dup: [
+      ['신호 수신 — 전략 A · 매수 · 종목 X','dim'],
+      ['주문 키 생성 · 원장 조회','dim'],
+      ['같은 키가 2초 전에 기록됨','warn'],
+      ['주문 전송 생략 — 중복 0건','ok']
+    ],
+    neg: [
+      ['보유 수량 0 · 매도 요청 10주','warn'],
+      ['계산 단계에서 거부 (음수 잔고 방지)','ok'],
+      ['부분 체결 6주 → 남은 4주만 재계산','dim'],
+      ['최종 잔고 ≥ 0 확인','ok']
+    ],
+    fill: [
+      ['주문 접수 응답 수신 (체결 아님)','dim'],
+      ['2초 뒤 체결 조회 — 6/10주 체결','warn'],
+      ['남은 4주만 재주문','dim'],
+      ['전량 체결 확인 · 원장 기록','ok']
+    ]
+  };
+  document.querySelectorAll('.safe').forEach(function(card){
+    var btn = card.querySelector('button');
+    var stepsEl = card.querySelector('.steps');
+    var resEl = card.querySelector('.res');
+    var key = card.dataset.safe;
+    var timer = null;
+    btn.addEventListener('click', function(){
+      if(timer){ window.clearInterval(timer); timer = null; }
+      card.classList.add('run');
+      stepsEl.innerHTML = '';
+      resEl.textContent = '';
+      var lines = safeScripts[key], i = 0;
+      btn.disabled = true;
+      timer = window.setInterval(function(){
+        if(i >= lines.length){
+          window.clearInterval(timer); timer = null;
+          btn.disabled = false;
+          resEl.textContent = '통과 — 주문 1건 · 중복 0 · 잔고 음수 0';
+          return;
+        }
+        var d = document.createElement('div');
+        d.textContent = (i+1) + '. ' + lines[i][0];
+        if(lines[i][1] === 'ok') d.style.color = '#0F9D74';
+        if(lines[i][1] === 'warn') d.style.color = '#C8862A';
+        stepsEl.appendChild(d);
+        i++;
+      }, 420);
+    });
+  });
+
+  /* ── OOS data & chart ── */
+  var DATA = [
+    {id:'btc',  name:'BTC 보유 1x',            struct:'기준선',                  cagr:10.5, c3:null, sharpe:0.445, mdd:-53.0, verdict:'기준선',   kind:'base'},
+    {id:'long', name:'롱 단독 1.8x',           struct:'SMA40 롱',                cagr:31.6, c3:null, sharpe:0.784, mdd:-42.9, verdict:'기존 운영', kind:'base'},
+    {id:'s05',  name:'롱 + 숏 0.5x',           struct:'SMA40 숏 오버레이',        cagr:38.4, c3:26.9, sharpe:0.868, mdd:-46.6, verdict:'채택 후보', kind:'short'},
+    {id:'sf05', name:'롱 + 숏 0.5x (펀딩>0)',  struct:'펀딩 필터 숏 오버레이',     cagr:41.3, c3:null, sharpe:0.906, mdd:-46.6, verdict:'채택 후보', kind:'short'},
+    {id:'s10',  name:'롱 + 숏 1.0x',           struct:'SMA40 숏 오버레이',        cagr:43.2, c3:28.9, sharpe:0.900, mdd:-50.3, verdict:'공격적',    kind:'short'},
+    {id:'svt',  name:'롱 + 숏 변동성타겟 30%', struct:'변동성 타겟 숏 오버레이',   cagr:51.1, c3:null, sharpe:0.980, mdd:-48.6, verdict:'최고 기대', kind:'short'}
+  ];
+  var state = {cost:1, sort:'cagr'};
+
+  function fmt(v, dec){ return v==null ? '—' : (v>0?'+':'') + v.toFixed(dec==null?1:dec) + '%'; }
+
+  function sortData(){
+    var arr = DATA.slice();
+    arr.sort(function(a,b){
+      if(state.sort==='mdd') return b.mdd - a.mdd;       // 덜 나쁜(-42) 먼저
+      if(state.sort==='sharpe') return b.sharpe - a.sharpe;
+      return b.cagr - a.cagr;
+    });
+    return arr;
+  }
+
+  function drawChart(){
+    var svg = document.getElementById('oosChart');
+    var W = 860, H = 330, L = 200, R = 74, T = 18, B = 40;
+    var rowsData = sortData();
+    var values = rowsData.map(function(d){ return state.cost===3 ? d.c3 : d.cagr; });
+    var maxV = 60;
+    var plotW = W - L - R, plotH = H - T - B;
+    var bh = plotH / rowsData.length;
+    var x = function(v){ return L + (Math.max(0,v) / maxV) * plotW; };
+    var s = '';
+    // grid
+    for(var g=0; g<=60; g+=10){
+      var gx = L + (g/maxV)*plotW;
+      s += '<line x1="'+gx+'" y1="'+T+'" x2="'+gx+'" y2="'+(T+plotH)+'" stroke="#E7EDF3" stroke-width="1"/>';
+      s += '<text x="'+gx+'" y="'+(H-16)+'" font-size="11" fill="#8A95A3" text-anchor="middle">'+g+'</text>';
+    }
+    s += '<text x="'+(L+plotW/2)+'" y="'+(H-2)+'" font-size="11" fill="#8A95A3" text-anchor="middle">워크포워드 OOS 연 수익률 (%)</text>';
+    rowsData.forEach(function(d, i){
+      var y = T + i*bh + bh*0.18, h = bh*0.64;
+      var v = state.cost===3 ? d.c3 : d.cagr;
+      var color = d.kind==='short' ? '#173A5E' : '#9FB1C6';
+      s += '<text x="'+(L-12)+'" y="'+(y+h/2+4)+'" font-size="12" fill="#3C4A5A" text-anchor="end">'+d.name+'</text>';
+      if(v == null){
+        s += '<rect x="'+L+'" y="'+y+'" width="'+(plotW*0.55)+'" height="'+h+'" fill="url(#hatch)" stroke="#DCE4EC"/>';
+        s += '<text x="'+(L+8)+'" y="'+(y+h/2+4)+'" font-size="11" fill="#8A95A3">3배 비용 미측정</text>';
+      }else{
+        s += '<rect x="'+L+'" y="'+y+'" width="'+Math.max(2,(v/maxV)*plotW)+'" height="'+h+'" rx="3" fill="'+color+'"/>';
+        s += '<text x="'+x(v)+10+'" y="'+(y+h/2+4)+'" font-size="12" font-weight="700" fill="#173A5E">'+fmt(v)+'</text>';
+        s += '<text x="'+x(v)+52+'" y="'+(y+h/2+4)+'" font-size="10.5" fill="#8A95A3">MDD '+d.mdd.toFixed(1)+'%</text>';
+      }
+    });
+    s = '<defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">'
+      + '<line x1="0" y1="0" x2="0" y2="6" stroke="#DCE4EC" stroke-width="2"/></pattern></defs>' + s;
+    svg.innerHTML = s;
+  }
+
+  function drawTable(){
+    var tb = document.querySelector('#oosTable tbody');
+    var rowsData = DATA.slice();
+    tb.innerHTML = '';
+    rowsData.forEach(function(d){
+      var tr = document.createElement('tr');
+      if(d.kind==='short') tr.className = 'hl';
+      var v3 = state.cost===3 ? d.c3 : d.c3;
+      tr.innerHTML =
+        '<td><b>'+d.name+'</b></td>'+
+        '<td class="mutc">'+d.struct+'</td>'+
+        '<td class="num '+(d.cagr>0?'up':'down')+'">'+fmt(d.cagr)+'</td>'+
+        '<td class="num">'+(v3==null?'<span class="mutc">—</span>':'<span class="'+(v3>=31.6?'up':'down')+'">'+fmt(v3)+'</span>')+'</td>'+
+        '<td class="num">'+d.sharpe.toFixed(3)+'</td>'+
+        '<td class="num '+(d.mdd>-45?'':'down')+'">'+d.mdd.toFixed(1)+'%</td>'+
+        '<td><span class="badge '+(d.kind==='short'?'ok':'gray')+'">'+d.verdict+'</span></td>';
+      tb.appendChild(tr);
+    });
+  }
+
+  document.querySelectorAll('[data-cost]').forEach(function(b){
+    b.addEventListener('click', function(){
+      state.cost = +b.dataset.cost;
+      document.querySelectorAll('[data-cost]').forEach(function(o){ o.setAttribute('aria-pressed', o===b?'true':'false'); });
+      document.getElementById('costHead').textContent = state.cost + '배 비용';
+      drawChart();
+    });
+  });
+  document.querySelectorAll('[data-sort]').forEach(function(b){
+    b.addEventListener('click', function(){
+      state.sort = b.dataset.sort;
+      document.querySelectorAll('[data-sort]').forEach(function(o){ o.setAttribute('aria-pressed', o===b?'true':'false'); });
+      drawChart();
+    });
+  });
+  drawChart();
+  drawTable();
+
+  /* ── cases ── */
+  var details = {
+    1: '증상 단계에서 먼저 한 일은 “고치기”가 아니라 <b>어느 계좌의 어느 종목인지 확정</b>하는 것이었습니다. 원인은 만기 지정 예외가 빠진 잔고였고, 실매매 봇과 본체 대조기는 건드리지 않은 채 예외 등록만 추가했습니다. 다음 대조 사이클에서 ‘전부 맞음’을 확인하고 경고를 닫았습니다.',
+    2: '핵심은 반환 규약이었습니다. 실패를 빈 목록으로 돌려주면 “잔고 0”과 구분되지 않아 장부가 조용히 틀어집니다. 실패는 예외로 올리고, 조회 실패와 실제 0건을 다른 경로로 처리하도록 재시도 정책을 분리했습니다. 이후 토큰 만료를 일부러 만들어 재시도 경로를 확인했습니다.',
+    3: '거래소 에러코드에서 시작해 요청 payload를 역순으로 좁혔습니다. 시장가 경로를 재사용하면서 <b>지정가 필드가 빠진</b> 것이 원인이었습니다. 장 마감 후 핫픽스로 고치고 전량 체결을 확인했으며, 주문 전 필드 검사 단계를 추가해 같은 유형이 다시 나오지 않게 했습니다.'
+  };
+  document.querySelectorAll('.flow').forEach(function(flow){
+    var id = flow.dataset.flow;
+    var steps = Array.prototype.slice.call(flow.querySelectorAll('.step'));
+    var detail = document.querySelector('[data-detail="'+id+'"]');
+    function reveal(i){
+      steps[i].classList.add('done');
+      if(i === steps.length-1){
+        detail.innerHTML = '<b style="color:var(--navy)">정리</b> — ' + details[id];
+      }
+    }
+    steps.forEach(function(st, i){
+      st.addEventListener('click', function(){
+        if(!st.classList.contains('done')) reveal(i);
+      });
+    });
+    flow.addEventListener('dblclick', function(){
+      steps.forEach(function(_, i){ window.setTimeout(function(){ reveal(i); }, i*160); });
+    });
+  });
+
+  /* 첫 단계는 열어 두어 클릭 지점을 보여 준다 */
+  document.querySelectorAll('.flow').forEach(function(flow){
+    flow.querySelector('.step').classList.add('done');
+  });
+})();
+</script>
+</body>
+</html>
