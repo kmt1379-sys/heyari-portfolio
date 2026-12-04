@@ -199,6 +199,25 @@ tr.hl:hover td{background:#EAF4FF}
 .tl .tt{font-size:13.5px;font-weight:700;color:var(--navy);margin:1px 0 2px}
 .tl .dd{font-size:12.5px;color:var(--mut);line-height:1.55}
 
+/* ── poko 3D ── */
+.poko-viewer{background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:var(--shadow)}
+.poko-viewer .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 13px;border-bottom:1px solid var(--line)}
+.poko-viewer .stage{background:#E6EBEF}
+.poko-viewer .stage figure{margin:0;display:none}
+.poko-viewer .stage figure.on{display:block}
+.poko-viewer img{display:block;width:100%;height:auto}
+.poko-viewer .cap{font-size:12px;color:var(--mut2);padding:9px 14px;border-top:1px solid var(--line);line-height:1.55}
+.specs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.spec{background:#fff;border:1px solid var(--line);border-radius:13px;padding:14px 15px;box-shadow:var(--shadow)}
+.spec .v{font-size:23px;font-weight:800;color:var(--navy);letter-spacing:-.02em;line-height:1.15}
+.spec .v small{font-size:12px;font-weight:700;color:var(--mut);margin-left:3px}
+.spec .l{font-size:12px;color:var(--mut);margin-top:4px}
+.poko-2col{display:grid;grid-template-columns:1.15fr 1fr;gap:14px}
+.poko-list{list-style:none;margin:0;padding:0}
+.poko-list li{padding:9px 0;border-bottom:1px dashed var(--line);font-size:12.8px;color:var(--mut);line-height:1.6}
+.poko-list li:last-child{border-bottom:0;padding-bottom:0}
+.poko-list b{color:var(--navy);font-weight:800}
+
 /* ── footer ── */
 footer{border-top:1px solid var(--line);margin-top:36px;padding:22px 0 8px;color:var(--mut2);font-size:12px;line-height:1.7}
 footer b{color:var(--mut)}
@@ -206,6 +225,8 @@ footer b{color:var(--mut)}
 @media (max-width:900px){
   .kpis,.accs{grid-template-columns:repeat(2,1fr)}
   .reco,.agent{grid-template-columns:1fr}
+  .specs{grid-template-columns:repeat(2,1fr)}
+  .poko-2col{grid-template-columns:1fr}
   .safes{grid-template-columns:1fr}
   .flow{grid-template-columns:1fr 1fr}
   .step .arrow{display:none}
@@ -216,6 +237,7 @@ footer b{color:var(--mut)}
   .kpis{grid-template-columns:1fr 1fr}
   .accs{grid-template-columns:1fr}
   .flow{grid-template-columns:1fr}
+  .specs{grid-template-columns:1fr 1fr}
   .brand .sub{font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -235,6 +257,7 @@ footer b{color:var(--mut)}
       <a href="#tab-1" data-goto="1">실행 모니터링</a>
       <a href="#tab-2" data-goto="2">전략 검증 OOS</a>
       <a href="#tab-3" data-goto="3">문제 해결 &amp; AI 에이전트</a>
+      <a href="#tab-4" data-goto="4">배전반 3D화</a>
       <a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener">GitHub 저장소 ↗</a>
     </div>
   </div>
@@ -245,6 +268,7 @@ footer b{color:var(--mut)}
     <button class="tab" id="t1" role="tab" aria-selected="true" aria-controls="tab-1" data-tab="1"><span class="no">01</span>실행 모니터링</button>
     <button class="tab" id="t2" role="tab" aria-selected="false" aria-controls="tab-2" data-tab="2"><span class="no">02</span>전략 검증 · OOS</button>
     <button class="tab" id="t3" role="tab" aria-selected="false" aria-controls="tab-3" data-tab="3"><span class="no">03</span>문제 해결 · AI 에이전트</button>
+    <button class="tab" id="t4" role="tab" aria-selected="false" aria-controls="tab-4" data-tab="4"><span class="no">04</span>배전반 3D화</button>
   </div>
 </nav>
 
@@ -551,6 +575,84 @@ footer b{color:var(--mut)}
   </div>
 </section>
 
+<!-- ══════════════ TAB 4 ══════════════ -->
+<section class="panel" id="tab-4" role="tabpanel" aria-labelledby="t4">
+  <div class="sec-head">
+    <div>
+      <div class="eyebrow">04 · Electrical 3D</div>
+      <h2>배전반 3D화 — POKO 3001 주배전반</h2>
+    </div>
+    <span class="badge gray">가상 제작 모델 · 공개 3D</span>
+  </div>
+  <p class="lead">대륙상운 5160PS 예인선에 들어가는 주배전반을 <b>도면(POKO-3001, 두화전기 2026.11.30 기준)</b>만 보고 3D로 다시 세운 모델입니다. 부품 5,358개를 형상으로 쌓고, 전선 971가닥의 결선을 따라가며, 제작 전에 확인해야 할 18개 항목을 화면에서 하나씩 짚습니다. 현장에서 종이 도면을 펴 놓고 하던 확인을, 로그인 없이 브라우저에서 직접 돌려 볼 수 있게 옮긴 작업입니다.</p>
+
+  <div class="poko-viewer" style="margin-bottom:6px">
+    <div class="bar">
+      <div class="chips" role="group" aria-label="보기 전환">
+        <button class="chip" data-poko="ext" aria-pressed="true">외관</button>
+        <button class="chip" data-poko="int" aria-pressed="false">문 열기 · 내부</button>
+      </div>
+      <a class="btn primary" href="https://claude.ai/artifact/Sdj2nBwEwRtsjbGsjkDnaT" target="_blank" rel="noopener">3D 모델 직접 조작해 보기 (새 창) ↗</a>
+    </div>
+    <div class="stage">
+      <figure data-poko-pane="ext" class="on">
+        <img src="assets/poko_exterior.png" alt="POKO 3001 주배전반 외관 3D 뷰 — 도어 13짝이 닫힌 전면" loading="lazy">
+      </figure>
+      <figure data-poko-pane="int">
+        <img src="assets/poko_internal.png" alt="POKO 3001 주배전반 문 열기 3D 뷰 — 도어 13짝이 열리고 내부 기기와 부스바·결선이 보이는 화면" loading="lazy">
+      </figure>
+    </div>
+    <div class="cap" id="pokoCap">외관 — 도어 13짝이 닫힌 상태입니다. 위의 공개 링크를 열면 외관 · 문 열기 · 내부 · 분해 4단계 뷰어와 부위 토글(외함 · 도어 · 전면기기 · 내부기기 · 부스바 · 덕트 · 결선 · 조명)을 직접 조작할 수 있습니다.</div>
+  </div>
+
+  <div class="specs">
+    <div class="spec"><div class="v">5,358<small>개</small></div><div class="l">부품 형상 (도어 13짝 · 판넬 7면)</div></div>
+    <div class="spec"><div class="v">971<small>가닥</small></div><div class="l">전선 (회로 28개 · 외부 케이블 107조)</div></div>
+    <div class="spec"><div class="v">18<small>항목</small></div><div class="l">제작 검토 — 확인 필요 7개</div></div>
+    <div class="spec"><div class="v">약 999<small>kg</small></div><div class="l">총 중량 (분할 운반 649 + 350)</div></div>
+  </div>
+
+  <div class="poko-2col" style="margin-top:16px">
+    <div class="card pad">
+      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">화면에서 되는 것</h3>
+      <ul class="poko-list">
+        <li><b>4단계 뷰어</b> — 외관 → 문 열기(도어 13짝이 열리며 내부 노출) → 내부(도어·전면기기 숨김) → 분해(도어·내부기기·덕트·캐노피를 층별로 띄움).</li>
+        <li><b>조립 순서 1~10단계</b> — 하단 슬라이더로 한 단계씩 쌓아 올리며, 각 단계에 무엇이 들어가는지 문장으로 함께 보여 줍니다.</li>
+        <li><b>결선 추적</b> — 전선을 누르면 같은 선번 전체가 주황색, 케이블은 노란색으로 표시되고 양 끝 단자가 나옵니다.</li>
+        <li><b>제작 검토 18개 항목</b> — 도면과 대조해 확인이 필요한 7개를 따로 표시. 클릭하면 해당 지점으로 확대되고, 가까이 가면 압착단자·나사까지 드러납니다.</li>
+      </ul>
+    </div>
+    <div class="card pad">
+      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">기준과 출처</h3>
+      <div class="tbl-wrap" style="border:0">
+        <table style="min-width:0">
+          <tbody>
+            <tr><th style="width:78px;background:transparent;border-bottom:1px solid var(--line2)">대상</th><td style="white-space:normal">대륙상운 5160PS 예인선</td></tr>
+            <tr><th style="background:transparent;border-bottom:1px solid var(--line2)">도면</th><td style="white-space:normal">POKO-3001 (두화전기, 2026.11.30)</td></tr>
+            <tr><th style="background:transparent;border-bottom:1px solid var(--line2)">외형</th><td style="white-space:normal">W3000 × H1800 × D580 (도어 포함 610) · 캐노피 200 돌출 · 베이스 75</td></tr>
+            <tr><th style="background:transparent;border-bottom:1px solid var(--line2)">도장</th><td style="white-space:normal">7.5BG 7/2 (sRGB #96B3B1)</td></tr>
+            <tr><th style="background:transparent">구분</th><td style="white-space:normal"><b>가상 제작 모델</b> — 실물 제작물이 아닙니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note" style="margin:10px 0 0">외형·전면 기기 배치·부품 사양은 도면 기준이고, 내부 배치(마운팅 플레이트 · 모선 경로 · 덕트)는 도면에 없어 <b>설계안으로 그린 부분</b>입니다. 모델 안에서도 이 구분을 숨기지 않고 표시해 두었습니다.</p>
+    </div>
+  </div>
+
+  <div class="card pad" style="margin-top:14px">
+    <div class="spread">
+      <div>
+        <h4 style="font-size:13.5px;color:var(--navy)">왜 이 작업이 여기 있나</h4>
+        <p style="margin:4px 0 0;font-size:12.8px;color:var(--mut);max-width:760px;line-height:1.7">
+          전기공사 현장에서 도면을 확인하는 일은 사람이 눈으로 짚는 일이었습니다. 이 모델은 그 확인을 <b>누가 봐도 같은 형태로 재현되는 화면</b>으로 바꾼 시도이고,
+          지금은 같은 방식으로 HeyARI의 실행 구조와 전략 검증 결과를 그림으로 그려 설명합니다. 3D 모델링(2018~2022) → 배전반 도면 3D화 → 시스템 시각화로 이어지는 한 줄기입니다.
+        </p>
+      </div>
+      <a class="btn" href="https://claude.ai/artifact/Sdj2nBwEwRtsjbGsjkDnaT" target="_blank" rel="noopener">공개 3D 아티팩트 열기 ↗</a>
+    </div>
+  </div>
+</section>
+
 <footer>
   <div class="wrap" style="padding:0">
     <b>샘플 데이터 고지</b> — 이 데모의 모든 수치는 배수(1x)와 비율(%)로 표현한 예시이며, 계좌번호·잔고 금액·API 키·서버 주소·개인 연락처는 포함하지 않았습니다.
@@ -566,7 +668,7 @@ footer b{color:var(--mut)}
 
   /* ── tabs ── */
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
-  var panels = {1:document.getElementById('tab-1'),2:document.getElementById('tab-2'),3:document.getElementById('tab-3')};
+  var panels = {1:document.getElementById('tab-1'),2:document.getElementById('tab-2'),3:document.getElementById('tab-3'),4:document.getElementById('tab-4')};
   function go(n, push){
     n = String(n);
     tabs.forEach(function(b){
@@ -590,8 +692,25 @@ footer b{color:var(--mut)}
       }
     });
   });
-  var m = location.hash.match(/^#tab-([123])$/);
+  var m = location.hash.match(/^#tab-([1-4])$/);
   if(m) go(m[1], false);
+
+  /* ── poko 3D viewer ── */
+  var pokoCaps = {
+    ext: '외관 — 도어 13짝이 닫힌 상태입니다. 위의 공개 링크를 열면 외관 · 문 열기 · 내부 · 분해 4단계 뷰어와 부위 토글(외함 · 도어 · 전면기기 · 내부기기 · 부스바 · 덕트 · 결선 · 조명)을 직접 조작할 수 있습니다.',
+    int: '문 열기 — 도어 13짝이 열리며 내부 배선과 기기가 드러납니다. 공개 링크에서 한 번 더 누르면 문을 닫거나, 내부 · 분해 단계로 넘어갈 수 있습니다.'
+  };
+  var pokoBtns = Array.prototype.slice.call(document.querySelectorAll('[data-poko]'));
+  pokoBtns.forEach(function(b){
+    b.addEventListener('click', function(){
+      var key = b.dataset.poko;
+      pokoBtns.forEach(function(o){ o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      document.querySelectorAll('[data-poko-pane]').forEach(function(f){
+        f.classList.toggle('on', f.dataset.pokoPane === key);
+      });
+      document.getElementById('pokoCap').textContent = pokoCaps[key];
+    });
+  });
 
   /* ── reconciler simulation ── */
   var rows = document.getElementById('recoRows');
