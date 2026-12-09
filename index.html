@@ -218,6 +218,25 @@ tr.hl:hover td{background:#EAF4FF}
 .poko-list li:last-child{border-bottom:0;padding-bottom:0}
 .poko-list b{color:var(--navy);font-weight:800}
 
+/* ── visual figures & lightbox ── */
+.fig-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);margin-bottom:18px}
+.fig-card .fig-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.fig-card h3{font-size:14.5px;color:var(--navy)}
+.fig-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fig-frame{margin:0;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:#FAFCFE}
+.fig-frame img{display:block;width:100%;height:auto}
+.fig-frame figcaption{font-size:12px;color:var(--mut);padding:9px 12px;border-top:1px solid var(--line2);background:#fff;line-height:1.5}
+.zoomable{cursor:zoom-in;transition:opacity .15s}
+.zoomable:hover{opacity:.94}
+.thumb-link{display:block;width:180px;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#E6EBEF}
+.thumb-link img{display:block;width:100%;height:auto}
+.lb{position:fixed;inset:0;z-index:100;background:rgba(16,27,41,.86);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
+.lb.on{display:flex}
+.lb figure{margin:0;max-width:min(1160px,96vw);max-height:92vh;display:flex;flex-direction:column;align-items:center;gap:10px}
+.lb img{max-width:100%;max-height:82vh;border-radius:10px;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.lb figcaption{color:#DCE8F4;font-size:13px;text-align:center}
+
 /* ── footer ── */
 footer{border-top:1px solid var(--line);margin-top:36px;padding:22px 0 8px;color:var(--mut2);font-size:12px;line-height:1.7}
 footer b{color:var(--mut)}
@@ -226,7 +245,7 @@ footer b{color:var(--mut)}
   .kpis,.accs{grid-template-columns:repeat(2,1fr)}
   .reco,.agent{grid-template-columns:1fr}
   .specs{grid-template-columns:repeat(2,1fr)}
-  .poko-2col{grid-template-columns:1fr}
+  .poko-2col,.fig-grid{grid-template-columns:1fr}
   .safes{grid-template-columns:1fr}
   .flow{grid-template-columns:1fr 1fr}
   .step .arrow{display:none}
@@ -325,6 +344,20 @@ footer b{color:var(--mut)}
       <div class="role">분할 청산 예약 · 장 개시 대기</div>
       <div class="meta"><span>다음 실행 <b>22:35</b></span><span>대조 <b>일치</b></span></div>
     </article>
+  </div>
+
+  <div class="fig-card">
+    <div class="fig-head">
+      <div>
+        <h3>전체 실행 아키텍처 — 4개 계좌 · 서버 · GPU · 알림</h3>
+        <div class="note">수집 → 신호 → 리스크 → 주문 → 매시 대조까지 단일 파이프라인</div>
+      </div>
+      <span class="note">클릭하면 크게 봅니다</span>
+    </div>
+    <figure class="fig-frame">
+      <img class="zoomable" src="assets/arch.png" alt="HeyARI 4개 계좌 수집·신호·리스크·주문·대조 및 ZGX 서버·RTX 5090·ntfy 알림 구조도" loading="lazy">
+      <figcaption>ZGX Linux 서버(24시간 무인 실행)와 RTX 5090(5분 간격 추론·그림자 검증)이 역할을 나누어 돌고, 매시 실잔고와 봇 장부를 대조합니다.</figcaption>
+    </figure>
   </div>
 
   <div class="reco">
@@ -473,6 +506,26 @@ footer b{color:var(--mut)}
       <p class="note" style="margin:10px 0 0">변동성 타겟팅 전략은 이 게이트 <b>9개 중 8개</b>를 통과했습니다(연 +12.8% · MDD −12.8%).</p>
     </div>
   </div>
+
+  <div class="fig-card" style="margin-top:16px">
+    <div class="fig-head">
+      <div>
+        <h3>실측 백테스트 차트 — OOS 비교 &amp; 누적 배수 · 낙폭</h3>
+        <div class="note">모두 배수(1x)·비율(%) 기준이며 실현 수익이 아닙니다</div>
+      </div>
+      <span class="note">클릭하면 크게 봅니다</span>
+    </div>
+    <div class="fig-grid">
+      <figure class="fig-frame">
+        <img class="zoomable" src="assets/oos.png" alt="워크포워드 OOS 연 수익률 및 MDD 비교 막대 차트" loading="lazy">
+        <figcaption><b>후보군 OOS 비교</b> — BTC 보유 1배(+10.5%)·롱 단독(+31.6%) 대비 숏 오버레이 조합이 연 수익과 MDD 방어를 함께 개선했습니다.</figcaption>
+      </figure>
+      <figure class="fig-frame">
+        <img class="zoomable" src="assets/short_oos_curve.png" alt="바이비트 롱+숏 오버레이 누적 자본 배수, 드로우다운, 연도별 수익률 실측 차트" loading="lazy">
+        <figcaption><b>2020.06–2026.12 실측 곡선</b> — 상단 누적 배수(로그 스케일), 중단 낙폭(Drawdown), 하단 연도별 수익률로 하락장(2022·2026) 방어를 확인합니다.</figcaption>
+      </figure>
+    </div>
+  </div>
 </section>
 
 <!-- ══════════════ TAB 3 ══════════════ -->
@@ -531,6 +584,18 @@ footer b{color:var(--mut)}
     <div><h2 style="font-size:15.5px">AI 에이전트 — 개인 AI 비서와 멀티 에이전트 조직</h2></div>
     <span class="note">2026.03 ~ 2026.10 · 1인 설계·운영</span>
   </div>
+  <div class="fig-card">
+    <div class="fig-head">
+      <div>
+        <h3>전체 흐름 — 3D 모델링에서 4계좌 실전 시스템까지</h3>
+        <div class="note">2018~2026 누적 이력</div>
+      </div>
+      <span class="note">클릭하면 크게 봅니다</span>
+    </div>
+    <figure class="fig-frame">
+      <img class="zoomable" src="assets/timeline.png" alt="2018-2022 3D 모델링부터 2026.08-현재 4계좌 실전 시스템까지 타임라인" loading="lazy">
+    </figure>
+  </div>
   <div class="agent">
     <div class="card pad">
       <div class="stats">
@@ -563,14 +628,17 @@ footer b{color:var(--mut)}
 
   <div class="card pad" style="margin-top:14px">
     <div class="spread">
-      <div>
+      <div style="flex:1 1 320px">
         <h4 style="font-size:13.5px;color:var(--navy)">현장에서 시작된 시각화 — 2D 도면을 3D로</h4>
-        <p style="margin:4px 0 0;font-size:12.5px;color:var(--mut);max-width:720px">
+        <p style="margin:4px 0 10px;font-size:12.5px;color:var(--mut);max-width:720px">
           전기공사 현장에서 3D 모델링 역량으로 도면을 3D로 다시 세워 확인했습니다. 지금은 같은 방식으로 시스템 구조를
           그림으로 그려 설명합니다 — 이 페이지의 구조도가 그 결과입니다.
         </p>
+        <a class="badge" href="#tab-4" data-goto="4" style="text-decoration:none;cursor:pointer">두화전기 · 도면 3D화 → 04 탭에서 보기</a>
       </div>
-      <a class="badge" href="#tab-4" data-goto="4" style="text-decoration:none;cursor:pointer">두화전기 · 도면 3D화 → 04 탭에서 보기</a>
+      <a class="thumb-link" href="#tab-4" data-goto="4" title="04 배전반 3D화 탭으로 이동">
+        <img src="assets/poko_internal.png" alt="POKO 3001 주배전반 내부 3D 뷰 미리보기" loading="lazy">
+      </a>
     </div>
   </div>
 </section>
@@ -596,10 +664,10 @@ footer b{color:var(--mut)}
     </div>
     <div class="stage">
       <figure data-poko-pane="ext" class="on">
-        <img src="assets/poko_exterior.png" alt="POKO 3001 주배전반 외관 3D 뷰 — 도어 13짝이 닫힌 전면" loading="lazy">
+        <img class="zoomable" src="assets/poko_exterior.png" alt="POKO 3001 주배전반 외관 3D 뷰 — 도어 13짝이 닫힌 전면" loading="lazy">
       </figure>
       <figure data-poko-pane="int">
-        <img src="assets/poko_internal.png" alt="POKO 3001 주배전반 문 열기 3D 뷰 — 도어 13짝이 열리고 내부 기기와 부스바·결선이 보이는 화면" loading="lazy">
+        <img class="zoomable" src="assets/poko_internal.png" alt="POKO 3001 주배전반 문 열기 3D 뷰 — 도어 13짝이 열리고 내부 기기와 부스바·결선이 보이는 화면" loading="lazy">
       </figure>
     </div>
     <div class="cap" id="pokoCap">외관 — 도어 13짝이 닫힌 상태입니다. 위의 공개 링크를 열면 외관 · 문 열기 · 내부 · 분해 4단계 뷰어와 부위 토글(외함 · 도어 · 전면기기 · 내부기기 · 부스바 · 덕트 · 결선 · 조명)을 직접 조작할 수 있습니다.</div>
@@ -661,6 +729,13 @@ footer b{color:var(--mut)}
   </div>
 </footer>
 </main>
+
+<div class="lb" id="lightbox" role="dialog" aria-modal="true" aria-label="이미지 크게 보기">
+  <figure>
+    <img id="lbImg" src="" alt="">
+    <figcaption id="lbCap"></figcaption>
+  </figure>
+</div>
 
 <script>
 (function(){
@@ -963,6 +1038,23 @@ footer b{color:var(--mut)}
   /* 첫 단계는 열어 두어 클릭 지점을 보여 준다 */
   document.querySelectorAll('.flow').forEach(function(flow){
     flow.querySelector('.step').classList.add('done');
+  });
+
+  /* ── lightbox ── */
+  var lb = document.getElementById('lightbox');
+  var lbImg = document.getElementById('lbImg');
+  var lbCap = document.getElementById('lbCap');
+  document.querySelectorAll('img.zoomable').forEach(function(img){
+    img.addEventListener('click', function(){
+      lbImg.src = img.src;
+      lbImg.alt = img.alt;
+      lbCap.textContent = img.alt + ' (누르거나 ESC를 누르면 닫힙니다)';
+      lb.classList.add('on');
+    });
+  });
+  lb.addEventListener('click', function(){ lb.classList.remove('on'); });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && lb.classList.contains('on')) lb.classList.remove('on');
   });
 })();
 </script>
