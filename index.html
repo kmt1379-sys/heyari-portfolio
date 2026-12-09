@@ -658,7 +658,9 @@ footer b{color:var(--mut)}
     <div class="bar">
       <div class="chips" role="group" aria-label="보기 전환">
         <button class="chip" data-poko="ext" aria-pressed="true">외관</button>
-        <button class="chip" data-poko="int" aria-pressed="false">문 열기 · 내부</button>
+        <button class="chip" data-poko="int" aria-pressed="false">문 열기</button>
+        <button class="chip" data-poko="inner" aria-pressed="false">내부</button>
+        <button class="chip" data-poko="exp" aria-pressed="false">분해</button>
       </div>
       <a class="btn primary" href="https://claude.ai/artifact/Sdj2nBwEwRtsjbGsjkDnaT" target="_blank" rel="noopener">3D 모델 직접 조작해 보기 (새 창) ↗</a>
     </div>
@@ -668,6 +670,12 @@ footer b{color:var(--mut)}
       </figure>
       <figure data-poko-pane="int">
         <img class="zoomable" src="assets/poko_internal.png" alt="POKO 3001 주배전반 문 열기 3D 뷰 — 도어 13짝이 열리고 내부 기기와 부스바·결선이 보이는 화면" loading="lazy">
+      </figure>
+      <figure data-poko-pane="inner">
+        <img class="zoomable" src="assets/poko_inner.png" alt="POKO 3001 주배전반 내부 3D 뷰 — 도어와 전면 기기를 숨겨 내부 기기·모선·결선이 드러난 화면" loading="lazy">
+      </figure>
+      <figure data-poko-pane="exp">
+        <img class="zoomable" src="assets/poko_exploded.png" alt="POKO 3001 주배전반 분해 3D 뷰 — 도어·내부기기·덕트·캐노피를 층별로 띄운 화면" loading="lazy">
       </figure>
     </div>
     <div class="cap" id="pokoCap">외관 — 도어 13짝이 닫힌 상태입니다. 위의 공개 링크를 열면 외관 · 문 열기 · 내부 · 분해 4단계 뷰어와 부위 토글(외함 · 도어 · 전면기기 · 내부기기 · 부스바 · 덕트 · 결선 · 조명)을 직접 조작할 수 있습니다.</div>
@@ -773,7 +781,9 @@ footer b{color:var(--mut)}
   /* ── poko 3D viewer ── */
   var pokoCaps = {
     ext: '외관 — 도어 13짝이 닫힌 상태입니다. 위의 공개 링크를 열면 외관 · 문 열기 · 내부 · 분해 4단계 뷰어와 부위 토글(외함 · 도어 · 전면기기 · 내부기기 · 부스바 · 덕트 · 결선 · 조명)을 직접 조작할 수 있습니다.',
-    int: '문 열기 — 도어 13짝이 열리며 내부 배선과 기기가 드러납니다. 공개 링크에서 한 번 더 누르면 문을 닫거나, 내부 · 분해 단계로 넘어갈 수 있습니다.'
+    int: '문 열기 — 도어 13짝이 열리며 내부 배선과 기기가 드러납니다.',
+    inner: '내부 — 도어와 전면 기기를 숨겨 내부 기기 배치, R/S/T 모선(부스바), 덕트, 결선 경로를 한눈에 봅니다.',
+    exp: '분해 — 캐노피·도어·전면기기·내부기기·외함 구조를 층별로 띄워 조립 구조와 간섭 여부를 확인합니다.'
   };
   var pokoBtns = Array.prototype.slice.call(document.querySelectorAll('[data-poko]'));
   pokoBtns.forEach(function(b){
