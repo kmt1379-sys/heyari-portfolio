@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HeyARI — 멀티 계좌 자동매매 · AI 자동화 데모</title>
-<meta name="description" content="4개 계좌를 한 시스템에서 운용하는 자동매매 플랫폼 HeyARI의 실행 모니터링·전략 검증·장애 대응 데모. 샘플 데이터와 배수 기준으로만 구성했습니다.">
+<title>김민송 — AI 자동화 · 프로덕트 포트폴리오 (HeyARI · 도면 3D화 · 창업 시뮬레이션)</title>
+<meta name="description" content="4개 계좌를 한 시스템에서 운영하는 자동매매 플랫폼 HeyARI, 선박 배전반 도면 3D화 2종, 그리고 현실 데이터로 만든 창업 시뮬레이션 『골목상권』까지 — AI에게 지시하고 검증해 만든 작업 포트폴리오. 샘플 데이터와 배수 기준으로만 구성했습니다.">
 <style>
 :root{
   --bg:#F4F7FA; --card:#FFFFFF; --ink:#1B2430; --navy:#173A5E; --navy2:#22496F;
@@ -153,6 +153,16 @@ tr.hl:hover td{background:#EAF4FF}
   background:#F7F9FC;border-radius:8px;padding:8px 10px;min-height:0;display:none}
 .safe.run .steps{display:block}
 
+/* ── leverage cards ── */
+.levers{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.lever{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;gap:8px}
+.lever h4{font-size:13.8px;color:var(--navy);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lever p{margin:0;font-size:12.5px;color:var(--mut);line-height:1.65;flex:1}
+.lever .kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut2);
+  border-top:1px dashed var(--line);padding-top:7px}
+.lever .kv b{color:var(--navy2);font-weight:700;text-align:right}
+
 /* ── charts ── */
 .chart-box{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px 16px 8px;box-shadow:var(--shadow)}
 .chart-box svg{display:block;width:100%;height:auto}
@@ -246,7 +256,7 @@ footer b{color:var(--mut)}
   .reco,.agent{grid-template-columns:1fr}
   .specs{grid-template-columns:repeat(2,1fr)}
   .poko-2col,.fig-grid{grid-template-columns:1fr}
-  .safes{grid-template-columns:1fr}
+  .safes,.levers{grid-template-columns:1fr}
   .flow{grid-template-columns:1fr 1fr}
   .step .arrow{display:none}
 }
@@ -268,15 +278,16 @@ footer b{color:var(--mut)}
   <div class="wrap">
     <div class="brand">
       <div class="logo"><span class="mark">H</span>HeyARI</div>
-      <div class="sub">멀티 계좌 자동매매 · AI 자동화 포트폴리오</div>
+      <div class="sub">멀티 계좌 자동매매 · 도면 3D화 · 창업 시뮬레이션</div>
       <span class="pill">LIVE DEMO · 샘플 데이터</span>
     </div>
-    <p class="hash">4개 계좌 · 7개 무인 프로세스 · cron 489줄. 금액은 모두 <b style="color:#EAF1F8">배수(1x)·비율(%)</b> 기준이며, 실제 계좌 정보·금액·키는 포함하지 않았습니다.</p>
+    <p class="hash">4개 계좌 · 무인 프로세스 8개(매매 5 · 파킹 1 · test4 1 · 관제 1) · cron 505줄, 그리고 개발 2일차의 창업 시뮬레이션까지. 금액은 모두 <b style="color:#EAF1F8">배수(1x)·비율(%)</b> 기준이며, 실제 계좌 정보·금액·키는 포함하지 않았습니다.</p>
     <div class="links">
       <a href="#tab-1" data-goto="1">실행 모니터링</a>
       <a href="#tab-2" data-goto="2">전략 검증 OOS</a>
       <a href="#tab-3" data-goto="3">문제 해결 &amp; AI 에이전트</a>
       <a href="#tab-4" data-goto="4">배전반 3D화</a>
+      <a href="#tab-5" data-goto="5">창업 시뮬레이션</a>
       <a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener">GitHub 저장소 ↗</a>
     </div>
   </div>
@@ -288,6 +299,7 @@ footer b{color:var(--mut)}
     <button class="tab" id="t2" role="tab" aria-selected="false" aria-controls="tab-2" data-tab="2"><span class="no">02</span>전략 검증 · OOS</button>
     <button class="tab" id="t3" role="tab" aria-selected="false" aria-controls="tab-3" data-tab="3"><span class="no">03</span>문제 해결 · AI 에이전트</button>
     <button class="tab" id="t4" role="tab" aria-selected="false" aria-controls="tab-4" data-tab="4"><span class="no">04</span>배전반 3D화</button>
+    <button class="tab" id="t5" role="tab" aria-selected="false" aria-controls="tab-5" data-tab="5"><span class="no">05</span>창업 시뮬레이션</button>
   </div>
 </nav>
 
@@ -305,10 +317,10 @@ footer b{color:var(--mut)}
   <p class="lead">한 시스템이 서로 다른 4개 시장의 봇을 같은 규칙으로 감시합니다. 이 화면은 실제 운영 화면의 <b>구조</b>를 그대로 옮긴 샘플이며, 수치는 배수·비율만 씁니다.</p>
 
   <div class="kpis">
-    <div class="kpi"><div class="v">7<small>개</small></div><div class="l">무인 실행 프로세스 (봇 6 + 파킹 1)</div></div>
+    <div class="kpi"><div class="v">8<small>개</small></div><div class="l">무인 실행 프로세스 (매매 5 · 파킹 1 · test4 1 · 관제 1)</div></div>
     <div class="kpi"><div class="v">4<small>곳</small></div><div class="l">거래소·증권사 API 연동</div></div>
-    <div class="kpi"><div class="v">489<small>줄</small></div><div class="l">cron 스케줄 (2026.12 기준)</div></div>
-    <div class="kpi"><div class="v">매시<small> :05</small></div><div class="l">실잔고 ↔ 봇 장부 대조</div></div>
+    <div class="kpi"><div class="v">505<small>줄</small></div><div class="l">cron 스케줄 (2026.12 기준)</div></div>
+    <div class="kpi"><div class="v">26<small>회/일</small></div><div class="l">보유 종목 악재 공시 감시 (평일 30분)</div></div>
   </div>
 
   <div class="banner" id="recoBanner">
@@ -323,27 +335,37 @@ footer b{color:var(--mut)}
     <article class="acc">
       <div class="nm">업비트 <span class="badge ok"><i class="dot"></i>가동</span></div>
       <div class="mk">코인 · 24시간</div>
-      <div class="role">롱 코어 2전략 · 15분 신호</div>
+      <div class="role">롱 코어 2전략 + 단타 · 15분 신호</div>
       <div class="meta"><span>다음 실행 <b>14:15</b></span><span>대조 <b>일치</b></span></div>
     </article>
     <article class="acc">
       <div class="nm">바이비트 <span class="badge ok"><i class="dot"></i>가동</span></div>
       <div class="mk">코인 파생 · 24시간</div>
-      <div class="role">롱 1.8x + 숏 오버레이 0.5x</div>
-      <div class="meta"><span>다음 실행 <b>09:10</b></span><span>대조 <b>일치</b></span></div>
+      <div class="role">상황별 배수 v3 · 목표변동성 60% · 청산거리 40% 가드</div>
+      <div class="meta"><span>다음 실행 <b>09:09</b></span><span>대조 <b>일치</b></span></div>
     </article>
     <article class="acc">
       <div class="nm">키움증권 <span class="badge ok"><i class="dot"></i>가동</span></div>
       <div class="mk">국내장 09:00–15:30</div>
-      <div class="role">자사주·모멘텀 · 장중 감시</div>
+      <div class="role">133690 1배(QQQ 180) + 자사주 v1.5 · 장중 감시</div>
       <div class="meta"><span>다음 실행 <b>15:20</b></span><span>대조 <b>일치</b></span></div>
     </article>
     <article class="acc">
       <div class="nm">한국투자증권 <span class="badge warn"><i class="dot"></i>대기</span></div>
       <div class="mk">미국장 22:30–05:00</div>
-      <div class="role">분할 청산 예약 · 장 개시 대기</div>
+      <div class="role">QQQM 1배 · 장 개시 대기</div>
       <div class="meta"><span>다음 실행 <b>22:35</b></span><span>대조 <b>일치</b></span></div>
     </article>
+  </div>
+
+  <div class="card pad" style="margin-bottom:18px">
+    <div class="spread">
+      <div style="flex:1 1 520px">
+        <h3 style="font-size:14.5px;color:var(--navy)">관제와 브리핑 — 크레딧 0원 로컬 LLM</h3>
+        <p class="note" style="margin:4px 0 0;max-width:780px">서버에 상주한 로컬 모델(<b>gpt-oss:120b</b>)이 매일 08:00 아침 브리핑을 만들고(외부 API 호출 0회), 보유 종목 악재 공시를 평일 30분 간격으로 감시합니다. 같은 모델로 DART 자사주 공시 1,848건을 12분에 분류해 전략 기준선을 쌓았습니다 — 자세한 내용은 03 탭.</p>
+      </div>
+      <span class="badge ok">USAGE 0회 · 로컬 실행</span>
+    </div>
   </div>
 
   <div class="fig-card">
@@ -507,6 +529,66 @@ footer b{color:var(--mut)}
     </div>
   </div>
 
+  <div class="sec-head" style="margin-top:28px">
+    <div>
+      <div class="eyebrow">02 · Leverage &amp; Inversion</div>
+      <h2>다중 레버리지 v3 — 배수를 조건에 맞춰 여는 구조</h2>
+    </div>
+    <span class="badge gray">지연 1일 · 세후 기준</span>
+  </div>
+  <p class="lead">레버리지와 인버스(리버스)는 “쓰느냐”가 아니라 <b>어떤 조건에서만 여느냐</b>로 검증했습니다. 배수는 계좌 요건과 변동성 문턱을 통과할 때만 열리고, 열리지 않은 배수는 1배로 남깁니다. 아래 수치는 전부 백테스트이며 실현 수익이 아닙니다.</p>
+
+  <div class="levers">
+    <article class="lever">
+      <h4>바이비트 — 상황별 배수 <span class="badge ok">실전</span></h4>
+      <p>상황(추세·변동성)에 따라 배수를 바꾸되, <b>목표변동성 60%</b>와 <b>청산거리 40% 가드</b>를 함께 걸었습니다. 매일 09:09에 다시 판단하고, 청산가가 가까워지면 먼저 줄입니다.</p>
+      <div class="kv"><span>2018~ 누적 수익</span><b>87.6% → 85.1%</b></div>
+      <div class="kv"><span>최대 낙폭</span><b>−81.7% → −60.7%</b></div>
+      <div class="kv"><span>목표변동성 40% 조합</span><b>낙폭 −51.1%</b></div>
+    </article>
+    <article class="lever">
+      <h4>미국 TQQQ (3배) <span class="badge warn">보류</span></h4>
+      <p>3배의 성과는 배수 자체가 아니라 <b>변동성 문턱(vol &lt; 32%)</b>에서 나왔습니다. 문턱을 넘는 날은 1배로 남깁니다. 기본예탁금 1,000만 원·사전교육 요건을 확인했고, 요건이 차기 전에는 주문하지 않습니다.</p>
+      <div class="kv"><span>알파의 원천</span><b>변동성 문턱</b></div>
+      <div class="kv"><span>요건</span><b>예탁금 + 사전교육</b></div>
+      <div class="kv"><span>당일 신호</span><b>vol 41.2% · 0주</b></div>
+    </article>
+    <article class="lever">
+      <h4>국내 418660 (2배) <span class="badge warn">보류</span></h4>
+      <p>사전교육 이수와 거래신청은 마쳤지만 예탁 평가금이 기본예탁금에 미달해 거래가 열리지 않았습니다. 90일 경과 뒤 500만 원 단계로 여는 설계를 택했고, 그 전에는 1배(<b>133690</b>)로 돕니다.</p>
+      <div class="kv"><span>현재</span><b>거래불가</b></div>
+      <div class="kv"><span>대안</span><b>133690 1배</b></div>
+      <div class="kv"><span>개시 설계</span><b>90일 · 500만 단계</b></div>
+    </article>
+  </div>
+
+  <div class="card pad" style="margin-bottom:14px">
+    <div class="spread" style="margin-bottom:10px">
+      <h3 style="font-size:14.5px;color:var(--navy)">인버스(리버스) 11개 조합 — 전부 기각</h3>
+      <span class="note">하락 구간(추세 OFF)에만 진입하는 조건부 비교</span>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>하락 구간 진입</th><th class="num">연 수익 (세후)</th><th class="num">MDD</th><th>판정</th></tr></thead>
+        <tbody>
+          <tr class="hl"><td>현금 대기 (기준)</td><td class="num up">+14.36%</td><td class="num">−24.1%</td><td><span class="badge ok">유지</span></td></tr>
+          <tr><td>1배 인버스 (114800 · 409810 등)</td><td class="num">+9.87 ~ +11.97%</td><td class="num down">−28.9 ~ −37.6%</td><td><span class="badge bad">기각</span></td></tr>
+          <tr><td>2배 인버스</td><td class="num">+4.06 ~ +8.46%</td><td class="num down">−47.7 ~ −50.0%</td><td><span class="badge bad">기각</span></td></tr>
+          <tr><td>실물 409810 (5년)</td><td class="num">+5.00%</td><td class="num down">−34.6%</td><td><span class="badge bad">기각</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" style="margin:10px 0 0">11개 조합 모두 현금보다 수익이 낮고 낙폭이 컸습니다. 1배 인버스는 기본예탁금 없이 매수할 수 있지만, 하락 구간을 맞히는 것보다 <b>현금으로 기다리는 쪽</b>이 지연 1일·세후 기준에서 우월했습니다. 판정은 “인버스 미도입, 현금·CD 유지”입니다.</p>
+  </div>
+
+  <div class="banner warn" style="margin-bottom:16px">
+    <div class="icon">!</div>
+    <div>
+      <div class="t">이 표를 만들던 중 백테스트 엔진의 지연 오류를 찾았습니다</div>
+      <div class="d">같은 엔진이 신호를 이틀 전 종가로 만들어 이틀 지연으로 계산하고 있었습니다. 실제 집행(1일 지연)으로 다시 돌리자 결론이 바뀌었고, 바꿔 두었던 규칙을 원복했습니다 — 03 탭 CASE 04.</div>
+    </div>
+  </div>
+
   <div class="fig-card" style="margin-top:16px">
     <div class="fig-head">
       <div>
@@ -533,7 +615,7 @@ footer b{color:var(--mut)}
   <div class="sec-head">
     <div>
       <div class="eyebrow">03 · Incidents &amp; Agents</div>
-      <h2>문제 해결 3건 &amp; AI 에이전트</h2>
+      <h2>문제 해결 4건 &amp; AI 에이전트</h2>
     </div>
     <span class="note">단계를 누르면 그때의 판단이 열립니다</span>
   </div>
@@ -578,11 +660,24 @@ footer b{color:var(--mut)}
     <div class="note" data-detail="3" style="margin-top:10px"></div>
   </article>
 
+  <article class="case">
+    <h3><span class="n">CASE 04</span>백테스트가 신호를 이틀 늦게 만들고 있었다</h3>
+    <div class="tags"><span class="badge">검증 도구 검증</span><span class="badge">3자 교차검증</span><span class="badge ok">원복·재검증</span></div>
+    <div class="flow" data-flow="4">
+      <div class="step" data-i="0"><div class="k">증상</div><div class="s">새 규칙으로 바꾼 뒤 비교표가 실집행과 맞지 않음</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="1"><div class="k">추적</div><div class="s">백테스트가 신호를 어느 시점 가격으로 잡는지 따라감</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="2"><div class="k">원인</div><div class="s">시프트가 두 번 — 이틀 전 종가로 신호를 만듦</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="3"><div class="k">수정</div><div class="s">실집행(1일 지연)으로 재계산 후 규칙 원복</div><button class="btn-mini">열기 →</button></div>
+      <div class="step" data-i="4"><div class="k">재검증</div><div class="s">해시 일치·주문 0건 확인, 3자 재합의로 마무리</div><button class="btn-mini">열기 →</button></div>
+    </div>
+    <div class="note" data-detail="4" style="margin-top:10px"></div>
+  </article>
+
   <hr class="sep">
 
   <div class="sec-head">
     <div><h2 style="font-size:15.5px">AI 에이전트 — 개인 AI 비서와 멀티 에이전트 조직</h2></div>
-    <span class="note">2026.03 ~ 2026.10 · 1인 설계·운영</span>
+    <span class="note">2026.03 ~ 2026.10 · 1인 설계·운영, 2026.12 로컬 LLM 관제 추가</span>
   </div>
   <div class="fig-card">
     <div class="fig-head">
@@ -624,6 +719,23 @@ footer b{color:var(--mut)}
         <li><div class="yr">2026.08–현재</div><div class="tt">4계좌 실전 시스템</div><div class="dd">봇 6 + 파킹 1 · 매시 대조 · 푸시 리포트.</div></li>
       </ul>
     </div>
+  </div>
+
+  <div class="card pad" style="margin-top:14px">
+    <div class="spread" style="margin-bottom:12px">
+      <div style="flex:1 1 520px">
+        <h3 style="font-size:14.5px;color:var(--navy)">로컬 LLM 관제 — 크레딧 0원으로 서버에서 도는 분석·감시 (2026.12)</h3>
+        <div class="note">외부 API 호출 없이 GPU 서버에 상주한 gpt-oss:120b(65GB)로 브리핑·공시 분류·악재 감시를 처리합니다. 읽기 전용 경로에만 두어 주문 계층과 분리했습니다.</div>
+      </div>
+      <span class="badge ok">USAGE 0회</span>
+    </div>
+    <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+      <div class="stat"><div class="v">1,848<small style="font-size:12px">건</small></div><div class="l">DART 자사주 공시 분류 (약 12분)</div></div>
+      <div class="stat"><div class="v">+1.77%</div><div class="l">공시 후 5일 초과수익 (법 시행 후 +2.96%)</div></div>
+      <div class="stat"><div class="v">08:00</div><div class="l">매일 아침 브리핑 (첫 실행 21.7초)</div></div>
+      <div class="stat"><div class="v">26<small style="font-size:12px">회/일</small></div><div class="l">보유 6종목 악재 공시 감시</div></div>
+    </div>
+    <p class="note" style="margin:12px 0 0">셀프테스트 120/120 · DART API 대조 5/5 · 10건 형식 시험 JSON 10/10을 통과한 뒤 기준선을 쌓았습니다. 결과는 규칙을 <b>해제하는 근거</b>로도 썼습니다 — 갭 4% 이상 진입 상한은 3년 표본에서 차이가 없어(p=0.569) 11월 표본의 우연으로 보고 해제했고, 임직원 보상형은 유의하게 약해(p=0.015) 걸러 냅니다. 자사주 공시 필터는 `evt_live` v1.5(갭·손절 방어, 단위시험 33/33 PASS)로 실전에 적용했습니다.</p>
   </div>
 
   <div class="card pad" style="margin-top:14px">
@@ -826,11 +938,100 @@ footer b{color:var(--mut)}
   </div>
 </section>
 
+<!-- ══════════════ TAB 5 ══════════════ -->
+<section class="panel" id="tab-5" role="tabpanel" aria-labelledby="t5">
+  <div class="sec-head">
+    <div>
+      <div class="eyebrow">05 · Product Build</div>
+      <h2>『골목상권: 나의 첫 가게』 — 현실 기반 창업 시뮬레이션</h2>
+    </div>
+    <span class="badge ok">개발 2일차 · 가동 중</span>
+  </div>
+  <p class="lead">현실에서 선뜻 시작하기엔 부담스럽고, 생각만 해 봤던 창업. 그걸 실제 상권 임대료·금리·인허가 데이터로 먼저 실험해 보는 게임입니다. 돈을 잃기 전에 “내가 얼마나 해낼 수 있을지”를 가늠해 보는 쪽입니다. 개발 착수 <b>2일차</b>에 창업 설정 → 개업 비용·대출 계산 → 14개 운영 탭 → 가게 배치까지 화면으로 돌아갑니다.</p>
+
+  <div class="fig-card">
+    <div class="fig-head">
+      <div>
+        <h3>실제 화면 — 창업 설정과 플레이 (2026.12.11 캡처)</h3>
+        <div class="note">왼쪽은 업종·입지·계약방식을 고르면 개업 비용과 대출 조합이 실시간으로 계산되는 화면, 오른쪽은 14개 탭이 도는 플레이 화면입니다. 수치는 게임 안의 예시 값입니다.</div>
+      </div>
+      <span class="note">클릭하면 크게 봅니다</span>
+    </div>
+    <div class="fig-grid">
+      <figure class="fig-frame">
+        <img class="zoomable" src="assets/newgame_setup.png" alt="골목상권 창업 시뮬레이터 창업 기본 설정 화면 — 업종·상권·면적·계약방식 선택과 실시간 개업 비용·대출 계산서" loading="lazy">
+        <figcaption><b>창업 설정 · 개업 비용 계산서</b> — 업종을 고르면 인허가 목록과 업종 특성이, 조건을 바꾸면 임대 보증금·중개보수·시설비와 대출 조합이 같이 바뀜니다.</figcaption>
+      </figure>
+      <figure class="fig-frame">
+        <img class="zoomable" src="assets/newgame_play.png" alt="골목상권 플레이 화면 — 14개 운영 탭, 매장 배치도, 손님 대화 기록, 어제 매출·높친 손님 원인 분해" loading="lazy">
+        <figcaption><b>플레이 화면</b> — 왼쪽 14개 탭(가게 · 직원 · 근무표 · 채용 · 운영 · 손님 · 상권 · 관공서·은행 · 메뉴 · 매장 · 장부 · 사건 · 규칙 · 수치·출처)과 매장 배치도, 오른쪽에 어제 매출·높친 손님 원인 분해와 손님 대화 기록이 동시에 돌니다.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="specs">
+    <div class="spec"><div class="v">2<small>일차</small></div><div class="l">아이디어부터 가동 화면까지</div></div>
+    <div class="spec"><div class="v">14<small>개</small></div><div class="l">운영 탭 (설정·분석 포함)</div></div>
+    <div class="spec"><div class="v">8<small>종</small></div><div class="l">실제 출처 기반 대출 상품</div></div>
+    <div class="spec"><div class="v">8<small>곳</small></div><div class="l">인허가 기관 · 평일 09~18시</div></div>
+  </div>
+
+  <div class="poko-2col" style="margin-top:16px">
+    <div class="card pad">
+      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">돈 계산은 현실 데이터로</h3>
+      <ul class="poko-list">
+        <li><b>입지·면적·계약방식</b> — 상권별 ㎡당 임대료와 공실률, 월세·전세·매매를 반영해 임대 보증금·중개보수·시설·인테리어를 자동 계산합니다.</li>
+        <li><b>대출 8종</b> — 한국은행·서민금융진흥원·소상공인시장진흥공단 등 실제 출처를 기준으로 한 상품을 보유 현금·신용·주택 유무에 맞춰 금리순으로 조합합니다(미소금융 연 4.5% ~ 카드론 13.55%).</li>
+        <li><b>첫 달 상환액</b> — 지를 돈과 빌릴 돈을 나눈 뒤, 개업 첫 달에 나가는 상환액까지 같이 보여 줍니다.</li>
+      </ul>
+    </div>
+    <div class="card pad">
+      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">행정 절차가 게임 규칙입니다</h3>
+      <ul class="poko-list">
+        <li><b>8개 기관</b> — 위생교육장 · 보건소 · 구청 · 세무서 · 은행 · 신용보증재단 등을 평일 09~18시 운영 시간과 소요 시간으로 배치했습니다. 밤에 가면 문이 닫혀 있습니다.</li>
+        <li><b>순서</b> — 영업신고 · 위생교육 · 보건증 · 사업자등록을 순서대로 밟아야 개업할 수 있습니다. 하나라도 빠지면 영업 시작이 막힙니다.</li>
+        <li><b>출처</b> — 화면에 쓰는 수치마다 출처를 ‘수치·출처’ 탭에서 바로 확인하게 했습니다.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="poko-2col" style="margin-top:14px">
+    <div class="card pad">
+      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">어제 왜 손님을 높쳤는지 분해합니다</h3>
+      <ul class="poko-list">
+        <li><b>원인 분해</b> — 어제 매출과 높친 손님을 자재가 다 떨어짐 · 라이벌과의 경쟁 · 일 가게에서 넘어온 손님 · 계산 등 항목으로 나눠 보여 줍니다.</li>
+        <li><b>시간대 막대</b> — 어느 시간에 사람이 들어오고 어느 시간에 비는지 막대로 보입니다.</li>
+        <li><b>손님 대화 기록</b> — “머으러던 메뉴가 다 떨어졌다요. 이 시간에요?” 같은 말이 기록으로 남아 판단 근거가 됩니다.</li>
+      </ul>
+    </div>
+    <div class="card pad">
+      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">어떻게 만들고 있나 — 역할을 나눠 지시하고 붙입니다</h3>
+      <ul class="poko-list">
+        <li><b>Claude</b> — 게임 로직, 금융·법령 데이터 계산, 14개 탭의 상태 관리 구현.</li>
+        <li><b>ChatGPT</b> — 16개 화면별 UI 시안과 빈 틀, 아이콘 24종 · 가구 12종 · 건물 12종 투명 PNG 생성.</li>
+        <li><b>제가 한 일</b> — 무엇을 만들지 정하고, 둘에게 범위를 나눠 지시하고, 나온 화면과 숫자를 실제 데이터·출처와 대조해 붙이고 고치는 일.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card pad" style="margin-top:14px">
+    <div class="spread">
+      <div style="flex:1 1 560px">
+        <h4 style="font-size:13.5px;color:var(--navy)">왜 이 게임을 만들고 있나</h4>
+        <p style="margin:4px 0 0;font-size:12.8px;color:var(--mut);max-width:800px;line-height:1.75">
+          가게를 한 번 해 보고 싶다는 생각은 많지만, 현실에서는 보증금과 대출·인허가가 한꺼번에 걸려 쉽게 시작하지 못합니다. 그래서 실제 상권 임대료와 금리, 관공서 일정을 그대로 넣은 시뮬레이션을 만들고 있습니다. 몇 번을 실패해도 돈이 나가지 않고, 내가 가진 돈으로 어느 정도까지 해낼 수 있는지를 먼저 재 보는 쪽입니다. HeyARI에서 숫자를 원장과 대조하던 습관을 그대로 가져와, 게임 안 수치도 출처를 남기고 있습니다.
+        </p>
+      </div>
+      <span class="badge gray">개발 진행 중 · 2026.12</span>
+    </div>
+  </div>
+</section>
+
 <footer>
   <div class="wrap" style="padding:0">
     <b>샘플 데이터 고지</b> — 이 데모의 모든 수치는 배수(1x)와 비율(%)로 표현한 예시이며, 계좌번호·잔고 금액·API 키·서버 주소·개인 연락처는 포함하지 않았습니다.
     OOS·백테스트 수치는 과거 검증 결과이고 실현 수익이 아닙니다.<br>
-    HeyARI · 김민송 · <a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener">github.com/kmt1379-sys/heyari-portfolio</a>
+    HeyARI · 골목상권 · 배전반 3D화 · 김민송 · <a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener">github.com/kmt1379-sys/heyari-portfolio</a>
   </div>
 </footer>
 </main>
@@ -848,7 +1049,7 @@ footer b{color:var(--mut)}
 
   /* ── tabs ── */
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
-  var panels = {1:document.getElementById('tab-1'),2:document.getElementById('tab-2'),3:document.getElementById('tab-3'),4:document.getElementById('tab-4')};
+  var panels = {1:document.getElementById('tab-1'),2:document.getElementById('tab-2'),3:document.getElementById('tab-3'),4:document.getElementById('tab-4'),5:document.getElementById('tab-5')};
   function go(n, push){
     n = String(n);
     tabs.forEach(function(b){
@@ -872,7 +1073,7 @@ footer b{color:var(--mut)}
       }
     });
   });
-  var m = location.hash.match(/^#tab-([1-4])$/);
+  var m = location.hash.match(/^#tab-([1-5])$/);
   if(m) go(m[1], false);
 
   /* ── poko 3D viewer ── */
@@ -1120,7 +1321,8 @@ footer b{color:var(--mut)}
   var details = {
     1: '증상 단계에서 먼저 한 일은 “고치기”가 아니라 <b>어느 계좌의 어느 종목인지 확정</b>하는 것이었습니다. 원인은 만기 지정 예외가 빠진 잔고였고, 실매매 봇과 본체 대조기는 건드리지 않은 채 예외 등록만 추가했습니다. 다음 대조 사이클에서 ‘전부 맞음’을 확인하고 경고를 닫았습니다.',
     2: '핵심은 반환 규약이었습니다. 실패를 빈 목록으로 돌려주면 “잔고 0”과 구분되지 않아 장부가 조용히 틀어집니다. 실패는 예외로 올리고, 조회 실패와 실제 0건을 다른 경로로 처리하도록 재시도 정책을 분리했습니다. 이후 토큰 만료를 일부러 만들어 재시도 경로를 확인했습니다.',
-    3: '거래소 에러코드에서 시작해 요청 payload를 역순으로 좁혔습니다. 시장가 경로를 재사용하면서 <b>지정가 필드가 빠진</b> 것이 원인이었습니다. 장 마감 후 핫픽스로 고치고 전량 체결을 확인했으며, 주문 전 필드 검사 단계를 추가해 같은 유형이 다시 나오지 않게 했습니다.'
+    3: '거래소 에러코드에서 시작해 요청 payload를 역순으로 좁혔습니다. 시장가 경로를 재사용하면서 <b>지정가 필드가 빠진</b> 것이 원인이었습니다. 장 마감 후 핫픽스로 고치고 전량 체결을 확인했으며, 주문 전 필드 검사 단계를 추가해 같은 유형이 다시 나오지 않게 했습니다.',
+    4: '검증 도구가 만든 숫자를 의심한 사례입니다. 세 AI가 같은 표를 냈지만, 엔진을 뜯어 보니 신호를 하루 더 미뤄 <b>이틀 전 종가 → 당일 시가</b>로 계산하고 있었습니다. 실제 집행 기준(전일 종가 → 당일 시가)으로 다시 돌리자 현행 QQQ 180일선 규칙이 연 17.10% · MDD −23.79%(세후 14.36%)로, 새로 넣으려던 자체 SMA100(세후 8.61%)보다 5.8%p 앞섰습니다. 그날 바꾼 파일 세 개를 교체 전 해시(md5)와 똑같이 되돌리고 주문 0건·장부 일치까지 확인했습니다. 합의가 틀렸다기보다, <b>합의가 쓴 도구를 검증하지 않으면 셋이 같이 틀릴 수 있다</b>는 쪽으로 기억하고 있습니다.'
   };
   document.querySelectorAll('.flow').forEach(function(flow){
     var id = flow.dataset.flow;
