@@ -1271,7 +1271,7 @@ footer b{color:var(--mut)}
       }else{
         s += '<rect x="'+L+'" y="'+y+'" width="'+Math.max(2,(v/maxV)*plotW)+'" height="'+h+'" rx="3" fill="'+color+'"/>';
         s += '<text x="'+x(v)+10+'" y="'+(y+h/2+4)+'" font-size="12" font-weight="700" fill="#173A5E">'+fmt(v)+'</text>';
-        s += '<text x="'+x(v)+52+'" y="'+(y+h/2+4)+'" font-size="10.5" fill="#8A95A3">MDD '+d.mdd.toFixed(1)+'%</text>';
+        s += '<text x="'+(W-R+6)+'" y="'+(y+h/2+4)+'" font-size="10.5" fill="#8A95A3">MDD '+d.mdd.toFixed(1)+'%</text>';
       }
     });
     s = '<defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">'
