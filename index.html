@@ -80,6 +80,12 @@ nav.tabs .wrap::-webkit-scrollbar{display:none}
 .btn:hover{border-color:#B9C9DA;background:#F8FAFC}
 .btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
 .btn.primary:hover{background:#1F4A76}
+.play-banner{margin:0 0 18px;padding:16px 18px;border:1px solid #C9DBEC;border-left:4px solid var(--navy);border-radius:14px;background:linear-gradient(180deg,#F7FBFF,#EEF5FB);box-shadow:var(--shadow)}
+.play-banner-in{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.play-banner h3{font-size:14.5px;color:var(--navy);margin:2px 0 4px;letter-spacing:-.01em}
+.play-banner .note{margin:0;max-width:700px}
+.play-kicker{font-size:10.5px;font-weight:800;letter-spacing:.12em;color:var(--acc);text-transform:uppercase}
+.play-btn{font-size:13.5px;padding:11px 20px;white-space:nowrap}
 .btn.ghost{border-color:transparent;background:#EFF3F8}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -946,9 +952,20 @@ footer b{color:var(--mut)}
       <div class="eyebrow">05 · Product Build</div>
       <h2>『골목상권: 나의 첫 가게』 — 현실 기반 창업 시뮬레이션</h2>
     </div>
-    <span class="badge ok">개발 4일차 · 가동 중 (v63)</span>
+    <span class="badge ok">개발 4일차 · 공개 플레이 중 (v63)</span>
   </div>
-  <p class="lead">현실에서 선뜻 시작하기엔 부담스럽고, 생각만 해 봤던 창업. 그걸 실제 상권 임대료·금리·인허가 데이터로 먼저 실험해 보는 게임입니다. 돈을 잃기 전에 “내가 얼마나 해낼 수 있을지”를 가늠해 보는 쪽입니다. 개발 착수 <b>4일차</b>(버전 63)에는 시작 화면 → 업종·자리 고르기 → 개업 비용·대출 계산 → 매물 답사·현장 확인 → 임대료 협상 → 16개 운영 탭 → 영업·장부까지 화면으로 이어집니다. 상권 시세는 17개 시·도 254곳, 화면에 쓰는 수치는 공공 통계 출처 45개를 기준으로 잡았고, 사건 창 296개·대출 8종·인허가 기관 8곳이 게임 규칙으로 들어가 있습니다.</p>
+  <p class="lead">현실에서 선뜻 시작하기엔 부담스럽고, 생각만 해 봤던 창업. 그걸 실제 상권 임대료·금리·인허가 데이터로 먼저 실험해 보는 게임입니다. 돈을 잃기 전에 “내가 얼마나 해낼 수 있을지”를 가늠해 보는 쪽입니다. 개발 착수 <b>4일차</b>(버전 63)에는 시작 화면 → 업종·자리 고르기 → 개업 비용·대출 계산 → 매물 답사·현장 확인 → 임대료 협상 → 16개 운영 탭 → 영업·장부까지 화면으로 이어집니다. 상권 시세는 17개 시·도 254곳, 화면에 쓰는 수치는 공공 통계 출처 45개를 기준으로 잡았고, 사건 창 296개·대출 8종·인허가 기관 8곳이 게임 규칙으로 들어가 있습니다. 지금 빌드는 로그인 없이 브라우저에서 바로 접속해 플레이할 수 있는 웹 앱입니다.</p>
+
+  <div class="play-banner">
+    <div class="play-banner-in">
+      <div>
+        <div class="play-kicker">바로 해 보기</div>
+        <h3>설치도 로그인도 없이, 지금 접속해서 플레이할 수 있습니다</h3>
+        <p class="note">아래 버튼을 누르면 새 창에서 실제 게임이 열립니다. 타이틀 화면에서 <b>새로 창업하기</b>를 누르면 업종·자리 고르기부터 시작하고, 진행 상황은 그 브라우저에 자동 저장됩니다.</p>
+      </div>
+      <a class="btn primary play-btn" href="game/" target="_blank" rel="noopener">직접 플레이하기 (로그인 불필요) ↗</a>
+    </div>
+  </div>
 
   <div class="fig-card">
     <div class="fig-head">
