@@ -240,6 +240,8 @@ tr.hl:hover td{background:#EAF4FF}
 .fig-card .fig-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .fig-card h3{font-size:14.5px;color:var(--navy)}
 .fig-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fig-grid.doc{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)}
+.fig-grid.doc>*{min-width:0}
 .fig-frame{margin:0;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:#FAFCFE}
 .fig-frame img{display:block;width:100%;height:auto}
 .fig-frame figcaption{font-size:12px;color:var(--mut);padding:9px 12px;border-top:1px solid var(--line2);background:#fff;line-height:1.5}
@@ -298,7 +300,7 @@ footer b{color:var(--mut)}
   .kpis.k5{grid-template-columns:repeat(2,1fr)}
   .reco,.agent{grid-template-columns:1fr}
   .specs{grid-template-columns:repeat(2,1fr)}
-  .poko-2col,.fig-grid{grid-template-columns:1fr}
+  .poko-2col,.fig-grid,.fig-grid.doc{grid-template-columns:1fr}
   .safes,.levers{grid-template-columns:1fr}
   .flow{grid-template-columns:1fr 1fr}
   .step .arrow{display:none}
@@ -1341,7 +1343,7 @@ footer b{color:var(--mut)}
       </div>
     </div>
 
-    <div class="fig-grid">
+    <div class="fig-grid doc">
       <figure class="fig-frame">
         <img class="zoomable" src="assets/bom_list_masked.png" alt="PJT-01호 전기 구매 자재 목록 1쪽 — 총 98항목 요약, 발주 주체별 48·8·19·26 구분, 사양서·도면 차이 35건, 선박 제원·발전기 사양 표 (공개용 마스킹 사본)" loading="lazy">
         <figcaption><b>1쪽 요약 — 실제 산출물 (공개용 마스킹 사본)</b> — 선박명(PJT-01호) · 선주사 · 조선소 · 회사명을 가린 사본입니다. 총 98항목과 발주 주체별 구분, 사양서·도면 차이 35건, 선박 제원·발전기 사양이 한 장에 정리됩니다.</figcaption>
@@ -1349,7 +1351,7 @@ footer b{color:var(--mut)}
       <div class="card pad">
         <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">98항목은 이렇게 갈립니다</h4>
         <div class="tbl-wrap">
-          <table class="use-tbl">
+          <table class="use-tbl" style="min-width:0">
             <thead><tr><th>구분</th><th>항목</th><th>내용</th></tr></thead>
             <tbody>
               <tr><td>A. 판넬·배전반</td><td><b>14</b></td><td>MSB · BCP · 조타실 GDB · 조명·동력 분전반</td></tr>
