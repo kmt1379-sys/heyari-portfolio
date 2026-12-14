@@ -1356,6 +1356,10 @@ footer b{color:var(--mut)}
   });
   var m = location.hash.match(/^#tab-([1-6])$/);
   if(m) go(m[1], false);
+  window.addEventListener('hashchange', function(){
+    var h = location.hash.match(/^#tab-([1-6])$/);
+    if(h) go(h[1], false);
+  });
 
   /* ── poko 3D viewer ── */
   var pokoCaps = {
