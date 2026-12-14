@@ -1362,7 +1362,7 @@ footer b{color:var(--mut)}
   });
   /* 딥링크로 들어온 경우, 브라우저가 나중에 앵커로 다시 스크롤해 제목을 가리므로 한 번 더 올린다 */
   window.addEventListener('load', function(){
-    if(/^#tab-[1-6]$/.test(location.hash)) window.scrollTo(0, 0);
+    if(/^#tab-[1-6]$/.test(location.hash)) setTimeout(function(){ window.scrollTo(0, 0); }, 120);
   });
 
   /* ── poko 3D viewer ── */
