@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>김민송 — AI 자동화 · 프로덕트 포트폴리오 (HeyARI · 도면 3D화 · 창업 시뮬레이션)</title>
-<meta name="description" content="4개 계좌를 한 시스템에서 운영하는 자동매매 플랫폼 HeyARI, 선박 배전반 도면 3D화 2종, 그리고 현실 데이터로 만든 창업 시뮬레이션 『골목상권』까지 — AI에게 지시하고 검증해 만든 작업 포트폴리오. 샘플 데이터와 배수 기준으로만 구성했습니다.">
+<title>김민송 — AI 업무 자동화 포트폴리오 (실무 문서 자동화 · HeyARI · 도면 3D화 · 창업 시뮬레이션)</title>
+<meta name="description" content="비정형 발주·견적서 317건과 이미지 61장을 통합 엑셀 원장으로 자동 취합·교차검증하고, 손글씨 케이블 일람을 라벨 428장으로 바꾼 실무 자동화, 4개 계좌를 한 시스템에서 운영하는 HeyARI, 선박 배전반 도면 3D화 2종, 현실 데이터로 만든 창업 시뮬레이션까지 — AI에게 지시하고 검증해 만든 작업 포트폴리오. 회사명·호선·금액은 일반화·마스킹했고 수치는 배수·비율 기준입니다.">
 <style>
 :root{
   --bg:#F4F7FA; --card:#FFFFFF; --ink:#1B2430; --navy:#173A5E; --navy2:#22496F;
@@ -254,6 +254,40 @@ tr.hl:hover td{background:#EAF4FF}
 .lb img{max-width:100%;max-height:82vh;border-radius:10px;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.45)}
 .lb figcaption{color:#DCE8F4;font-size:13px;text-align:center}
 
+/* ── hero summary ── */
+.hero-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:10px;margin:16px 0 2px}
+.hero-card{display:flex;flex-direction:column;gap:3px;text-decoration:none;color:#EAF1F8;
+  background:rgba(234,241,248,.07);border:1px solid rgba(220,232,244,.22);border-radius:12px;
+  padding:12px 13px;transition:.16s}
+.hero-card:hover{background:rgba(234,241,248,.14);border-color:rgba(220,232,244,.48)}
+.hero-card.lead-card{background:rgba(234,241,248,.15);border-color:rgba(191,214,235,.6)}
+.hero-card .k{font-size:10.5px;font-weight:800;letter-spacing:.1em;color:#9FBBD6}
+.hero-card .v{font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.2;color:#fff}
+.hero-card .v small{font-size:11.5px;font-weight:700;color:#B9CBDB;margin-left:4px}
+.hero-card .d{font-size:11.5px;color:#C6D6E6;line-height:1.55}
+.hero-card .go{margin-top:auto;padding-top:7px;font-size:11px;font-weight:800;color:#BFD6EB}
+
+/* ── document automation ── */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:4px 0 14px}
+.ba-col{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px 16px;box-shadow:var(--shadow)}
+.ba-col.after{border-color:#BBD6EA;background:linear-gradient(180deg,#FBFCFF,#F3F9FE)}
+.ba-col h4{font-size:13.4px;color:#8A5A14;display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.ba-col.after h4{color:var(--navy)}
+.ba-tag{font-size:10px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:99px;background:var(--warn-soft);color:var(--warn)}
+.ba-col.after .ba-tag{background:var(--acc-soft);color:var(--navy2)}
+.ba-col ul{margin:0;padding-left:15px;font-size:12.6px;color:var(--mut);line-height:1.72}
+.ba-col ul li{margin-bottom:3px}
+.ba-col ul li b{color:var(--ink)}
+.split2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}
+.split2 h4{font-size:13.4px;color:var(--navy);margin-bottom:7px;display:flex;align-items:center;gap:7px}
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:6px 0 4px}
+.pipe .p{border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#FBFCFE;position:relative}
+.pipe .p .n{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--acc)}
+.pipe .p .t{font-weight:800;font-size:12.6px;color:var(--navy);margin:2px 0 3px}
+.pipe .p .s{font-size:11.6px;color:var(--mut);line-height:1.55}
+.use-tbl td:first-child{white-space:normal;font-weight:700;color:var(--navy2);width:22%}
+.use-tbl td{white-space:normal}
+
 /* ── footer ── */
 footer{border-top:1px solid var(--line);margin-top:36px;padding:22px 0 8px;color:var(--mut2);font-size:12px;line-height:1.7}
 footer b{color:var(--mut)}
@@ -266,6 +300,9 @@ footer b{color:var(--mut)}
   .safes,.levers{grid-template-columns:1fr}
   .flow{grid-template-columns:1fr 1fr}
   .step .arrow{display:none}
+  .hero-grid{grid-template-columns:1fr 1fr}
+  .ba,.split2{grid-template-columns:1fr}
+  .pipe{grid-template-columns:repeat(2,1fr)}
 }
 @media (max-width:560px){
   body{font-size:14px}
@@ -275,6 +312,7 @@ footer b{color:var(--mut)}
   .flow{grid-template-columns:1fr}
   .specs{grid-template-columns:1fr 1fr}
   .brand .sub{font-size:12px}
+  .hero-grid,.pipe{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -285,11 +323,38 @@ footer b{color:var(--mut)}
   <div class="wrap">
     <div class="brand">
       <div class="logo"><span class="mark">H</span>HeyARI</div>
-      <div class="sub">멀티 계좌 자동매매 · 도면 3D화 · 창업 시뮬레이션</div>
+      <div class="sub">실무 문서 자동화 · 멀티 계좌 자동매매 · 도면 3D화 · 창업 시뮬레이션</div>
       <span class="pill">LIVE DEMO · 샘플 데이터</span>
     </div>
-    <p class="hash">4개 계좌 · 무인 프로세스 8개(매매 5 · 파킹 1 · test4 1 · 관제 1) · cron 505줄, 그리고 개발 4일차의 창업 시뮬레이션까지. 금액은 모두 <b style="color:#EAF1F8">배수(1x)·비율(%)</b> 기준이며, 실제 계좌 정보·금액·키는 포함하지 않았습니다.</p>
+    <p class="hash">비정형 문서 <b style="color:#EAF1F8">317건·이미지 61장</b> 자동 취합·교차검증 | 4계좌 무인 시스템 | 3D 도면 | AI 게임 프로토타입. 회사명·호선·금액은 일반화·마스킹했고, 수치는 배수(1x)·비율(%) 기준입니다.</p>
+    <div class="hero-grid">
+      <a class="hero-card lead-card" href="#tab-6" data-goto="6">
+        <div class="k">실무 문서 자동화</div>
+        <div class="v">317건<small>+ 이미지 61장</small></div>
+        <div class="d">발주·견적서 4년 치를 통합 엑셀 1개로 — 수식 3,048개 오류 0, 원본 서류 오류 8건 적발</div>
+        <div class="go">06 탭에서 먼저 보기 →</div>
+      </a>
+      <a class="hero-card" href="#tab-1" data-goto="1">
+        <div class="k">4계좌 무인 시스템</div>
+        <div class="v">8<small>개 프로세스</small></div>
+        <div class="d">매매 5 · 파킹 1 · 관제 1 · 24시간 무인 실행, 매시간 원장 대조</div>
+        <div class="go">01 탭 →</div>
+      </a>
+      <a class="hero-card" href="#tab-4" data-goto="4">
+        <div class="k">3D 도면</div>
+        <div class="v">2<small>종 · 11,149부품</small></div>
+        <div class="d">2D 배전반 도면을 3D로 — 결선 1,980가닥, 검토 18항목 표시</div>
+        <div class="go">04 탭 →</div>
+      </a>
+      <a class="hero-card" href="#tab-5" data-goto="5">
+        <div class="k">AI 게임 프로토타입</div>
+        <div class="v">2<small>일차 가동</small></div>
+        <div class="d">현실 상권·금리·인허가 데이터로 만든 창업 시뮬레이션, 로그인 없이 플레이</div>
+        <div class="go">05 탭 →</div>
+      </a>
+    </div>
     <div class="links">
+      <a href="#tab-6" data-goto="6">실무 문서 자동화</a>
       <a href="#tab-1" data-goto="1">실행 모니터링</a>
       <a href="#tab-2" data-goto="2">전략 검증 OOS</a>
       <a href="#tab-3" data-goto="3">문제 해결 &amp; AI 에이전트</a>
@@ -307,6 +372,7 @@ footer b{color:var(--mut)}
     <button class="tab" id="t3" role="tab" aria-selected="false" aria-controls="tab-3" data-tab="3"><span class="no">03</span>문제 해결 · AI 에이전트</button>
     <button class="tab" id="t4" role="tab" aria-selected="false" aria-controls="tab-4" data-tab="4"><span class="no">04</span>배전반 3D화</button>
     <button class="tab" id="t5" role="tab" aria-selected="false" aria-controls="tab-5" data-tab="5"><span class="no">05</span>창업 시뮬레이션</button>
+    <button class="tab" id="t6" role="tab" aria-selected="false" aria-controls="tab-6" data-tab="6"><span class="no">06</span>실무 문서 자동화</button>
   </div>
 </nav>
 
@@ -321,7 +387,7 @@ footer b{color:var(--mut)}
     </div>
     <span class="badge gray">샘플 모드 · 실시간 아님</span>
   </div>
-  <p class="lead">한 시스템이 서로 다른 4개 시장의 봇을 같은 규칙으로 감시합니다. 이 화면은 실제 운영 화면의 <b>구조</b>를 그대로 옮긴 샘플이며, 수치는 배수·비율만 씁니다.</p>
+  <p class="lead">한 시스템이 서로 다른 4개 시장의 봇을 같은 규칙으로 감시합니다. 이 화면은 실제 운영 화면의 <b>구조</b>를 그대로 옮긴 샘플이며, 수치는 배수·비율만 씁니다. <b>AI가 만든 숫자는 원장 대조를 통과한 것만 보고합니다 — 불일치 0건이 확인되지 않으면 대시보드에 올리지 않습니다.</b></p>
 
   <div class="kpis">
     <div class="kpi"><div class="v">8<small>개</small></div><div class="l">무인 실행 프로세스 (매매 5 · 파킹 1 · test4 1 · 관제 1)</div></div>
@@ -469,7 +535,7 @@ footer b{color:var(--mut)}
     </div>
     <span class="badge gray">배수 기준 · 백테스트</span>
   </div>
-  <p class="lead">같은 기간·같은 비용 조건에서 후보를 나란히 놓고, <b>워크포워드 OOS</b>와 <b>비용 스트레스</b>를 통과한 것만 실매매에 넣습니다. IS 2020.06–2023.12 · OOS 2024.01–2026.12.</p>
+  <p class="lead">같은 기간·같은 비용 조건에서 후보를 나란히 놓고, <b>워크포워드 OOS</b>와 <b>비용 스트레스</b>를 통과한 것만 실매매에 넣습니다. IS 2020.06–2023.12 · OOS 2024.01–2026.12. 표를 만든 도구가 틀리면 결론도 틀리므로, 백테스트 엔진의 신호 지연을 찾아낸 기록도 함께 남겼습니다(03 탭 CASE 04).</p>
 
   <div class="card pad" style="margin-bottom:14px">
     <div class="spread" style="margin-bottom:14px">
@@ -626,7 +692,7 @@ footer b{color:var(--mut)}
     </div>
     <span class="note">단계를 누르면 그때의 판단이 열립니다</span>
   </div>
-  <p class="lead">실제 운영 중에 발생한 장애를 <b>증상 → 추적 → 원인 → 최소 수정 → 재검증</b> 순서로 기록했습니다. 금액은 모두 배수·비율 기준입니다.</p>
+  <p class="lead">실제 운영 중에 발생한 장애를 <b>증상 → 추적 → 원인 → 최소 수정 → 재검증</b> 순서로 기록했습니다. 아래 CASE 04는 장애가 아니라 <b>AI 세 개가 같은 결론을 낸 표에서 오류를 찾아낸 사례</b>입니다. 금액은 모두 배수·비율 기준입니다.</p>
 
   <article class="case">
     <h3><span class="n">CASE 01</span>실잔고와 봇 장부가 어긋난 날</h3>
@@ -1067,11 +1133,186 @@ footer b{color:var(--mut)}
   </div>
 </section>
 
+<!-- ══════════════ TAB 6 ══════════════ -->
+<section class="panel" id="tab-6" role="tabpanel" aria-labelledby="t6">
+  <div class="sec-head">
+    <div>
+      <div class="eyebrow">06 · Document Automation</div>
+      <h2>실무 문서 자동화 — 발주·견적서 317건, 케이블 라벨 428장</h2>
+    </div>
+    <span class="badge gray">실제 회사 업무 · 비식별화</span>
+  </div>
+  <p class="lead">개인 프로젝트가 아니라 <b>회사에서 실제로 하던 일</b>입니다. 4년 치 발주서·견적서 <b>317건과 사진 61장</b>(협력사 14곳 · 프로젝트 12건)을 하나의 엑셀 원장으로 합친 작업과, 손글씨 케이블 일람 7쪽을 <b>라벨 428장</b>으로 바꾼 작업입니다. 두 작업 모두 AI가 만든 결과를 그대로 쓰지 않고, 제가 정한 검증 기준을 통과한 것만 남겼습니다.</p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="v">317<small>건</small></div><div class="l">비정형 발주·견적서 + 이미지 61장 → 통합 원장 1개</div></div>
+    <div class="kpi"><div class="v">3,048<small>개</small></div><div class="l">수식 전수 재계산 — 오류 0건</div></div>
+    <div class="kpi"><div class="v">8<small>건</small></div><div class="l">원본 서류 오류 적발(수신처 3 · 청구 2 · 금액 1 · 손상 2)</div></div>
+    <div class="kpi"><div class="v">428<small>장</small></div><div class="l">손글씨 214줄 → 라벨 12시트 자동 작성</div></div>
+  </div>
+
+  <article class="case">
+    <h3><span class="n">CASE A</span>발주·견적서 317건 → 통합 엑셀 원장 1개 (2026.12)</h3>
+    <div class="tags"><span class="badge">비정형 문서</span><span class="badge">엑셀 자동 생성</span><span class="badge ok">수식 3,048개 오류 0</span><span class="badge warn">원본 오류 8건 적발</span></div>
+    <div class="ba">
+      <div class="ba-col before">
+        <h4><span class="ba-tag">BEFORE</span> 손으로 하던 방식</h4>
+        <ul>
+          <li>발주서·견적서 <b>317개 파일</b>과 사진 61장이 폴더와 휴대폰에 흩어져 있음 — 4년 치(2022.10~2026.10)</li>
+          <li>협력사 14곳마다 양식이 다르고, 같은 품목을 다른 이름·다른 단위로 적음</li>
+          <li>사람이 파일을 하나씩 열어 엑셀에 옮겨 적음. 다시 정리하려면 <b>며칠</b>이 걸리는 분량</li>
+          <li>합계가 맞는지 확인할 방법이 없어 <b>틀린 금액도 그대로 남음</b></li>
+        </ul>
+      </div>
+      <div class="ba-col after">
+        <h4><span class="ba-tag">AFTER</span> 지금 남은 것</h4>
+        <ul>
+          <li>통합 엑셀 원장 1개 — 프로젝트 · 협력사 · 품목 · 규격 · 수량 · 단가 · 공급가 · 부가세 · 합계</li>
+          <li><b>수식으로 연결</b>해 한 줄만 고쳐도 총액이 다시 계산됨(3,048개)</li>
+          <li><b>확인 필요 시트</b> — 근거가 약한 금액 · 원본 오류 · 누락 서류를 본문과 분리해 따로 모음</li>
+          <li>다음에 파일이 더 와도 같은 규칙으로 이어 붙일 수 있음</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="split2">
+      <div class="card pad">
+        <h4>AI에게 시킨 일</h4>
+        <ul class="poko-list">
+          <li>파일 종류 판별 — 발주서 · 견적서 · 견적요청서 · 사진을 구분</li>
+          <li>표 구조 추출 — 머리글과 줄에서 품목 · 규격 · 수량 · 단가 · 금액 뽑기</li>
+          <li>프로젝트 · 협력사 이름을 기존 표기와 맞춰 매핑</li>
+          <li>품목명 · 단위 정규화, 수식 생성, 이상 후보 표시</li>
+        </ul>
+      </div>
+      <div class="card pad">
+        <h4>제가 정하고 검증한 일</h4>
+        <ul class="poko-list">
+          <li>회계 기준 — 공급가와 부가세를 섞지 않고 따로 두게 함</li>
+          <li>단가 근거가 없는 항목은 임의로 채우지 않고 '확인 필요'로 분리하게 지시</li>
+          <li>사진으로만 온 견적 34줄을 직접 옮겨 수량×단가·합계 대조</li>
+          <li>표본을 원본 파일과 다시 대조해 오류 목록 확정</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card pad">
+      <div class="spread" style="margin-bottom:8px">
+        <h4 style="font-size:13.4px;color:var(--navy)">결과를 믿은 기준 — 검증 6개</h4>
+        <span class="note">AI가 만든 표를 그대로 쓰지 않고, 숫자가 서로 맞는지 먼저 확인했습니다</span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>검증</th><th>방법</th><th>결과</th></tr></thead>
+          <tbody>
+            <tr><td><b>수식</b></td><td>원장의 수식 3,048개를 전부 다시 계산해 오류 셀 확인</td><td><span class="badge ok">오류 0건</span></td></tr>
+            <tr><td><b>문서 합계</b></td><td>거래처 견적서에 적힌 합계와 줄별 합계를 하나씩 비교</td><td><span class="badge ok">차이 0건</span></td></tr>
+            <tr><td><b>사진 견적</b></td><td>사진으로만 온 견적 34줄을 직접 옮겨 수량×단가·합계를 대조하고, 발주 물량 8,717m와 비교</td><td><span class="badge ok">단가·물량 일치</span></td></tr>
+            <tr><td><b>원본 서류</b></td><td>수신처 · 청구 대상 · 금액이 서로 같은 문서를 가리키는지 대조</td><td><span class="badge warn">오류 8건 적발</span></td></tr>
+            <tr><td><b>파일 상태</b></td><td>열리지 않는 파일과 있어야 할 서류를 확인</td><td><span class="badge warn">손상 2 · 누락 4</span></td></tr>
+            <tr><td><b>근거 없는 금액</b></td><td>단가 근거가 없는 항목은 추정값으로 채우지 않고 별도 표시</td><td><span class="badge">본문과 분리</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card pad" style="margin-top:14px">
+      <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">원본 서류에서 찾아낸 것 — 파일이 있어도 내용이 틀린 경우</h4>
+      <ul class="poko-list">
+        <li><b>수신처 오기재 3건</b> — A사 앞으로 보내야 할 견적요청서의 수신이 B사로, 다른 두 건은 다른 회사명으로 적혀 있었습니다.</li>
+        <li><b>청구 대상 불일치 2건</b> — 발주서 표지의 선박명과 '○○호로 청구' 문구가 서로 다른 배를 가리켰습니다.</li>
+        <li><b>금액 불일치 1건</b> — 같은 건이 발주서에는 200만 원, 정리 파일에는 190만 원으로 적혀 있었습니다(약 5% 차이).</li>
+        <li><b>손상 파일 2건</b> — 668바이트짜리 빈 파일. 같은 이름의 정상 파일로 대체하고 목록에 남겼습니다.</li>
+        <li><b>파일명과 내용 불일치 1건</b> — 파일명은 A 프로젝트인데 안의 견적은 다른 배 것이었습니다.</li>
+        <li><b>누락 서류 4건</b> — 있어야 하는 발주서·견적서가 없는 건을 목록으로 만들어 요청했습니다.</li>
+      </ul>
+      <p class="note" style="margin:9px 0 0">이 목록은 자동화가 '대신 판단'한 것이 아니라, 서로 맞춰 보라고 정해 둔 규칙이 표시한 후보를 제가 원본과 대조해 확정한 것입니다.</p>
+    </div>
+  </article>
+
+  <hr class="sep">
+
+  <div class="sec-head">
+    <div><h2 style="font-size:15.5px">회사 서류라면 같은 방식으로 합니다 — 5단계</h2></div>
+    <span class="note">도메인만 바뀌고 절차는 같습니다</span>
+  </div>
+  <div class="pipe">
+    <div class="p"><div class="n">STEP 1</div><div class="t">수집 · 판별</div><div class="s">엑셀·PDF·한글·사진까지 모아 무엇이 어떤 문서인지 분류</div></div>
+    <div class="p"><div class="n">STEP 2</div><div class="t">구조 추출</div><div class="s">머리글·표에서 품목·수량·단가·금액을 뽑아 표로</div></div>
+    <div class="p"><div class="n">STEP 3</div><div class="t">정규화</div><div class="s">회사·프로젝트·품목명·단위를 하나의 기준으로 통일</div></div>
+    <div class="p"><div class="n">STEP 4</div><div class="t">교차검증</div><div class="s">문서 간 금액·수량·청구 대상 대조, 수식 전수 재계산</div></div>
+    <div class="p"><div class="n">STEP 5</div><div class="t">예외 리포트</div><div class="s">근거 약한 값·오류·누락을 본문과 분리해 목록으로</div></div>
+  </div>
+
+  <div class="card pad" style="margin-top:14px">
+    <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">같은 방식이 바로 붙는 업무</h4>
+    <div class="tbl-wrap">
+      <table class="use-tbl">
+        <thead><tr><th>업무</th><th>지금 하는 방식</th><th>자동화하면</th></tr></thead>
+        <tbody>
+          <tr><td>거래명세서·세금계산서 월별 정리</td><td>파일을 열어 엑셀에 옮겨 적기</td><td>원장 자동 생성 + 합계 검증</td></tr>
+          <tr><td>견적 비교 · 업체 선정</td><td>엑셀 복사·붙여넣기로 만든 비교표</td><td>같은 품목 기준 비교표 + 누락 업체 표시</td></tr>
+          <tr><td>발주 잔량 · 미수금 대사</td><td>두 파일을 눈으로 맞춰 보기</td><td>수량·금액 차이 목록 자동 생성</td></tr>
+          <tr><td>물류 송장 · 배송 확인</td><td>택배사별로 하나씩 조회</td><td>상태 표 + 이상 건만 알림</td></tr>
+          <tr><td>설비 · 자재 이력 대장</td><td>종이·사진으로 남긴 기록</td><td>검색되는 표 + 이력 누락 확인</td></tr>
+          <tr><td>사내 보고 취합</td><td>메일로 받아 다시 정리</td><td>양식 통일 + 빠진 항목 확인</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <article class="case" style="margin-top:16px">
+    <h3><span class="n">CASE B</span>손글씨 케이블 일람 7쪽 → 라벨 428장 (2026.11)</h3>
+    <div class="tags"><span class="badge">손글씨 판독</span><span class="badge">라벨 서식 자동 작성</span><span class="badge ok">214줄 1:1 대조 누락 0</span></div>
+    <div class="ba">
+      <div class="ba-col before">
+        <h4><span class="ba-tag">BEFORE</span> 손으로 하던 방식</h4>
+        <ul>
+          <li>선박 케이블 목록을 손글씨로 적은 종이 7쪽(214줄) — 케이블번호 · 규격 · FROM · TO · 미터 · 구분</li>
+          <li>케이블마다 라벨을 한 장씩 열어 글자를 찍고 인쇄</li>
+          <li>손으로 옮겨 적는 과정에서 번호·미터가 틀어지고, 빠진 줄은 인쇄한 뒤에야 발견</li>
+        </ul>
+      </div>
+      <div class="ba-col after">
+        <h4><span class="ba-tag">AFTER</span> 지금 남은 것</h4>
+        <ul>
+          <li>현장에서 쓰던 라벨 파일 형식 그대로 <b>12시트 428장</b>(케이블당 2장) 자동 작성</li>
+          <li>기존 시험 라벨 8칸(16장)의 글자체·글상자 위치를 그대로 유지</li>
+          <li>종이에 없던 예전 라벨 96장은 지워, 인쇄하면 바로 붙일 수 있는 상태</li>
+          <li>철자 6종 정정, 종이 그대로 둔 의심 구간 3곳은 표시</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card pad">
+      <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">결과를 믿은 기준</h4>
+      <ul class="poko-list">
+        <li><b>214줄 1:1 대조</b> — 손글씨 원본의 줄과 라벨을 하나씩 맞춰 <b>누락 0 · 미터·구분 불일치 0</b></li>
+        <li><b>흐린 사진 재검토</b> — 판독이 어려운 7장을 다시 받아 재검토해도 오류 0</li>
+        <li><b>AI 요약 오류 적발</b> — AI가 '특정 줄 뒤가 비어 있다'고 잘못 요약한 것을 사진과 파일로 대조해 잡아냈습니다. 데이터는 처음부터 종이 그대로였고, 요약을 믿었으면 라벨을 잘못 고쳤을 부분입니다.</li>
+        <li><b>철자</b> — BILGH→BILGE 등 6종을 고쳤고, 종이 표기를 그대로 둔 3곳은 임의로 바꾸지 않고 표시만 했습니다.</li>
+      </ul>
+    </div>
+  </article>
+
+  <div class="card pad" style="margin-top:4px;border-left:3px solid var(--navy)">
+    <div class="spread">
+      <div style="flex:1 1 620px">
+        <h4 style="font-size:13.4px;color:var(--navy)">이 일에서 가져간 것</h4>
+        <p style="margin:4px 0 0;font-size:12.8px;color:var(--mut);line-height:1.75;max-width:820px">
+          문서 자동화에서 어려운 쪽은 읽어 내는 일이 아니라 <b>틀린 것을 걸러 내는 일</b>이었습니다. 그래서 지금도 AI가 만든 표에는 항상 '다시 계산'과 '서로 맞춰 보기'를 붙입니다. HeyARI의 매시 장부 대조(01 탭)와 백테스트 오류 적발(03 탭 CASE 04)도 같은 습관에서 나왔습니다.
+        </p>
+      </div>
+      <span class="badge ok">검증 우선</span>
+    </div>
+    <p class="note" style="margin:10px 0 0">이 페이지에는 실제 협력사명 · 호선 번호 · 정확한 금액을 쓰지 않았습니다. 규모와 결과만 남기고 일반화했습니다. 통합 원장 이미지도 회사 자료라 올리지 않았습니다.</p>
+  </div>
+</section>
+
 <footer>
   <div class="wrap" style="padding:0">
     <b>샘플 데이터 고지</b> — 이 데모의 모든 수치는 배수(1x)와 비율(%)로 표현한 예시이며, 계좌번호·잔고 금액·API 키·서버 주소·개인 연락처는 포함하지 않았습니다.
     OOS·백테스트 수치는 과거 검증 결과이고 실현 수익이 아닙니다.<br>
-    HeyARI · 골목상권 · 배전반 3D화 · 김민송 · <a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener">github.com/kmt1379-sys/heyari-portfolio</a>
+    HeyARI · 골목상권 · 실무 문서 자동화 · 배전반 3D화 · 김민송 · <a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener">github.com/kmt1379-sys/heyari-portfolio</a>
   </div>
 </footer>
 </main>
@@ -1089,7 +1330,7 @@ footer b{color:var(--mut)}
 
   /* ── tabs ── */
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
-  var panels = {1:document.getElementById('tab-1'),2:document.getElementById('tab-2'),3:document.getElementById('tab-3'),4:document.getElementById('tab-4'),5:document.getElementById('tab-5')};
+  var panels = {1:document.getElementById('tab-1'),2:document.getElementById('tab-2'),3:document.getElementById('tab-3'),4:document.getElementById('tab-4'),5:document.getElementById('tab-5'),6:document.getElementById('tab-6')};
   function go(n, push){
     n = String(n);
     tabs.forEach(function(b){
@@ -1113,7 +1354,7 @@ footer b{color:var(--mut)}
       }
     });
   });
-  var m = location.hash.match(/^#tab-([1-5])$/);
+  var m = location.hash.match(/^#tab-([1-6])$/);
   if(m) go(m[1], false);
 
   /* ── poko 3D viewer ── */
