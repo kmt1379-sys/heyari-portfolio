@@ -95,6 +95,7 @@ hr.sep{border:0;border-top:1px solid var(--line2);margin:18px 0}
 
 /* ── KPI ── */
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.kpis.k5{grid-template-columns:repeat(5,1fr)}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px 16px;box-shadow:var(--shadow)}
 .kpi .v{font-size:26px;font-weight:800;color:var(--navy);letter-spacing:-.02em;line-height:1.15}
 .kpi .v small{font-size:13px;font-weight:700;color:var(--mut);margin-left:2px}
@@ -294,6 +295,7 @@ footer b{color:var(--mut)}
 
 @media (max-width:900px){
   .kpis,.accs{grid-template-columns:repeat(2,1fr)}
+  .kpis.k5{grid-template-columns:repeat(2,1fr)}
   .reco,.agent{grid-template-columns:1fr}
   .specs{grid-template-columns:repeat(2,1fr)}
   .poko-2col,.fig-grid{grid-template-columns:1fr}
@@ -307,7 +309,7 @@ footer b{color:var(--mut)}
 @media (max-width:560px){
   body{font-size:14px}
   .wrap{padding:0 14px 56px}
-  .kpis{grid-template-columns:1fr 1fr}
+  .kpis,.kpis.k5{grid-template-columns:1fr 1fr}
   .accs{grid-template-columns:1fr}
   .flow{grid-template-columns:1fr}
   .specs{grid-template-columns:1fr 1fr}
@@ -1138,14 +1140,15 @@ footer b{color:var(--mut)}
   <div class="sec-head">
     <div>
       <div class="eyebrow">06 · Document Automation</div>
-      <h2>실무 문서 자동화 — 발주·견적서 317건, 케이블 라벨 428장</h2>
+      <h2>실무 문서 자동화 — 발주·견적서 317건, 케이블 라벨 428장, 구매 자재 98항목</h2>
     </div>
     <span class="badge gray">실제 회사 업무 · 비식별화</span>
   </div>
-  <p class="lead">개인 프로젝트가 아니라 <b>회사에서 실제로 하던 일</b>입니다. 4년 치 발주서·견적서 <b>317건과 사진 61장</b>(협력사 14곳 · 프로젝트 12건)을 하나의 엑셀 원장으로 합친 작업과, 손글씨 케이블 일람 7쪽을 <b>라벨 428장</b>으로 바꾼 작업입니다. 두 작업 모두 AI가 만든 결과를 그대로 쓰지 않고, 제가 정한 검증 기준을 통과한 것만 남겼습니다.</p>
+  <p class="lead">개인 프로젝트가 아니라 <b>회사에서 실제로 하던 일</b>입니다. 4년 치 발주서·견적서 <b>317건과 사진 61장</b>(협력사 14곳 · 프로젝트 12건)을 하나의 엑셀 원장으로 합친 작업, 손글씨 케이블 일람 7쪽을 <b>라벨 428장</b>으로 바꾼 작업, 그리고 선박 도면·사양서 <b>9종을 대조해 발주할 전기 자재 98항목</b>을 산출한 작업입니다. 세 작업 모두 AI가 만든 결과를 그대로 쓰지 않고, 제가 정한 검증 기준을 통과한 것만 남겼습니다.</p>
 
-  <div class="kpis">
+  <div class="kpis k5">
     <div class="kpi"><div class="v">317<small>건</small></div><div class="l">비정형 발주·견적서 + 이미지 61장 → 통합 원장 1개</div></div>
+    <div class="kpi"><div class="v">98<small>항목</small></div><div class="l">도면·사양서 9종 대조 → 발주 전기 자재 목록</div></div>
     <div class="kpi"><div class="v">3,048<small>개</small></div><div class="l">수식 전수 재계산 — 오류 0건</div></div>
     <div class="kpi"><div class="v">8<small>건</small></div><div class="l">원본 서류 오류 적발(수신처 3 · 청구 2 · 금액 1 · 손상 2)</div></div>
     <div class="kpi"><div class="v">428<small>장</small></div><div class="l">손글씨 214줄 → 라벨 12시트 자동 작성</div></div>
@@ -1311,6 +1314,95 @@ footer b{color:var(--mut)}
         <li><b>AI 요약 오류 적발</b> — AI가 '특정 줄 뒤가 비어 있다'고 잘못 요약한 것을 사진과 파일로 대조해 잡아냈습니다. 데이터는 처음부터 종이 그대로였고, 요약을 믿었으면 라벨을 잘못 고쳤을 부분입니다.</li>
         <li><b>철자</b> — BILGH→BILGE 등 6종을 고쳤고, 종이 표기를 그대로 둔 3곳은 임의로 바꾸지 않고 표시만 했습니다.</li>
       </ul>
+    </div>
+  </article>
+
+  <article class="case" style="margin-top:16px">
+    <h3><span class="n">CASE C</span>도면·사양서 9종 대조 → 전기 구매 자재 98항목 산출 (2026.11)</h3>
+    <div class="tags"><span class="badge">도면·사양서 대조</span><span class="badge">발주 품목 산출</span><span class="badge ok">98항목 분류</span><span class="badge warn">차이 35건 적발</span></div>
+    <div class="ba">
+      <div class="ba-col before">
+        <h4><span class="ba-tag">BEFORE</span> 손으로 하던 방식</h4>
+        <ul>
+          <li>계통도 6종(E-501~506)과 건조사양서·일반배치도(GA)·소화구명배치도까지 <b>9종 문서를 번갈아 펼쳐 놓고</b> 발주할 품목과 수량을 사람이 셈</li>
+          <li>사양서 문장과 도면 표가 다르게 적힌 항목은 어느 쪽이 기준인지 문서마다 다시 확인</li>
+          <li>조명·스위치처럼 회로별로 흔어진 수량은 도면을 한 장씩 넘기며 더해야 함</li>
+          <li>한 줄만 놓치면 잘못 발주하거나 같은 자재를 두 번 발주 — 발주 뒤에 발견하면 취소·반품</li>
+        </ul>
+      </div>
+      <div class="ba-col after">
+        <h4><span class="ba-tag">AFTER</span> 지금 남은 것</h4>
+        <ul>
+          <li><b>총 98항목</b> 구매 목록을 회로·차단기 부록까지 <b>12쪽</b> 분량으로 자동 산출 (PDF·엑셀)</li>
+          <li>발주 주체 별로 나눠 — <b>직구매 48</b> · <b>판넬 제작 8</b> · <b>항해·통신 19</b> · <b>확인 후 발주 26</b></li>
+          <li>사양서·도면 간 <b>불일치 35건</b>을 ‘발주 전 확인’ 목록으로 분리 — 항해등 구성, 탐조등 형식, 레이더 2대, 수동발신기·연기감지기 수량 등</li>
+          <li>수량이 확정되지 않은 항목은 숫자를 채우지 않고 <b>‘—’</b>로 두고, 미정 사유(케이블 경로 산출 후 · 선주 협의)를 함께 적음</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="fig-grid">
+      <figure class="fig-frame">
+        <img class="zoomable" src="assets/bom_list_masked.png" alt="PJT-01호 전기 구매 자재 목록 1쪽 — 총 98항목 요약, 발주 주체별 48·8·19·26 구분, 사양서·도면 차이 35건, 선박 제원·발전기 사양 표 (공개용 마스킹 사본)" loading="lazy">
+        <figcaption><b>1쪽 요약 — 실제 산출물 (공개용 마스킹 사본)</b> — 선박명(PJT-01호) · 선주사 · 조선소 · 회사명을 가린 사본입니다. 총 98항목과 발주 주체별 구분, 사양서·도면 차이 35건, 선박 제원·발전기 사양이 한 장에 정리됩니다.</figcaption>
+      </figure>
+      <div class="card pad">
+        <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">98항목은 이렇게 갈립니다</h4>
+        <div class="tbl-wrap">
+          <table class="use-tbl">
+            <thead><tr><th>구분</th><th>항목</th><th>내용</th></tr></thead>
+            <tbody>
+              <tr><td>A. 판넬·배전반</td><td><b>14</b></td><td>MSB · BCP · 조타실 GDB · 조명·동력 분전반</td></tr>
+              <tr><td>B. 조명기구</td><td><b>30</b></td><td>등기구 168개 — 천정등 78 · 외등·펜던트 35 · 비상등 12 외</td></tr>
+              <tr><td>C. 배선기구·정션박스</td><td><b>12</b></td><td>스위치·콘센트·JB 143개</td></tr>
+              <tr><td>D. 조작·경보 기구</td><td><b>7</b></td><td>RPB · 경보벨 · 레벨스위치 8 · 산소농도 경보기</td></tr>
+              <tr><td>E. 축전지·전원</td><td><b>4</b></td><td>일반 축전지 12V 200AH×4 · 시동축전지 공급주체 확인</td></tr>
+              <tr><td>F. 항해·통신 장비</td><td><b>19</b></td><td>PA · 화재탐지 · VHF · 레이더 · AIS · E-NAV 등 시스템</td></tr>
+              <tr><td>G. 예비품·공구</td><td><b>5</b></td><td>예비 램프 61개 · 공구 세트</td></tr>
+              <tr><td>H. 포설 부자재</td><td><b>7</b></td><td>트레이·관통금물·전선관·단자·접지 — 경로 확정 후 수량 산출</td></tr>
+              <tr><td><b>합계</b></td><td><b>98</b></td><td>8개 구분 합계가 총 품목 수와 일치</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="split2" style="margin-top:14px">
+      <div class="card pad">
+        <h4>AI에게 시킨 일</h4>
+        <ul class="poko-list">
+          <li>계통도·사양서·배치도 9종에서 품목 · 규격 · 수량 · 설치 위치를 추출</li>
+          <li>회로별로 흡어진 수량을 품목 단위로 합산 (조명 회로 → 등기구 수)</li>
+          <li>사양서 문장과 도면 표를 같은 품목으로 짝짓고 차이 후보 표시</li>
+          <li>발주 주체(직구매 · 판넬 · 항해·통신 · 확인)별 분류 초안 작성</li>
+        </ul>
+      </div>
+      <div class="card pad">
+        <h4>제가 정하고 검증한 일</h4>
+        <ul class="poko-list">
+          <li>구분(태그) 정의를 먼저 정함 — 누가 발주하는 자재인지가 목록의 뼈대</li>
+          <li>사양서와 도면이 다를 때 기준을 정함 — 승인도(Rev.A)를 우선, 선주 협의 항목은 따로 분리</li>
+          <li>차이 후보 35건을 원문과 다시 대조해 ‘발주 전 확인’ 목록으로 확정</li>
+          <li>수량 미정 항목은 추정값으로 채우지 않고 ‘—’와 사유만 남김</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card pad">
+      <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">결과를 믿은 기준</h4>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>검증</th><th>방법</th><th>결과</th></tr></thead>
+          <tbody>
+            <tr><td><b>합계</b></td><td>구분별 항목 수(A~H)를 더해 총 품목 수와 맞춤</td><td><span class="badge ok">14+30+12+7+4+19+5+7 = 98</span></td></tr>
+            <tr><td><b>문서 커버리지</b></td><td>검토 대상 9종(계통도 6 · 건조사양서 · GA · 소화구명배치도)이 모두 목록에 반영됐는지 확인</td><td><span class="badge ok">9종 반영</span></td></tr>
+            <tr><td><b>차이 목록</b></td><td>사양서·도면 불일치 후보를 원문과 1:1 대조해 확정</td><td><span class="badge warn">35건 분리</span></td></tr>
+            <tr><td><b>미정 수량</b></td><td>확정되지 않은 수량은 숫자로 채우지 않고 사유(케이블 경로·선주 협의)와 함께 표기</td><td><span class="badge">미정 표기 유지</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note" style="margin:9px 0 0">이 목록의 값어치는 98줄을 채운 데 있지 않고, <b>발주 전에 확인해야 할 35건을 먼저 보여 준 데</b> 있습니다. 잘못 발주한 한 건을 되돌리는 비용이 목록을 다시 훑는 시간보다 큽니다.</p>
+      <p class="note" style="margin:6px 0 0">※ 발주 주체별 4개 숫자(48 · 8 · 19 · 26)는 원본 요약표에 적힌 그대로입니다. 항목 수와 시스템 수가 섞여 있어 단순 합(101)이 총 98항목과 맞지 않으므로, 목록 본문은 A~H 8개 구분의 합(98)을 기준으로 삼았습니다.</p>
     </div>
   </article>
 
