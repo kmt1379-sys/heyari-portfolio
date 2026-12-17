@@ -261,6 +261,7 @@ function endDay() {
   S.day++; S.hour = S.hours.open; if (S.phase !== 'prep') S.phase = S.autoOpen ? 'open' : 'morning'; dayStart(); if (S.phase !== 'prep') morningOrder();
   const d = dateOf(S.day);
   if (d.getDate() === 1) monthly(d);
+  const facilityChanged = shopFacilities.advance();
   if (d.getMonth() === 0 && d.getDate() === 25) settleVat('jan');
   if (d.getMonth() === 6 && d.getDate() === 25) settleVat('jul');
   if (d.getMonth() === 4 && d.getDate() === 31 && c.biz !== 'corp') incomeTax();
@@ -273,7 +274,8 @@ function endDay() {
   if (S.cash < 0) { S.negDays++; if (S.negDays === 1) addLog('현금이 바닥났습니다. 30일 안에 회복하지 못하면 폐업합니다.', 'ev red'); if (S.negDays >= 30) return gameOver('현금 부족이 30일 이어졌습니다.'); } else S.negDays = 0;
   if (S.rep < 10) { if (++S.lowRepDays === 1) addLog('평판이 10 아래로 떨어졌습니다. 60일 이어지면 손님이 끊겨 폐업합니다.', 'ev red'); if (S.lowRepDays >= 60) return gameOver('평판이 바닥인 채로 60일이 지났습니다.'); } else S.lowRepDays = 0;
   if (!S.goalDone && S.day >= F('rule.goalDays')) finalReport();
-  if (d.getDate() === 1 || S.day % 5 === 0) save();
+  if (facilityChanged || d.getDate() === 1 || S.day % 5 === 0) save();
+  if (tab === 'store') renderPanel();
   if (tab === 'books' || tab === 'menu' || tab === 'rules' || tab === 'ops' || tab === 'cust') renderPanel();
 }
 function netWorth() { return S.cash + S.deposit + S.price - S.loan.balance - (S.loans || []).reduce((a, L) => a + L.balance, 0) + (S.branch ? S.branch.deposit : 0); }
@@ -418,7 +420,7 @@ function operating(d,at,commit=false){
   payroll += night;
   const rent = S.rent * frac, rentVat = rent * pct('lease.rentVat');
   const util = (F('op.utilitiesMonthly') + F('op.mgmtMonthly')) * c.area / F('op.utilitiesRefArea') * frac;
-  const fac = facList().filter(f => facOn(f.id)).reduce((s, f) => s + f.monthly, 0) * frac;
+  const fac = shopFacilities.fees(at, prevDays, commit);
   return {payroll,ins,night,frac,rent,rentVat,util,fac};
 }
 function monthly(d) {
@@ -2021,23 +2023,298 @@ function renderMenu(p) {
   p.querySelectorAll('[data-mg]').forEach(s => s.onchange = () => { const m = S.menu[+s.dataset.mg]; m.grade = s.value; addLog(`${m.name} 재료 등급: ${gr(m).name} (원가 ${won(mcost(m))}).`); save(); renderMenu(p); });
   p.querySelectorAll('[data-mon]').forEach(i => i.onchange = () => { const m = S.menu[+i.dataset.mon]; if (!i.checked && S.menu.filter(x => x.on).length <= 1) { i.checked = true; return; } m.on = i.checked; addLog(`${m.name} ${m.on ? '판매 재개' : '판매 중단'}.`); save(); renderMenu(p); });
 }
+// Each booking owns a quote. Later changes to the defaults cannot reprice it.
+function facilityPlanner(rules) {
+  const scheduled = id => S.facilityPlan?.jobs?.[id];
+  const known = id => facList().find(f => f.id === id);
+  function figures() {
+    const row = (key, label, v, unit, src, url) => {
+      ECON.figures['facility.' + key] = {label, v, unit, src, url, kind:'가정',
+        date:rules.checked, group:'편의시설 예약·공사'};
+    };
+    for (const [key,label] of [['deposit','계약금 비율'],['penalty','착공 후 남은 공사비에 대한 위약금']]) {
+      const item = rules[key];
+      row(key, label, item.value, '%', item.source, item.url);
+    }
+    for (const f of ECON.facilities) {
+      const [lead, work, src, url] = rules.schedules[f.id];
+      row(f.id + '.lead', f.name + ' 예약 대기', lead, '일', src, url);
+      if (work) row(f.id + '.work', f.name + ' 작업 기간', work, '일', src, url);
+    }
+  }
+  function plan() {
+    // Old games contain only S.fac. All previously installed facilities stay active.
+    return S.facilityPlan ||= {jobs:{}, since:{}, periods:[], stopped:{}, stopOn:{}};
+  }
+  function value(key, original, min, max) {
+    const v = +F('facility.' + key);
+    return Math.min(max, Math.max(min, Math.round(Number.isFinite(v) ? v : original)));
+  }
+  function quote(f) {
+    const [lead, work] = rules.schedules[f.id];
+    const owned = !!S.facilityPlan?.stopped[f.id];
+    const days = !work || owned ? 0 : value(f.id + '.work', work, 1, 365);
+    const wait = owned ? 1 : value(f.id + '.lead', lead, 1, 365);
+    const total = owned ? 0 : f.once;
+    const pct = value('deposit', rules.deposit.value, 0, 100);
+    const rate = value('penalty', rules.penalty.value, 0, 100);
+    return {days, wait, owned, total, pct, rate, deposit:Math.round(total*pct/100), first:S.day+wait};
+  }
+  function reserve(id, start) {
+    const f = known(id);
+    if (!f || S.over || facOn(id) || scheduled(id)) return false;
+    const q = quote(f);
+    if (!Number.isInteger(start) || start < q.first || start > S.day + 365 ||
+        !Number.isFinite(S.cash) || (q.deposit > 0 && S.cash < q.deposit)) return false;
+    const job = {start, finish:start+q.days, total:q.total, deposit:q.deposit, paid:q.deposit,
+      rate:q.rate, booked:S.day, started:false};
+    plan().jobs[id] = job;
+    S.cash -= job.deposit;
+    addLog(f.name + ' 예약 · ' + fmtDate(dateOf(start)) + (q.days ? ' 착공' : ' 이용 시작') +
+      ' · 계약금 ' + won(job.deposit) + ' · 사용 가능 ' + fmtDate(dateOf(job.finish)), 'ev');
+    return true;
+  }
+  function settlement(job, day=S.day) {
+    if (!job.started) return {work:0, penalty:0, refund:job.paid};
+    const length = job.finish - job.start;
+    const done = Math.max(0, Math.min(length, day - job.start));
+    const work = length ? Math.round(job.total * done / length) : 0;
+    const penalty = Math.round((job.total - work) * job.rate / 100);
+    return {work, penalty, refund:job.paid - work - penalty};
+  }
+  function cancel(id, expected, day) {
+    const job = scheduled(id);
+    if (S.over || !job || job !== expected || S.day !== day) return false;
+    const bill = settlement(job);
+    if (bill.refund < 0 || !Number.isFinite(bill.refund)) return false;
+    delete plan().jobs[id];
+    S.cash += bill.refund;
+    S.acc.other += bill.work + bill.penalty;
+    addLog(known(id).name + ' 취소 · 공사비 ' + won(bill.work) + ' · 위약금 ' +
+      won(bill.penalty) + ' · 환불 ' + won(bill.refund), 'ev');
+    return true;
+  }
+  function toggleStop(id, expected) {
+    if (S.over || !known(id) || !facOn(id) || scheduled(id)) return false;
+    const p = plan();
+    if (p.stopOn[id] !== expected) return false;
+    if (expected) delete p.stopOn[id];
+    else p.stopOn[id] = S.day + 1;
+    addLog(known(id).name + (expected ? ' 해지 예약 취소.' : ' 내일부터 이용 중지.'), 'ev');
+    return true;
+  }
+  function advance() {
+    const p = S.facilityPlan;
+    if (!p || S.over) return false;
+    let changed = false;
+    for (const f of facList()) {
+      const id = f.id;
+      if (p.stopOn[id] && S.day >= p.stopOn[id] && facOn(id)) {
+        p.periods.push({id, from:p.since[id] ?? 0, until:p.stopOn[id]});
+        if (f.once > 0) p.stopped[id] = true;
+        delete p.stopOn[id];
+        delete p.since[id];
+        S.fac = S.fac.filter(x => x !== id);
+        addLog(f.name + ' 이용 종료.' + (f.once ? ' 재사용 시 설치비가 들지 않습니다.' : ''), 'ev');
+        changed = true;
+      }
+      const job = p.jobs[id];
+      if (!job || job.start > S.day || facOn(id)) continue;
+      if (!job.started) {
+        const due = job.total - job.paid;
+        changed = true;
+        if (due > 0 && S.cash < due) {
+          delete p.jobs[id];
+          S.cash += job.paid;
+          addLog(f.name + ' 착공 취소 · 잔금 부족으로 계약금 ' + won(job.paid) + ' 전액 환불.', 'ev red');
+          continue;
+        }
+        S.cash -= due;
+        job.paid = job.total;
+        job.started = true;
+        if (job.finish > job.start)
+          addLog(f.name + ' 작업 시작 · 잔금 ' + won(due) + ' · ' + fmtDate(dateOf(job.finish)) + '부터 이용.', 'ev');
+      }
+      if (job.finish <= S.day) {
+        delete p.jobs[id];
+        delete p.stopped[id];
+        S.acc.other += job.total;
+        S.fac.push(id);
+        p.since[id] = S.day;
+        addLog(f.name + ' 이용 시작 · 설치비 총 ' + won(job.total) + ' · 오늘부터 월 이용료 일할 계산.', 'ev');
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  function fees(at, days, commit) {
+    // Half-open intervals. The 1st of the month settles only the previous month.
+    const p = S.facilityPlan;
+    const count = (from, until) => Math.max(0, Math.min(at,until) - Math.max(0,at-days,from));
+    let result = 0;
+    for (const f of facList()) {
+      let used = 0;
+      if (facOn(f.id)) used = count(p?.since[f.id] ?? 0, p?.stopOn[f.id] ?? at);
+      for (const r of p?.periods || []) if (r.id === f.id) used += count(r.from, r.until);
+      const job = scheduled(f.id);
+      if (!commit && job) used += count(job.finish, at);
+      result += Math.round(f.monthly * Math.min(days,used) / days);
+    }
+    if (p && commit) p.periods = p.periods.filter(r => r.until > at);
+    return result;
+  }
+  function refundTotal() {
+    return Object.values(S.facilityPlan?.jobs || {}).reduce((sum, j) => sum + settlement(j).refund, 0);
+  }
+  function budget(day, add) {
+    for (const f of facList()) {
+      const job = scheduled(f.id);
+      if (job && !job.started && job.start === day) add(f.name + ' 잔금', job.total-job.paid);
+    }
+  }
+  return {figures, quote, reserve, settlement, cancel, advance, fees, refundTotal, budget, toggleStop};
+}
+
+// Only a saved reservation changes money. Editing a date is purely local to the card.
+function facilityCards() {
+  const jobs = Object.values(S.facilityPlan?.jobs || {});
+  const paid = jobs.reduce((s,j)=>s+j.paid,0);
+  const left = jobs.reduce((s,j)=>s+j.total-j.paid,0);
+  const summary = jobs.length ? '진행 중 ' + jobs.length + '건　납부 ' + won(paid) + '　잔금 ' + won(left) :
+    '날짜를 고른 뒤 예약을 저장하면 계약금이 결제됩니다. 날짜를 고르는 동안에는 시간이 멈춥니다.';
+  const dayText = d => fmtDate(dateOf(d)).slice(5).replace('.', '/') + ' (' + '일월화수목금토'[dateOf(d).getDay()] + ')';
+  const cards = facList().map(f => {
+    const id = f.id, q = shopFacilities.quote(f), p = S.facilityPlan;
+    const job = p?.jobs[id], stop = p?.stopOn[id], active = facOn(id);
+    const state = stop ? '해지 예정' : active ? '사용 중' : job ? (job.started ? '공사 중' : '예약됨') :
+      q.owned ? '보유 중' : q.days ? '설치 가능' : '계약 가능';
+    const info = active ? (stop ? dayText(stop) + '부터 이용 중지' : '월 이용료는 사용 일수만큼 정산') :
+      job ? (job.started ? '완료까지 ' + (job.finish-S.day) + '일' :
+        dayText(job.start) + (job.finish > job.start ? ' 착공' : ' 시작')) :
+        q.owned ? '다시 사용해도 설치비 없음' : '대기 ' + q.wait + '일 · ' +
+          (q.days ? '작업 ' + q.days + '일' : '공사 없음');
+    const label = active ? (stop ? '해지 취소' : '이용 중지') : job ?
+      (job.started ? '공사 취소' : '예약 취소') : q.owned ? '다시 사용' : q.days ? '설치 예약' : '이용 예약';
+    const action = active ? 'stop' : job ? 'cancel' : 'plan';
+    const fee = job ? '낸 금액 ' + won(job.paid) + ' · 잔금 ' + won(job.total-job.paid) :
+      (active ? '월 ' + won(f.monthly) : '설치비 ' + (q.total ? won(q.total) : '없음') + ' · 월 ' + won(f.monthly));
+    const note = f.note ? ' · ' + esc(f.note) : '';
+    return '<article class="facility-card fp-card' + (active ? ' installed' : job ? ' fp-booked' : '') + '" data-facility="' + id + '">' +
+      '<div class="fp-state">' + state + '</div><b>' + esc(f.name) + '</b>' +
+      '<p>' + fee + '</p><p class="fp-effect">손님 ' + (f.demand ? '+' + f.demand + '%' : '변화 없음') +
+      ' · 만족 +' + f.sat + (f.seats ? ' · 좌석 +' + f.seats : '') + note + '</p>' +
+      '<p class="fp-schedule">' + info + '</p>' +
+      (job && job.finish > job.start ? '<p>' + dayText(job.finish) + '부터 이용</p>' : '') +
+      '<button type="button" class="button' + (active || job ? '' : ' button-primary') + '" data-fac-' + action + '="' + id + '">' + label + '</button></article>';
+  }).join('');
+  return '<h3 class="section-title">편의시설 <span class="tag tag-orange">일정·계약 조건은 가정</span></h3>' +
+    '<div class="fp-summary">' + summary + '</div><div class="facility-grid fp-grid">' + cards + '</div>' +
+    '<p class="small fp-hint">착공 전 취소하면 계약금 전액을 돌려받습니다. 착공일에 잔금을 내고, 완료일부터 효과와 월 이용료가 적용됩니다. 일정은 게임 날짜 기준입니다.</p>';
+}
+function bindFacilityCards(panel) {
+  const iso = day => fmtDate(dateOf(day)).replaceAll('.', '-');
+  const parse = str => (Date.parse(str + 'T00:00:00Z') - Date.parse(iso(0) + 'T00:00:00Z')) / 86400000;
+  const renderDate = day => fmtDate(dateOf(day)) + ' (' + '일월화수목금토'[dateOf(day).getDay()] + ')';
+  const row = (k, value) => '<div class="fp-row"><span>' + k + '</span><strong>' + value + '</strong></div>';
+  const cards = panel.querySelectorAll('[data-facility]');
+  const game = S;
+  for (const card of cards) {
+    const id = card.dataset.facility, f = facList().find(item => item.id === id);
+    const action = card.querySelector('button');
+    const job = S.facilityPlan?.jobs[id], stop = S.facilityPlan?.stopOn[id];
+    const valid = () => game === S && !S.over && panel.contains(card);
+    function refresh(changed, msg) {
+      if (changed) save();
+      const scroll = panel.scrollTop;
+      renderStore(panel);
+      render();
+      panel.scrollTop = scroll;
+      for (const item of document.querySelectorAll('#toasts .toast')) {
+        if (item.querySelector('b')?.textContent === '편의시설') item.remove();
+      }
+      if (changed && lsFail) toast('저장 공간을 확인하세요', '변경된 상태가 기기에 저장되지 않았습니다. 백업 코드를 보관하세요.');
+      else if (msg) toast('편의시설', msg);
+    }
+    action.onclick = () => {
+      if (!valid()) return;
+      if (action.hasAttribute('data-fac-stop')) {
+        refresh(shopFacilities.toggleStop(id, stop), stop ? '해지 예약을 취소했습니다.' : '내일부터 중지됩니다. 오늘은 해지를 취소할 수 있습니다.');
+        return;
+      }
+      const currentDay = S.day;
+      const q = shopFacilities.quote(f);
+      const when = job ? shopFacilities.settlement(job) : null;
+      setSpeed(0);
+      for (const other of cards) {
+        other.querySelector('.fp-editor')?.remove();
+        other.querySelector('button').hidden = false;
+      }
+      action.hidden = true;
+      const editor = document.createElement('div');
+      editor.className = 'fp-editor';
+      const controls = '<div class="fp-buttons"><button class="button" type="button" data-fac-discard="' + id + '">' +
+        (job ? '유지' : '닫기') + '</button><button class="button button-primary" type="button" data-fac-' +
+        (job ? 'confirm' : 'save') + '="' + id + '">' + (job ? '취소 확정' : '예약 저장') + '</button></div>';
+      if (job) {
+        editor.innerHTML = '<b>' + (job.started ? '공사를 취소할까요?' : '예약을 취소할까요?') + '</b>' +
+          row('이미 납부', won(job.paid)) + row('진행한 공사비', won(when.work)) +
+          row('위약금', won(when.penalty)) + row('돌려받는 금액', won(when.refund)) +
+          '<p>' + (job.started && job.total ? '완료한 일수의 공사비와 남은 금액의 ' + job.rate + '%를 차감합니다.' :
+            '추가로 내는 비용은 없습니다.') + '</p>' + controls;
+      } else {
+        editor.innerHTML = '<label>' + (q.days ? '작업 시작일' : '이용 시작일') +
+          '<input type="date" data-fac-date="' + id + '" min="' + iso(q.first) + '" max="' + iso(S.day + 365) +
+          '" value="' + iso(q.first) + '"></label><p class="fp-available"></p>' +
+          row('지금 낼 계약금' + (q.total ? ' ' + q.pct + '%' : ''), won(q.deposit)) +
+          (q.total ? row('착공일 잔금', won(q.total-q.deposit)) +
+          '<p>착공 후 취소하면 진행한 공사비와 남은 금액의 ' + q.rate + '%를 냅니다. 잔금이 부족하면 착공 전 자동 취소하고 전액 환불합니다.</p>' :
+          '<p>선납금 없이 이용 시작일부터 계산합니다.</p>') +
+          '<p role="status" class="fp-error"></p>' + controls;
+      }
+      card.appendChild(editor);
+      const discard = editor.querySelector('[data-fac-discard]');
+      discard.onclick = () => { editor.remove(); action.hidden = false; action.focus(); };
+      const ok = editor.querySelector('.button-primary');
+      const input = editor.querySelector('input');
+      if (input) {
+        const update = () => {
+          const start = parse(input.value);
+          const invalid = !Number.isInteger(start) || start < q.first || start > S.day + 365;
+          const poor = q.deposit > 0 && S.cash < q.deposit;
+          editor.querySelector('.fp-available').textContent = invalid ? '' : '이용 가능 ' + renderDate(start+q.days);
+          editor.querySelector('.fp-error').textContent = invalid ? renderDate(q.first) + '부터 1년 이내로 선택하세요.' :
+            poor ? '계약금을 내려면 현금이 ' + won(q.deposit - S.cash) + ' 더 필요합니다.' : '';
+          ok.disabled = poor || invalid;
+        };
+        input.oninput = input.onchange = update;
+        update();
+      }
+      ok.onclick = () => {
+        if (!valid() || !card.contains(editor) || ok.disabled) return;
+        ok.disabled = true;
+        if (currentDay !== S.day) return refresh(false,'날짜가 바뀌었습니다. 다시 확인하세요.');
+        const changed = job ? shopFacilities.cancel(id,job,currentDay) : shopFacilities.reserve(id, parse(input.value));
+        refresh(changed, !changed ? '일정과 보유 현금을 다시 확인하세요.' :
+          job ? '취소했습니다. 환불 ' + won(when.refund) : '예약했습니다. 계약금 ' + won(q.deposit));
+      };
+      editor.scrollIntoView({block:'nearest'});
+    };
+  }
+}
+
+const shopFacilities = facilityPlanner({"checked":"2026-12-17","deposit":{"value":10,"source":"인테리어베이·덴탈아리랑이 안내한 통상 계약 비율. 상가 전체의 조사 평균은 아님. 게임에서는 나머지를 착공일에 정산.","url":"https://www.interiorbay.co.kr/kwa-38919-316?PB_1300322733=30&category_2=~A8"},"penalty":{"value":10,"source":"착공 뒤 공사한 일수의 비용 외에 남은 금액에만 적용하는 게임 가정. 업계 평균·법정 요율 자료 없음.","url":""},"schedules":{"wifi":[2,1,"오피스넷 안내센터의 신규 개통 대기 1~3일 중간값. 콘센트 작업을 포함해 현장 1일로 가정.","https://www.kt-internet.co.kr/blog/internet-technician-visit/"],"toilet":[7,6,"퍼스트바스리모의 1주 전 예약 권장, 욕실 전체 5~7일 중간값. 용진인테리어 식당 화장실 사례도 6일. 기존 배관 가정.","https://baths119.kr/blog/bathroom-remodel-duration-living"],"parking":[2,0,"김포시 상가 주차 웹할인 승인 1~2일을 월정액 제휴에 준용해 올림. 별도 공사 없음.","https://parking.guc.or.kr/webdiscountinfo"],"kiosk":[3,1,"스마트오더 키오스크형의 계약 후 평균 4영업일 내 설치를 준비 3일과 작업 1일로 나눔. 주말을 따로 빼지 않음.","https://xn--9m1bj6jn7hpvd8tu.com/process"],"aircon":[12,1,"동그라미하우스의 시스템에어컨 희망일 12일 전 예약 권장. 삼성 기존 배관 재사용 모델 교체 평균 8시간을 1일로 적용.","https://www.samsung.com/sec/business/cooling-for-residential/dvm-s-eco-renewal-outdoor/am075fxmrhc1/"],"cleaner":[1,0,"서울클린의 최소 1일 전 예약 권장. 첫 방문일부터 서비스가 시작됨.","https://www.seoulclean.co.kr/55"],"terrace":[5,2,"우드스토어 상가 테라스 5~10평 작업 1~2일의 중간값을 올림. 자재와 시공팀 준비 5일 가정.","https://wood-store.co.kr/store-terrace-deck/"],"booth":[5,2,"경량 칸막이 업체의 소규모 당일 시공 가능 사례를 참고. 자재 준비 5일, 칸막이와 가구 작업 2일은 게임 가정.","https://www.greenhousing.co.kr/faq"]}});
 function renderStore(p) {
   const ops = ECON.ops[S.cfg.ind];
   p.innerHTML = `<div class="stat-row"><div><small class="muted">편의성 점수</small><b>${Math.round(convScore())}</b></div><div><small class="muted">청결도</small><b class="${S.clean < 40 ? 'negative' : ''}">${Math.round(S.clean)}</b></div><div><small class="muted">좌석</small><b>${seats()}석</b></div><div><small class="muted">시간당 좌석 회전</small><b>${Math.round(seats() * 60 / ops.stayMin)}명</b></div></div>
     <h3 class="section-title">영업시간</h3><div class="form-grid"><label>여는 시각<select id="opH">${Array.from({ length: 14 }, (_, i) => i + 5).map(h => `<option ${h === S.hours.open ? 'selected' : ''}>${h}</option>`).join('')}</select></label><label>닫는 시각<select id="clH">${Array.from({ length: 10 }, (_, i) => i + 15).map(h => `<option ${h === S.hours.close ? 'selected' : ''}>${h}</option>`).join('')}</select></label></div>
     <p class="small muted">22시 이후 근무는 상시 5인 이상이면 시급 ${F('rule.nightPremium')}% 가산(근로기준법 제56조). 바뀐 영업시간은 다음 날부터 적용됩니다.</p>
     <h3 class="section-title">좌석 배치</h3><div class="segmented">${[['wide', '넓게 (좌석 −20%, 편의 +)'], ['normal', '기본'], ['dense', '빽빽하게 (좌석 +20%, 편의 −)']].map(([k, t]) => `<button class="button" data-lay="${k}" aria-pressed="${S.layout === k}">${t}</button>`).join('')}</div>
-    <h3 class="section-title">편의시설</h3><div class="facility-grid">${facList().map(f => `<article class="facility-card ${facOn(f.id) ? 'installed' : ''}"><b>${esc(f.name)}</b>
-      <p class="small">설치비 ${f.once ? man(f.once) : '없음'} · 월 ${f.monthly ? man(f.monthly) : '없음'}</p><p class="small muted">손님 ${f.demand ? '+' + f.demand + '%' : '변화 없음'} · 만족 +${f.sat}${f.seats ? ' · 좌석 +' + f.seats : ''}${f.note ? ' · ' + esc(f.note) : ''}</p>
-      <button class="button ${facOn(f.id) ? '' : 'button-primary'}" data-fac="${f.id}">${facOn(f.id) ? '해지' : '설치'}</button></article>`).join('')}</div>
+    ${facilityCards()}
     <p class="small muted">${esc(ECON.facilityNote)} 청결도는 손님이 많을수록 떨어지고, 직원이 한가할 때와 마감 청소 때 회복됩니다.</p>`;
   $('opH').onchange = () => { const v = +$('opH').value; if (v < S.hours.close - 3) { S.hours.open = v; addLog(`영업시간 변경: ${S.hours.open}~${S.hours.close}시.`); save(); } renderStore(p); };
   $('clH').onchange = () => { const v = +$('clH').value; if (v > S.hours.open + 3) { S.hours.close = v; addLog(`영업시간 변경: ${S.hours.open}~${S.hours.close}시.`); save(); } renderStore(p); };
   p.querySelectorAll('[data-lay]').forEach(b => b.onclick = () => { S.layout = b.dataset.lay; save(); renderStore(p); render(); });
-  p.querySelectorAll('[data-fac]').forEach(b => b.onclick = () => { const f = ECON.facilities.find(x => x.id === b.dataset.fac);
-    if (facOn(f.id)) { S.fac = S.fac.filter(x => x !== f.id); addLog(`${f.name} 해지.`); }
-    else { S.cash -= f.once; S.acc.other += f.once; S.fac.push(f.id); addLog(`${f.name} 설치${f.once ? ' (' + man(f.once) + ')' : ''}.`, 'ev'); }
-    save(); renderStore(p); render(); });
+  bindFacilityCards(p);
 }
 let cashRO = null;
 function renderBooks(p) {
@@ -2207,6 +2484,7 @@ function updateQuote() {
   $('areaHint').textContent = `약 ${(c.area / 3.3058).toFixed(1)}평 · 좌석 약 ${Math.floor(c.area * ECON.ops[c.ind].seatsPerSqm)}석`;
 }
 function initSetup() {
+  shopFacilities.figures();
   $('basisDate').textContent = ECON.meta.basisDate;
   $('industry').innerHTML = ECON.industries.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('');
   $('location').innerHTML = ECON.locations.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
@@ -7790,8 +8068,8 @@ function realState() {
 }
 const realAR = () => realState().receivable.reduce((a,x)=>a+x.amount,0);
 const realDepositTotal = () => realState().bookings.reduce((a,b)=>a+(b.deposit||0),0) + Object.values(realState().prepaid).reduce((a,v)=>a+v,0) + ((S.rp && S.rp.cases)||[]).filter(c=>c.k==='resv').reduce((a,c)=>a+(c.dep||0),0);
-function realClearBalances() { const R=realState(); R.receivable=[];R.bookings=[];R.prepaid={}; if(S.rp) S.rp.cases=S.rp.cases.filter(c=>c.k!=='resv'); }
-function realExitRows(rows) { const ar=realAR(), dep=realDepositTotal(); if(ar) rows.push(['정산 예정 카드·배달대금 회수',ar,'청산 시 전액 회수 가정']); if(dep) rows.push(['미이행 예약·선수금 반환',-dep,'미이행 금액 전액 반환 가정']); }
+function realClearBalances() { if (S.facilityPlan) S.facilityPlan.jobs = {}; const R=realState(); R.receivable=[];R.bookings=[];R.prepaid={}; if(S.rp) S.rp.cases=S.rp.cases.filter(c=>c.k!=='resv'); }
+function realExitRows(rows) { const refund=shopFacilities.refundTotal(); if(refund) rows.push(['편의시설 계약 정산 환불', refund]); const ar=realAR(), dep=realDepositTotal(); if(ar) rows.push(['정산 예정 카드·배달대금 회수',ar,'청산 시 전액 회수 가정']); if(dep) rows.push(['미이행 예약·선수금 반환',-dep,'미이행 금액 전액 반환 가정']); }
 function realCredit(revenue, fee, channel) {
   const R=realState(), share=pct('op.cardShare'), C=realCfg().settlement, split=REAL.paymentSplit(revenue,fee,share,channel==='delivery');
   const delay=channel==='delivery'?C.deliveryBusinessDays:C.cardBusinessDays;
@@ -7937,7 +8215,7 @@ function realOpsBox(){
 }
 function NPercent(x,total){return total?Math.round(x/total*100)+'%':'—';}
 function realMarketBox(){return streetCard()+`<section class="real-card"><h3 class="section-title">상권 흐름</h3><p class="small">지역 수요 지수 <b>${Math.round(realState().marketIndex*100)}</b> (기준 100) · 동종 매장 ${rivals().length}곳</p><p class="small muted">라이벌은 매주 예상 매출·고정비·운영자금에 따라 할인, 품질 투자, 자금 악화에 따른 폐업 판단을 합니다. 상대 매장의 실제 장부는 공개되지 않습니다. 수요 지수와 라이벌 장부는 시뮬레이션 가정입니다.</p></section>`;}
-{const base=netWorth;netWorth=()=>base()+realAR()-realDepositTotal();}
+{const base=netWorth;netWorth=()=>base()+realAR()-realDepositTotal()+shopFacilities.refundTotal();}
 {const base=monthly;monthly=d=>{const n0=S.months.length, ret=base(d);if(S.months.length>n0)stampLabor(S.months.at(-1));realMarketMonth();return ret;};}
 {const base=renderBooks;renderBooks=p=>{base(p);p.insertAdjacentHTML('afterbegin',realFlowBox()+laborCard());};}
 {const base=renderCust;renderCust=p=>{base(p);p.insertAdjacentHTML('afterbegin',realCustomersBox());};}
@@ -7962,6 +8240,7 @@ function groupWarning(list,target){
 }
 function dueBudget(day,cash){
   const date=dateOf(day), dd=date.getDate(), mm=date.getMonth()+1, items=[], add=(name,v)=>{if(v)items.push([name,v])};
+  shopFacilities.budget(day, add);
   if(dd===1){
     const q=operating(date,day), p=loanPayment(S.loan);
     const loans=(S.loans||[]).filter(l=>l.balance>0).reduce((sum,l)=>{const d=nextExtraLoan(l);return sum+d.it+d.pr;},0);
@@ -8492,7 +8771,7 @@ function webReady() {
   delete window.ssimInstallUpdate;
 }
 
-fetch('data/economy.json?v=675e29b3eef510c9fd69', {integrity:'sha256-BB17uI+Z/jlaSWlAKJv1An7NdFNQYd/C68a4jL04Lis='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; initSetup(); webReady(); })
+fetch('data/economy.json?v=7545ba6ef716c6b172fe', {integrity:'sha256-BB17uI+Z/jlaSWlAKJv1An7NdFNQYd/C68a4jL04Lis='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
