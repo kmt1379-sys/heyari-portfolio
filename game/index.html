@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="game-build" content="675e29b3eef510c9fd69">
+<meta name="game-build" content="7545ba6ef716c6b172fe">
 <title>창업 시뮬레이터</title>
 <meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점 10개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1039,6 +1039,29 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 @media(min-width:741px) and (max-height:520px){#stTitle .st-sign{top:6%;left:50%;transform:translateX(-50%);right:auto}#stTitle .st-menu{top:auto;bottom:8%}}
 
 </style>
+<style>
+.fp-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));align-items:start;gap:12px}
+.fp-summary{padding:11px 14px;border:1px solid #d9c7ab;border-radius:12px;background:#fff9ef;font-size:14px;line-height:1.6;color:#654327}
+.fp-grid .fp-card{position:relative;min-width:0;min-height:228px;box-sizing:border-box;padding:15px;gap:6px;overflow-wrap:anywhere}
+.fp-card .fp-state{width:fit-content;background:#eee7da;color:#61513e;border-radius:7px;font-size:12px;font-weight:700;padding:3px 8px}
+.fp-grid .fp-booked{background:#fff5df;border-color:#deaa64}
+.fp-booked .fp-state{background:#ffdfa7;color:#753a06}
+.installed.fp-card .fp-state{background:#dcefe2;color:#195939}
+.fp-grid .fp-card p{display:block;white-space:normal;overflow:visible;margin:0;line-height:1.5;font-size:13px;color:#654b34}
+.fp-grid .fp-card .fp-schedule,.fp-grid .fp-card .fp-available{font-weight:700;color:#175f4b}
+.fp-card>.button{width:100%}
+.fp-grid .fp-card [hidden]{display:none!important}
+.fp-editor{padding-top:10px;border-top:1px solid #dfceb2;margin-top:4px;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;font-size:13px}
+.fp-editor label{font-weight:700;display:block}
+.fp-editor input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:7px 9px;min-height:42px;font-family:inherit;font-size:15px;border-radius:9px;border:1px solid #c9ad86;background:white;color:#413327;margin-top:5px}
+.fp-row,.fp-buttons{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between}
+.fp-row strong{font-variant-numeric:tabular-nums}
+.fp-buttons .button{min-width:0;flex:1 0 auto;padding-inline:9px;min-height:42px}
+.fp-buttons .button:disabled{opacity:.55;cursor:not-allowed}
+.fp-grid .fp-editor .fp-error{color:#a42d1e;font-weight:700}
+.fp-hint{line-height:1.6;margin:10px 0 2px;font-size:13px}
+@media(max-width:540px){.fp-grid{grid-template-columns:minmax(0,1fr)}.fp-grid .fp-card{min-height:0}.fp-grid .fp-card p{font-size:14px}.fp-editor input[type=date]{font-size:16px}}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="fclip"><circle r="17"/></clipPath><clipPath id="gclip"><circle r="10"/></clipPath></defs></svg>
@@ -1446,7 +1469,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 })();
 
 </script>
-<script src="realism-core.js?v=675e29b3eef510c9fd69" integrity="sha256-TyVK/S9HTAusTGENQ+/2OTjXHg3sjH6XmqJ065URZzs="></script>
-<script src="app.js?v=675e29b3eef510c9fd69" integrity="sha256-WAB9d1pElf6kQRIVNOHkMRijCDdt/SPISeMwT8vnaZQ="></script>
+<script src="realism-core.js?v=7545ba6ef716c6b172fe" integrity="sha256-TyVK/S9HTAusTGENQ+/2OTjXHg3sjH6XmqJ065URZzs="></script>
+<script src="app.js?v=7545ba6ef716c6b172fe" integrity="sha256-K0BhnTWy0hRZEa8grhaNO715EA4pu51bm+Zfmm/f7l4="></script>
 </body>
 </html>
