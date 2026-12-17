@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
+<meta name="game-build" content="675e29b3eef510c9fd69">
 <title>창업 시뮬레이터</title>
 <meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점 10개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -760,6 +761,92 @@ body.brief #panel .iv-box p.small:not(.open){display:block;overflow:visible;-web
 .xp-sc td:last-child{white-space:nowrap}.xp-sc .button-row{justify-content:flex-end;margin-top:4px}
 .xp-cmp th,.xp-cmp td{vertical-align:top}.xp-cmp td:first-child{font-weight:700;color:#3d2a1c}
 @media (max-width:700px){.xp-q,.xp-pad{margin:0 12px 8px}.xp-m{grid-template-columns:70px minmax(0,1fr) 30px;font-size:13px}.xp-sc td:last-child{white-space:normal}.xp-cmp td,.xp-cmp th{font-size:12.5px;padding:6px 5px;word-break:keep-all}.xp-seg button{padding:8px 4px;font-size:12.5px}}
+/* v43 (22): 직원·지원자 카드 (2칸 격자) 안에 넣는 상자는 가로 전체를 씀 (2026-12-14 14:51 사용자 화면: 「면접 평가표」가 60px 칸에 눌려 글자가 세로로 찍힘) */
+.staff-card>.ivd-card,.staff-card>.ivd-prom,.staff-card>details,.staff-card>section,.staff-card>table,.staff-card>.table-wrap{grid-column:1 / -1;min-width:0}
+/* v43 (23): 가게 안 그림을 크게 (2026-12-14 14:59 "가게 안이 너무 작게 보여"). 제목 줄과 범례는 그림 위에 겹침. 「크게 보기」 = body.sc-big */
+@media (min-width:701px),(orientation:landscape){
+ body.in-game .store-scene-panel{position:relative}
+ body.in-game .store-scene-panel>.panel-header{position:absolute;right:8px;top:8px;z-index:2;padding:0;border:0;background:none}
+ body.in-game .store-scene-panel .plan-help{order:3;padding:6px 12px;font-size:12px;line-height:1.45}
+ body.in-game .store-scene-panel.sc-edit .scene-legend{display:none}
+ body.in-game .store-scene-panel.sc-edit .kit-legend{order:-1;margin:8px 330px 4px 12px;min-height:30px}
+ body.in-game .store-scene-panel>.panel-header .store-heading{display:none}
+ body.in-game .scene-legend{position:absolute;left:10px;bottom:8px;z-index:2;padding:4px 10px;border:1px solid #e4cfb2;border-radius:9px;background:rgba(255,250,242,.92);color:#2b2118;font-size:11.5px;pointer-events:none}
+ body.in-game .store-scene{padding:2px}
+ body.in-game #phaseBar{padding:9px 14px;gap:8px 12px}
+ body.in-game.v-home.sc-big .game-layout{grid-template-areas:"nav scene scene" "nav scene scene"}
+ body.in-game.v-home.sc-big #phaseBar,body.in-game.v-home.sc-big .side-col{display:none}
+}
+@media (max-width:700px) and (orientation:portrait){
+ body.in-game.sc-big .store-scene{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ body.in-game.sc-big .store-scene-panel:not(.sc-edit) #scene{width:180%;max-width:none;flex:none}
+ body.in-game.sc-big .store-scene-panel:not(.sc-edit) .scene-legend::after{content:'그림을 옆으로 밀어서 보세요';flex-basis:100%;font-size:12px;font-weight:700;color:#5e4a3c}
+}
+#scBig[aria-pressed=true]{border-color:#c5651b;color:#7d3a05}
+/* v43 (24): 결정 창의 「닫고 돌아가기」 */
+#mbox{position:relative}
+.modal-back{position:absolute;top:10px;right:10px;z-index:3;min-height:34px;padding:5px 12px;border:1px solid #c9a880;border-radius:10px;background:#fffaf2;color:#3a2a1c;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:0 1px 0 rgba(120,80,40,.18)}
+.modal-back:hover,.modal-back:focus-visible{background:#fff;border-color:#c5651b;color:#7d3a05}
+@media (max-width:700px){.modal-back{min-height:40px;font-size:13px}}
+/* v43 (25): 아침 안내 상자 (2026-12-14 15:17 사용자 화면: 「왜 이만큼 벌었나」가 스크롤 상자 안에서 위아래로 잘림). 어제 결과는 한 줄 + 창 */
+.an-sum{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;font-size:13.5px;line-height:1.5}
+.an-sum>span{flex:1;min-width:220px}
+.an-full{padding:0 20px 4px}.an-full .analysis{border-top:0;padding-top:0;margin-top:0}.an-full .focus-head{display:none}
+.an-full .stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:700px){.an-full{padding:0 14px 4px}.an-full .wf-row{grid-template-columns:minmax(0,1fr) 60px auto;font-size:12.5px}.an-full .stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:701px),(orientation:landscape){
+ body.in-game #phaseBar{max-height:46vh}
+ body.in-game #phaseBar .focus-head{margin-bottom:5px}
+ body.in-game #phaseBar .focus-card{padding:7px 11px;gap:2px}
+ body.in-game #phaseBar .focus,body.in-game #phaseBar .analysis,body.in-game #phaseBar .goalchip{padding-top:7px;margin-top:0}
+}
+@media (min-width:701px) and (max-height:790px){
+ body.in-game #phaseBar .focus-head .muted,body.in-game #phaseBar .focus-card small:not(.fx),body.in-game #phaseBar .phase-text p{display:none}
+ body.in-game #phaseBar{max-height:52vh}
+}
+/* v43 (26): 창업 리허설 · (27) 폐업 원인 분석: 화면 위에 따로 뜨는 종이 한 장 */
+.sheet{position:fixed;inset:0;z-index:1200;display:none;align-items:flex-start;justify-content:center;padding:24px 14px;background:rgba(40,28,18,.55);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sheet.on{display:flex}body.sheet-on{overflow:hidden}
+.sheet-card{width:min(900px,100%);margin:auto 0;background:#fffaf2;color:#22160d;border:1px solid #e4cfb2;border-radius:18px;box-shadow:0 24px 80px rgba(40,30,20,.3)}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 10px;border-bottom:1px solid #eedcc2}
+.sheet-head .modal-kicker{margin:0 0 2px;padding:0}.sheet-head .modal-title{margin:0;padding:0;font-size:20px;line-height:1.35}
+.sheet-head .button{flex:none}
+.sheet-body{padding:12px 20px 18px}.sheet-body .section-title{margin:20px 0 8px;font-size:15.5px}.sheet-body .section-title small{font-weight:500;font-size:12px;color:#5e4a3c;margin-left:6px}
+.sheet-foot{display:flex;justify-content:flex-end;margin-top:16px}
+.rh-cond{margin:0 0 10px;font-size:13.5px;line-height:1.6;color:#3f2b1e}
+.rh-ctl{display:flex;flex-wrap:wrap;gap:10px 18px;margin:0 0 12px}
+.rh-seg{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.rh-seg>span{font-size:12.5px;font-weight:700;color:#5a3d28;margin-right:4px}
+.rh-seg button{min-height:34px;padding:5px 11px;border:1px solid #dcc4a2;border-radius:8px;background:#fff;color:#3f2b1e;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.rh-seg button[aria-pressed=true]{background:#8f4204;border-color:#8f4204;color:#fff}
+.rh-verdict{margin:0 0 12px;padding:11px 14px;border-radius:10px;background:#fff1dc;border:1px solid #efd4a8;font-size:14.5px;font-weight:700;line-height:1.6;color:#3b2410}
+.rh-warn{margin:0 0 12px;padding:11px 14px;border-radius:10px;background:#f8dcd7;border:1px solid #e8b7ae;font-size:13.5px;line-height:1.6;color:#6e1c14}
+.rh-t td.rh-h{font-weight:700;color:#22160d;white-space:normal;font-size:13px;min-width:108px}.rh-t td small{display:block;font-weight:500;font-size:11.5px;color:#5e4a3c;margin-top:2px}
+.rh-t td{font-size:13px;color:#22160d;vertical-align:top}.rh-t td b{font-size:14px}.rh-t .positive{color:#1a5933}.rh-t .negative,.sheet-body .negative{color:#90251b}.sheet-body .positive{color:#1a5933}
+.rh-t thead th{white-space:normal;line-height:1.3}
+.rh-chart{display:block;width:100%;max-width:600px;height:auto;margin:0 auto;background:#fff;border:1px solid #eedcc2;border-radius:10px}
+.rh-chart text{font-size:9px;fill:#5a4636;font-family:inherit}.rh-chart .rh-grid{stroke:#efe2cf;stroke-width:1}.rh-chart .rh-zero{stroke:#a12a1f;stroke-width:1;stroke-dasharray:4 3}.rh-chart .rh-zt{fill:#a12a1f}
+.rh-leg{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin:6px 0 0;font-size:12.5px;color:#3f2b1e}.rh-leg i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.rh-n{margin:8px 0 0;line-height:1.6}
+.rh-cmp tr.on td{background:#fff1dc}.rh-cmp td em{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;font-style:normal;font-size:11px;font-weight:700}.rh-cmp td.rh-h small{display:inline;margin-left:5px}
+.rh-link{padding:0;border:0;background:none;color:#1848a0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;min-height:28px}
+.rh-pick{min-height:32px;padding:4px 10px;font-size:12.5px}
+.rh-how{margin-top:16px;border:1px solid #eedcc2;border-radius:10px;padding:10px 14px;background:#fff}.rh-how summary{font-weight:700;font-size:13.5px;cursor:pointer}.rh-how ul{margin:8px 0 0;padding-left:18px;line-height:1.65}
+.rh-btn{display:block;width:100%;margin-top:10px;min-height:46px;font-size:14.5px;font-weight:700;background:#fff;border:2px solid #8f4204;color:#7d3a03}
+.pm-stat{margin:0 0 4px}.pm-f{margin:0;padding:0;list-style:none;counter-reset:pmf}.pm-f li{counter-increment:pmf;margin:0 0 8px;padding:10px 12px;border:1px solid #eedcc2;border-radius:10px;background:#fff}
+.pm-f li.top{border-color:#c9584b;background:#fdf0ed}.pm-fh{display:flex;justify-content:space-between;gap:10px;font-size:14px}.pm-fh b::before{content:counter(pmf) ". "}.pm-fh span{font-weight:700;color:#90251b;white-space:nowrap}
+.pm-bar{height:7px;margin:6px 0;border-radius:4px;background:#f1e3cf;overflow:hidden}.pm-bar i{display:block;height:100%;background:#c9584b;border-radius:4px}.pm-f p{margin:0;line-height:1.55;color:#3f2b1e}
+.pm-flow,.pm-les{margin:0;padding-left:18px;line-height:1.7;color:#22160d}.pm-les b{margin-right:4px}
+.pm-entry{padding:0 20px 10px}.pm-entry .button{width:100%;min-height:42px;font-weight:700;border:2px solid #8f4204;color:#7d3a03;background:#fff}
+.pm-lesson{margin:12px 0;padding:12px 14px;border:1px solid #e8b7ae;border-radius:12px;background:#fdf3f0;color:#22160d}.pm-lesson .section-title{margin:0 0 4px;font-size:14.5px}.pm-lesson p{margin:0 0 8px}
+.pm-chk{margin:0 0 10px;padding:0;list-style:none}.pm-chk li{display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;padding:7px 0;border-top:1px solid #f0d5cf;font-size:13px}.pm-chk li b{font-weight:700}.pm-chk li:not(.ok):not(.bad){grid-template-columns:1fr}.pm-chk li:not(.ok):not(.bad) b{font-weight:500;color:#3f2b1e}
+.pm-chk em{padding:2px 8px;border-radius:6px;font-style:normal;font-size:11.5px;font-weight:700}.pm-chk .ok em{background:#e1efe3;color:#1f5133}.pm-chk .bad em{background:#f8dcd7;color:#8a2219}
+.pm-hall{margin-top:14px}.pm-hall ul{margin:0;padding:0;list-style:none}.pm-hall li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eedcc2;font-size:13px}
+@media (max-width:700px){.sheet{padding:10px 6px}.sheet-head{padding:14px 14px 8px}.sheet-head .modal-title{font-size:17px}.sheet-body{padding:10px 14px 16px}.rh-seg button{min-height:40px}.rh-verdict{font-size:14px}
+  .pm-chk li{grid-template-columns:1fr auto}.pm-chk li span{grid-column:1 / -1}.pm-hall li{flex-direction:column;align-items:stretch}.pm-entry{padding:0 14px 10px}}
+.sheet-head .modal-kicker,.sheet-head .modal-title{background:none}
+.rh-t.stk td.rh-h::before{display:none!important}.rh-t.stk td.rh-h small{display:block;margin:2px 0 0}
+.st-pill.st-rh{flex:none;margin-left:auto;min-height:36px;padding:0 14px;border:2px solid #8f4204;color:#7d3a03;background:#fff;font-size:13px}.st-rh+.st-go{margin-left:0}
+@media (max-width:700px){.st-pill.st-rh{min-height:40px;margin-left:0}}
 /* v44: 글씨를 진하고 또렷하게 (밝은 테마 하나, 2026-12-12 15:23 요청) */
 :root{--text:#22160d;--text-secondary:#3f3025;--text-muted:#4f4034;--success:#245a3b;--danger:#96281f;--blue:#274f76;--warning:#734c05}
 body{font-weight:500;-webkit-font-smoothing:auto;-moz-osx-font-smoothing:auto}
@@ -779,6 +866,178 @@ b,strong{font-weight:800}
 /* v44: 한글이 낱말 중간에서 끊기지 않게 */
 body{word-break:keep-all;overflow-wrap:anywhere}
 .cs0-head{align-items:flex-start}
+.real-card{border:1px solid var(--border);border-radius:12px;padding:13px;margin:0 0 14px;background:var(--surface);overflow-wrap:anywhere}.real-card .section-title{margin-top:0}.real-card details summary{cursor:pointer}.real-card .stat-row{margin-bottom:8px}@media(max-width:600px){.real-card{padding:10px}.real-card .stat-row{display:flex;flex-wrap:wrap}.real-card .stat-row>div{min-width:100px;flex:1}}
+/* Reality v2 / mint awning and order slips */
+:root{--v-ink:#39291e;--v-forest:#165948;--v-paper:#fffaf0;--v-rust:#ae4926;--v-line:#e1d0b9}
+#stTitle{border:2px solid #64432e;min-height:max(625px,calc(100dvh - 146px));isolation:isolate}
+#stTitle::after{background:linear-gradient(0deg,#44230969,transparent 48%,#ffffff08)}
+#stTitle .st-sign{background:#155544;border-color:#123b30;color:#fff7df;padding:15px 38px 17px;box-shadow:0 5px 0 #112f26,0 13px 18px #18322633,inset 0 0 0 3px #e6bc794a;white-space:normal;width:max-content;max-width:94%}
+#stTitle .st-sign:before{background:repeating-linear-gradient(90deg,#e57d40 0 26px,#fff4da 26px 52px);height:16px;border-radius:8px 8px 3px 3px}
+#stTitle .st-sign span{color:#ffe5a2;letter-spacing:.16em}
+#stTitle .st-sign p{color:#fff9e7;font-size:13px;margin:4px 0 0}
+#stTitle .st-sign h2{color:#fffae9;font-size:clamp(31px,4vw,56px);line-height:1.28;letter-spacing:-.055em;text-shadow:0 3px 0 #0e392f}
+#stTitle .st-menu{left:4%;bottom:8%;border-color:#674937;background:#fff5df;width:min(308px,40%);box-shadow:0 5px #63432e,0 12px 28px #5a361950}
+#stTitle .st-btn{transition:transform .15s;border:1px solid #ead8ba;background:#fffbf0}
+#stTitle .st-btn.primary{background:#1b624f;border-color:#114d3e;color:#fffbea;box-shadow:0 3px 0 #123c32}
+#stTitle .st-btn:hover{transform:translateY(-2px)}
+#stTitle .st-foot{font-size:11px}
+#v2Post{position:absolute;right:4%;bottom:12%;width:min(342px,44%);z-index:2}
+.v2-postcard,.v2-btn,.v2-choice,.v2-chapters button,.v2-x,button.v2-alt{font:inherit;color:var(--v-ink);cursor:pointer}
+.v2-postcard{position:relative;width:100%;padding:25px 14px 14px;border-radius:18px;border:1px solid #724733;background:#fff8e7 repeating-linear-gradient(0deg,#f3e7d24d 0 1px,transparent 1px 24px);text-align:left;box-shadow:0 5px #7e502f,0 14px 32px #35281859;transform:rotate(1.2deg);transition:transform .2s}
+.v2-postcard:hover{transform:rotate(0) translateY(-4px)}
+.v2-tape{position:absolute;left:22px;top:-13px;background:#ffc768;color:#64330d;transform:rotate(-3deg);padding:5px 18px;font-size:13px;font-weight:900;box-shadow:0 2px 2px #61360624;clip-path:polygon(0 0,100% 0,97% 50%,100% 100%,0 100%,3% 50%)}
+.v2-call,.v2-start,.v2-flex,.v2-say,.v2-heading,.v2-tail,.v2-check,.v2-alt{display:flex;align-items:center;gap:10px}
+.v2-call span,.v2-flex div,.v2-say div,.v2-choice span{min-width:0}
+.v2-call strong,.v2-call small,.v2-flex b,.v2-flex small,.v2-choice b,.v2-choice small,.v2-alt small,.v2-figures b,.v2-figures small{display:block}
+.v2-call strong{font-size:22px;letter-spacing:-.06em}
+.v2-call small{font-size:13px;margin-top:4px;line-height:1.5}
+.v2-start{justify-content:space-between;background:#be5025;padding:11px 15px;color:#fff9df;border-radius:10px;font-size:15px;margin-top:12px}
+.v2-start span{font-size:13px;color:#fff1ac}
+#v2Bar,.v2-dialog{color:var(--v-ink);word-break:keep-all;overflow-wrap:anywhere;text-align:left}
+#v2Bar{border-radius:16px;border:1px solid #b7cbb5;background:linear-gradient(110deg,#ebf3e6,#fffaf0);padding:10px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;box-shadow:0 2px 0 #325b4329}
+#v2Bar:empty,.v2-trend:empty{display:none}
+.v2-flex{line-height:1.45;min-width:0}
+.v2-flex small{font-size:12px;color:#28624f}
+.v2-flex b{font-size:15px;letter-spacing:-.03em}
+.v2-tail,.v2-check{gap:7px;flex-wrap:wrap}
+.v2-btn,.v2-x,.v2-chapters button{border:1px solid var(--v-line);border-radius:10px;padding:9px 12px;background:#fffef7;font-weight:750;font-size:13px;line-height:1.45;box-shadow:0 2px 0 #896c4821}
+.v2-btn.hot,.v2-chapters button[aria-pressed=true]{background:var(--v-forest);color:#fff8df;border-color:#134738}
+.v2-btn:hover,.v2-choice:hover,button.v2-alt:hover{border-color:#22715c;box-shadow:0 0 0 2px #38755c26}
+.v2-dialog.sheet-card{width:min(820px,100%);min-width:0;background:var(--v-paper);border:0;outline:0;box-shadow:0 12px 55px #1e211c57;overflow:hidden;line-height:1.57;font-size:15px}
+.v2-dialog.v2-story{width:min(710px,100%)}
+.v2-heading{background:var(--v-forest);color:#fff7df;justify-content:space-between;padding:16px 24px;border-bottom:4px solid #f4b961}
+.v2-heading h2{font-size:clamp(21px,3vw,27px);margin:1px 0;color:inherit;letter-spacing:-.045em}
+.v2-heading small{font-weight:800;letter-spacing:.05em;color:#ffde9f}
+.v2-x{display:grid;place-items:center;flex:none;background:#fff3d31c;border-color:#fff4da5c;width:38px;height:38px;font-size:24px;color:#fff;padding:0}
+.v2-paper{padding:15px 24px 22px}
+.v2-paper p,.v2-paper h3{margin:9px 0;line-height:1.57}
+.v2-paper .v2-tail{margin-top:14px}
+.v2-dialog details,.v2-news details{border-top:1px dashed #d9c6ac;padding:10px 0;margin-top:14px;font-size:13px}
+.v2-dialog summary,.v2-news summary{cursor:pointer;color:var(--v-forest);font-weight:800}
+.v2-chapters,.v2-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.v2-chapters button span{font-size:12px;letter-spacing:.05em;margin-left:5px;color:#ab620e}
+.v2-chapters button[aria-pressed=true] span{color:#ffdd88}
+.v2-scene{display:grid;grid-template-columns:minmax(110px,31%) 1fr;gap:18px;align-items:center;margin:14px 0}
+.v2-art-wrap{position:relative;aspect-ratio:1.18;overflow:hidden;border-radius:14px;background:#f1e5d2}
+.v2-art-wrap .v2-art{display:block;position:absolute;left:0;top:50%;transform:translateY(-50%);width:100%!important;aspect-ratio:440/436;height:auto!important;max-width:none;margin:0!important}
+.v2-time{color:var(--v-rust);font-weight:800;font-variant-numeric:tabular-nums}
+.v2-scene h3{font-size:22px;line-height:1.3;letter-spacing:-.04em;margin:3px 0 8px}
+.v2-say p{margin:4px 0;font-weight:600}
+.v2-portrait{display:inline-block;flex:none}
+.v2-figures{padding:12px 2px;border-block:1px solid var(--v-line);background:#f8eedc;border-radius:10px}
+.v2-figures div{text-align:center;border-right:1px solid var(--v-line)}
+.v2-figures div:last-child{border:0}
+.v2-figures small,.v2-choice small,.v2-news small,.v2-alt small{color:#715844;font-size:12px}
+.v2-figures b{font-size:16px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.v2-goal{font-size:13px;font-weight:800;color:var(--v-forest)}
+.v2-answers{display:grid;gap:8px}
+.v2-choice{background:#fffefa;border:1px solid #e6d3b6;box-shadow:0 2px 0 #f1e3cc;display:flex;align-items:center;padding:10px 14px;border-radius:12px;gap:13px;text-align:left}
+.v2-choice i{font-style:normal;display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:50%;background:#f5dfbf;color:#7f431c;font-weight:900}
+.v2-choice:hover i{background:var(--v-forest);color:white}
+.v2-choice b{font-size:15px}
+.v2-final{justify-content:center;padding:12px 0}
+.v2-final strong{font-size:28px;color:#bf641c;letter-spacing:.18em;line-height:1}
+.v2-check{justify-content:center;margin-bottom:12px}
+.v2-check span{font-size:12px;color:#71533c;background:#f2e4d2;border-radius:30px;padding:4px 10px}
+.v2-check .won{background:#d9eadd;color:#185944}
+.v2-receipt{font-size:14px;padding:14px 0 6px;text-align:center}
+.v2-alt,.v2-news li{background:none;border:0;border-bottom:1px dashed var(--v-line);justify-content:space-between;text-align:left;padding:10px 2px;width:100%;flex-wrap:wrap}
+.v2-alt span{font-variant-numeric:tabular-nums}
+.v2-news ul{margin:0;padding:0;list-style:none}
+.v2-note,.v2-warn{border-radius:10px;padding:10px 13px;margin:8px 0;font-size:13px;background:#e6efe2;color:#184939}
+.v2-warn{color:#8f3321;background:#ffe6d8}
+.v2-hours{display:grid;grid-template-columns:repeat(auto-fit,minmax(50px,1fr));gap:4px;margin:8px 0}
+.v2-hours div{text-align:center;border-radius:8px;background:#f5e9d5;padding:6px 1px;font-size:12px}
+.v2-hours b{display:block}
+.v2-hours .gap{background:#fbe0d6;color:#91382b}
+.v2-hours .filled{background:#165948;color:#fff}
+.v2-hours .past{opacity:.65}
+.v2-band{grid-column:span 2;font-size:12px;font-weight:bold;text-align:right}
+.v2-trend{height:54px;display:flex;align-items:flex-end;gap:4px;margin:6px 0}
+.v2-trend i{background:#357f68;flex:1;max-width:26px;border-radius:4px 4px 0 0}
+.v2-dialog input{max-width:132px;padding:7px;border-radius:8px;border:1px solid var(--v-line);background:white;color:#35281d;font:inherit}
+.v2-bars{margin:16px 0}
+.v2-compare{display:grid;grid-template-columns:108px minmax(0,1fr) 125px;gap:8px;align-items:center;font-size:14px;margin:9px auto}
+.v2-compare b:last-child{text-align:right}
+.v2-compare div{position:relative;background:linear-gradient(to right,#f5e4d7 49.8%,#7b6f5e 49.8% 50.2%,#e2ece2 50.2%);height:19px;border-radius:5px}
+.v2-compare i{position:absolute;top:3px;bottom:3px;border-radius:3px}
+.v2-dialog .table-wrap{overflow:auto;max-width:100%}
+.v2-dialog .data-table{white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+ .v2-portrait{animation:v2hello .28s ease-out}
+ .v2-answers .v2-choice{animation:v2rise .25s ease-out both}
+ .v2-choice:nth-child(2){animation-delay:.055s}
+ .v2-choice:nth-child(3){animation-delay:.11s}
+ @keyframes v2hello{from{opacity:.3;transform:translateY(7px) rotate(-4deg)}to{opacity:1;transform:none}}
+ @keyframes v2rise{from{opacity:.2;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+@media(max-width:740px){
+ #stTitle{display:flex;flex-direction:column;align-items:center;gap:15px;padding:30px 11px 14px;min-height:max(675px,calc(100dvh - 112px))}
+ #stTitle .st-sign,#stTitle .st-menu,#v2Post,#stTitle .st-foot,#stTitle .st-card{position:relative;left:auto;right:auto;top:auto;bottom:auto;transform:none;width:100%;max-width:360px;white-space:normal}
+ #stTitle .st-sign{padding:10px}
+ #stTitle .st-sign p{font-size:11px}
+ #stTitle .st-sign h2{font-size:30px}
+ #stTitle .st-menu{margin:0;gap:6px}
+ #stTitle .st-btn{min-height:44px;padding:5px 10px}
+ #stTitle .st-foot{text-align:center}
+ #v2Post{margin-top:auto;padding-top:46px}
+ .v2-postcard{padding:13px 12px 10px;transform:none}
+ .v2-call strong{font-size:19px}
+ .v2-call small{font-size:12px}
+ .v2-call .v2-portrait{width:64px!important;height:66px!important}
+ .v2-start{margin-top:4px;font-size:14px}
+ .sheet:has(.v2-dialog){padding:9px}
+ .v2-heading{padding:11px 14px}
+ .v2-paper{padding:12px}
+ .v2-chapters button{padding:7px 1px;font-size:12px}
+ .v2-chapters button span{display:block;margin:0}
+ .v2-scene{grid-template-columns:30% minmax(0,1fr);gap:9px;margin:11px 0}
+ .v2-scene h3{font-size:18px}
+ .v2-art-wrap{aspect-ratio:1}
+ .v2-scene .v2-say{display:block;font-size:13px}
+ .v2-scene .v2-portrait{float:left;margin-right:5px;width:44px!important;height:45px!important}
+ .v2-figures b{font-size:12px;letter-spacing:-.05em}
+ .v2-figures small{font-size:11px}
+ .v2-btn{font-size:12px;padding:9px}
+ #v2Bar{padding:9px}
+ #v2Bar .v2-tail{width:100%;gap:4px}
+ #v2Bar .v2-btn{flex:1 1 auto;padding:8px 5px}
+ .v2-compare{grid-template-columns:82px minmax(0,1fr) 91px;font-size:12px;gap:4px}
+ .v2-choice{padding:9px;gap:9px}
+ .v2-choice b{font-size:14px}
+ .v2-final .v2-portrait{width:66px!important;height:68px!important}
+ .v2-dialog input{max-width:102px}
+}
+body.in-game .side-col #v2Bar{flex:none;padding:10px;display:block}
+body.in-game .side-col #v2Bar .v2-tail{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;gap:6px}
+body.in-game .side-col #v2Bar .v2-btn{padding:7px 3px;font-size:12px}
+body.in-game .side-col #v2Bar .v2-flex b{font-size:14px}
+body.in-game .side-col #v2Bar .v2-flex{gap:6px}
+body.in-game .side-col #v2Bar .v2-portrait{width:48px!important;height:50px!important}
+body.in-game.v-tab .store-column #v2Bar{display:none}
+#stTitle[hidden],body #stTitle [hidden]{display:none!important}
+#stTitle .st-sign{border:2px solid #123b30;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:auto;margin-bottom:0}
+#stTitle .st-sign::before,#stTitle .st-sign>span{display:block}
+#stTitle .st-sign h2{margin:1px 0;white-space:normal}
+#stTitle .st-sign p{position:static;transform:none;padding:0;background:none;white-space:normal;width:auto;word-break:keep-all}
+.v2-album{padding:14px 15px;border:1px solid #dcc8a4;border-radius:15px;background:linear-gradient(110deg,#f8e6c5,#fffaf1);margin:14px 0}
+.v2-album .v2-portrait,.v2-postcard .illus.v2-portrait{border:4px solid #fffaf1;border-bottom-width:10px;box-sizing:content-box;transform:rotate(-3deg);box-shadow:0 2px 8px #613e2833;border-radius:2px}
+.v2-album .v2-tail{margin:10px 0 0}
+.v2-album h3{margin:2px 0 4px;color:#1b5544;font-size:18px}
+.v2-album p{margin:0;font-size:13px}
+.v2-album .v2-btn{flex:1 1 auto}
+.v2-dialog :focus-visible,#stTitle button:focus-visible,#v2Bar button:focus-visible{outline:3px solid #df8d30;outline-offset:2px}
+@media(max-width:520px){
+ .v2-album .v2-portrait{width:73px!important;height:72px!important;flex:none}
+ .v2-album{padding:10px}
+ .v2-album h3{font-size:16px}
+ .v2-album small{font-size:11px}
+ .v2-album .v2-btn{font-size:11px;padding:7px 4px}
+ .v2-dialog.v2-story .v2-album .v2-tail{gap:4px}
+ #stTitle .st-sign>span{font-size:10px}
+}
+@media(min-width:741px) and (max-height:520px){#stTitle .st-sign{top:6%;left:50%;transform:translateX(-50%);right:auto}#stTitle .st-menu{top:auto;bottom:8%}}
+
 </style>
 </head>
 <body>
@@ -798,7 +1057,8 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 <main id="setup" class="game-container startup-section" hidden>
   <section id="stTitle" class="st-title">
     <div class="st-art" id="stArt" aria-hidden="true"></div>
-    <div class="st-sign"><span>실제 수치로 해 보는 한국 창업</span><h2 class="startup-title" data-gname>창업 시뮬레이터</h2><p>자리, 대출, 설비, 직원, 세금까지 실제 수치로 겪어 보는 창업</p></div>
+    <div class="st-sign"><span>동네 한 바퀴　·　가게 하나</span><h2 class="startup-title" data-gname>창업 시뮬레이터</h2><p>첫 주문부터 마지막 월세까지, 오늘은 내가 사장입니다.</p></div>
+    <div id="v2Post"></div>
     <nav class="st-menu" aria-label="시작 메뉴">
       <button type="button" class="st-btn primary" id="stNew"><i data-ic="19"></i><span>새로 창업하기</span></button>
       <button type="button" class="st-btn" id="stResume" hidden><i data-ic="7"></i><span>이어하기</span></button>
@@ -846,7 +1106,7 @@ body{word-break:keep-all;overflow-wrap:anywhere}
         </div>
         <div class="form-section">
           <div class="form-section-heading"><span class="form-step">04</span><h3>그 밖의 설정</h3></div>
-          <div class="form-grid"><div class="form-field"><label class="form-label" for="storeName">가게 이름</label><div class="input-group"><input id="storeName" value="우리 가게" maxlength="12"></div></div><div class="form-field full"><span class="form-label">사업자 유형</span><div class="segmented" id="bizType"><button type="button" data-v="general" aria-pressed="true">개인 일반과세</button><button type="button" data-v="simple" aria-pressed="false">개인 간이과세</button><button type="button" data-v="corp" aria-pressed="false">법인</button></div><p class="field-help" id="bizHint"></p></div><div class="form-field full"><span class="form-label">난이도</span><div class="segmented" id="diff"><button type="button" data-v="easy" aria-pressed="false">쉬움 (손님 2배)</button><button type="button" data-v="normal" aria-pressed="false">보통 (손님 1.5배)</button><button type="button" data-v="real" aria-pressed="true">현실 (통계 수치 그대로)</button></div></div><div class="form-field full"><span class="form-label">사건 빈도</span><div class="segmented" id="evMode"><button type="button" data-v="real" aria-pressed="true">현실 (통계 빈도)</button><button type="button" data-v="many" aria-pressed="false">사건 많음 (체험용)</button></div><p class="field-help">현실: 화재·절도·식중독 등 사고가 실제 통계 빈도로 발생합니다 (예: 음식점 신고 화재 연 0.3% 수준). 사건 많음: 여러 사건을 짧은 기간에 체험하도록 빈도를 크게 높입니다. 사건별 수치와 근거는 「수치·출처」 탭에 표시합니다.</p></div><div class="form-field full"><label class="form-label" for="scenario">상황 (시나리오)</label><div class="input-group"><select id="scenario"></select></div></div><div class="form-field full"><span class="form-label">인테리어 등급</span><div class="segmented" id="interior"><button type="button" data-v="basic" aria-pressed="false">기본 (0.7배 · 공사 7일)</button><button type="button" data-v="mid" aria-pressed="true">중급 (공사 14일)</button><button type="button" data-v="premium" aria-pressed="false">고급 (1.55배 · 공사 21일)</button></div></div><div class="form-field full"><span class="form-label">운영 형태</span><div class="segmented" id="shopType"><button type="button" data-v="indep" aria-pressed="true">개인 가게</button><button type="button" data-v="franchise" aria-pressed="false">프랜차이즈 가맹 (손님 많음 · 본사에 6.4% · 가격 ±10%)</button></div></div></div>
+          <div class="form-grid"><div class="form-field"><label class="form-label" for="storeName">가게 이름</label><div class="input-group"><input id="storeName" value="우리 가게" maxlength="12"></div></div><div class="form-field full"><span class="form-label">사업자 유형</span><div class="segmented" id="bizType"><button type="button" data-v="general" aria-pressed="true">개인 일반과세</button><button type="button" data-v="simple" aria-pressed="false">개인 간이과세</button><button type="button" data-v="corp" aria-pressed="false">법인</button></div><p class="field-help" id="bizHint"></p></div><div class="form-field full"><span class="form-label">난이도</span><div class="segmented" id="diff"><button type="button" data-v="easy" aria-pressed="false">쉬움 (손님 2배)</button><button type="button" data-v="normal" aria-pressed="false">보통 (손님 1.5배)</button><button type="button" data-v="real" aria-pressed="true">현실 (기본 수요·기록형 업적)</button></div></div><div class="form-field full"><span class="form-label">사건 빈도</span><div class="segmented" id="evMode"><button type="button" data-v="real" aria-pressed="true">현실 (통계 빈도)</button><button type="button" data-v="many" aria-pressed="false">사건 많음 (체험용)</button></div><p class="field-help">현실: 화재·절도·식중독 등 사고가 실제 통계 빈도로 발생합니다 (예: 음식점 신고 화재 연 0.3% 수준). 사건 많음: 여러 사건을 짧은 기간에 체험하도록 빈도를 크게 높입니다. 사건별 수치와 근거는 「수치·출처」 탭에 표시합니다.</p></div><div class="form-field full"><label class="form-label" for="scenario">상황 (시나리오)</label><div class="input-group"><select id="scenario"></select></div></div><div class="form-field full"><span class="form-label">인테리어 등급</span><div class="segmented" id="interior"><button type="button" data-v="basic" aria-pressed="false">기본 (0.7배 · 공사 7일)</button><button type="button" data-v="mid" aria-pressed="true">중급 (공사 14일)</button><button type="button" data-v="premium" aria-pressed="false">고급 (1.55배 · 공사 21일)</button></div></div><div class="form-field full"><span class="form-label">운영 형태</span><div class="segmented" id="shopType"><button type="button" data-v="indep" aria-pressed="true">개인 가게</button><button type="button" data-v="franchise" aria-pressed="false">프랜차이즈 가맹 (손님 많음 · 본사에 6.4% · 가격 ±10%)</button></div></div></div>
         </div>
       </form>
     </section>
@@ -859,6 +1119,7 @@ body{word-break:keep-all;overflow-wrap:anywhere}
         <div class="budget-balance"><span>개업 후 남는 운영자금</span><strong id="leftCash"></strong><p>매출이 없는 기간의 월세와 급여를 충당하는 자금입니다.</p></div>
         <div class="budget-group"><h4 class="budget-group-title">월 고정 지출 (직원 제외)</h4><dl class="budget-list" id="monthList"></dl></div>
         <div class="budget-warning" id="billWarn"></div>
+        <button class="button full-width" type="button" data-v2="lab">네 가지 운영 전략 비교 · 100회 / 1,000회</button>
         <button class="button button-primary start-game-button" id="startBtn">🏪 이 조건으로 매물 보러 가기</button>
         <button class="button full-width" id="resumeBtn" style="margin-top:8px" hidden>저장된 게임 이어하기</button><div id="hallList" style="margin-top:14px"></div>
         <p class="budget-disclaimer">금액은 기준일 공개 자료 기반이며, 게임 안에서 바꿀 수 있습니다.</p>
@@ -886,6 +1147,7 @@ body{word-break:keep-all;overflow-wrap:anywhere}
   <main class="game-container">
     <div class="game-layout">
       <div class="store-column">
+        <section id="v2Bar" aria-label="매장 바로가기"></section>
         <section id="phaseBar" class="phase-bar" hidden></section>
         <section class="panel store-scene-panel">
           <div class="panel-header"><div class="store-heading"><div class="store-mini-logo"><svg class="icon" viewBox="0 0 24 24"><path d="M3 9 5 4h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6"/></svg></div><div><h2 class="store-name">가게 안</h2><p class="panel-description">위에서 내려다본 매장 · 손님과 직원이 한 명씩 움직입니다 (보통·빠르게 속도)</p></div></div><div class="button-row" id="planBar"></div></div>
@@ -921,6 +1183,270 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 </div>
 
 <div id="modal" role="dialog" aria-modal="true"><div id="mbox"></div></div>
-<script src="app.js"></script>
+<script>
+// Inline in the web build only. No save data ever travels over the network.
+(function () {
+  'use strict';
+  const SAVE = 'ssim.save.v2', BACKUP = 'ssim.update.backup.v1';
+  const PENDING = 'ssim.update.resume.v1', STAMP = 'ssim.update.build.v1';
+  const ASSETS = ['index.html', 'app.js', 'realism-core.js', 'data/economy.json'];
+  const tagOK = id => typeof id === 'string' && /^[a-f0-9]{20}$/.test(id);
+  function validManifest(m) {
+    return m?.format === 1 && tagOK(m.build) && typeof m.version === 'string' &&
+      /^[0-9][0-9a-zA-Z.+-]{0,31}$/.test(m.version) &&
+      ASSETS.every(k => /^sha256-[A-Za-z0-9+/]{43}=$/.test(m.files?.[k]));
+  }
+  function progress(raw) {
+    const s = JSON.parse(raw);
+    if (!s?.cfg?.ind || s.over || !Number.isInteger(s.day) || s.day < 0 ||
+        ![s.hour, s.stock, s.cash, s.loan?.balance].every(Number.isFinite) ||
+        !Array.isArray(s.emps) || !Array.isArray(s.menu)) throw Error('incomplete save');
+    return JSON.stringify([s.cfg.name, s.cfg.ind, s.day, s.hour, s.phase, s.stock, s.cash,
+      s.loan.balance, s.emps.map(e => [e.id, e.name, e.pay, e.role])]);
+  }
+  function put(storage, key, value) {
+    storage.setItem(key, value);
+    if (storage.getItem(key) !== value) throw Error('storage verification');
+  }
+  function stage(local, session, build, path, raw, now) {
+    progress(raw);
+    if (local.getItem(SAVE) !== raw) throw Error('save changed');
+    put(local, BACKUP, raw);
+    put(session, PENDING, JSON.stringify({build, path, raw, at:now}));
+  }
+  function resume(local, session, build, path, engine, now) {
+    const text = session.getItem(PENDING);
+    if (!text) return false;
+    session.removeItem(PENDING);
+    const ticket = JSON.parse(text);
+    if (path !== ticket.path || build !== ticket.build || !Number.isFinite(ticket.at) ||
+        now < ticket.at || now - ticket.at > 600000) throw Error('expired or outdated release');
+    const raw = ticket.raw;
+    const unchanged = () => local.getItem(BACKUP) === raw && local.getItem(SAVE) === raw;
+    if (!unchanged()) throw Error('conflicting save');
+    const before = progress(raw);
+    engine.freeze(true);
+    try {
+      const after = engine.resume(raw);
+      if (progress(after) !== before || !unchanged() || !engine.playing()) throw Error('migration');
+      put(local, SAVE, after);
+      try { local.setItem(STAMP, build); } catch (_) { /* optional marker */ }
+      return true;
+    } catch (err) {
+      engine.abandon();
+      // The primary save remains the original until the last atomic write.
+      if (local.getItem(SAVE) === null && local.getItem(BACKUP) === raw) put(local, SAVE, raw);
+      throw err;
+    } finally {
+      engine.freeze(false);
+    }
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {progress, stage, resume, validManifest, SAVE, BACKUP, PENDING};
+    return;
+  }
+  if (!/^https?:$/.test(location.protocol)) return;
+  const build = document.querySelector('meta[name="game-build"]').content;
+  const path = location.pathname;
+  let engine, offered, applying = false, snoozed, stale = false, checking = false;
+  const $ = id => document.getElementById(id);
+  const ui = document.createElement('aside');
+  ui.id = 'game-update';
+  ui.hidden = true;
+  ui.setAttribute('aria-label', '게임 업데이트');
+  ui.innerHTML = '<style>' +
+    '#game-update{box-sizing:border-box;position:fixed;z-index:2147483646;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:min(352px,calc(100vw - 26px));max-height:85vh;overflow:auto;border-radius:18px;background:#fffaf0;color:#352c23;border:1px solid #cdbca1;box-shadow:0 9px 36px #2e241f30;padding:17px;font:15px/1.52 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;text-align:left}' +
+    '#game-update[hidden],#game-update [hidden]{display:none!important}' +
+    '@media(min-width:1001px) and (max-width:1399px){body.in-game .status-item{padding-inline:7px;gap:5px}body.in-game .save-indicator{display:none}body.in-game .status-inner{flex-wrap:wrap}}' +
+    '#game-update strong{display:block;font-size:16px;color:#255545;font-weight:750}' +
+    '#game-update-status{font-size:14px;margin:5px 0 13px;line-height:1.5;color:#584a3d}' +
+    '#game-update footer{display:flex;gap:7px;flex-wrap:wrap;padding:0;background:none;border:0}' +
+    '#game-update button{font:600 14px/1.25 system-ui,sans-serif;flex:1 0 auto;min-height:44px;padding:9px 11px;color:#483b30;background:#f1e6d5;border-radius:11px;border:0;cursor:pointer}' +
+    '#game-update button:first-child{color:white;background:#22644e}' +
+    '#game-update button:focus-visible{outline:3px solid #a05212;outline-offset:2px}' +
+    '#game-update button:disabled{opacity:.65;cursor:wait}</style>' +
+    '<strong id="game-update-title"></strong><div id="game-update-status" role="status"></div>' +
+    '<footer><button type="button" id="game-update-apply">저장 후 업데이트</button>' +
+    '<button type="button" id="game-update-recover">백업 파일 받기</button>' +
+    '<button type="button" id="game-update-later">나중에 하기</button></footer>';
+  document.body.appendChild(ui);
+  const apply = $('game-update-apply'), later = $('game-update-later'), recover = $('game-update-recover');
+  function read(key) {
+    try { return localStorage.getItem(key); } catch (_) { return null; }
+  }
+  function show(title, message, offer, backup) {
+    $('game-update-title').textContent = title;
+    $('game-update-status').textContent = message;
+    apply.hidden = !offer;
+    apply.disabled = applying;
+    later.disabled = applying;
+    recover.hidden = !backup || !read(BACKUP);
+    later.textContent = offer ? '나중에 하기' : '닫기';
+    ui.hidden = false;
+  }
+  function failure() {
+    show('자동으로 이어갈 수 없습니다', '기존 저장을 확인한 뒤 이어하기를 눌러 주세요. 백업 파일은 게임의 백업 메뉴에 붙여 넣을 수 있습니다.', false, true);
+  }
+  function exportBackup() {
+    const data = read(BACKUP);
+    if (!data) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], {type:'text/plain;charset=utf-8'}));
+    a.download = 'my-shop-before-update.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+  }
+  recover.onclick = exportBackup;
+  later.onclick = () => {
+    if (offered) snoozed = {id:offered.build, until:Date.now() + 3600000};
+    ui.hidden = true;
+    offered = null;
+  };
+  function announce(m) {
+    if (!engine || stale || !engine.safe() || applying) return;
+    if (snoozed?.id === m.build && snoozed.until > Date.now()) return;
+    offered = m;
+    apply.textContent = engine.playing() ? '저장 후 업데이트' : '업데이트';
+    show('새 버전 v' + m.version + '이 도착했습니다',
+      engine.playing() ? '현재 가게를 백업하고 업데이트합니다. 같은 시각에 일시 정지 상태로 돌아옵니다.' :
+        '시작 화면을 새 버전으로 엽니다. 저장된 가게는 그대로 유지됩니다.', true, false);
+  }
+  async function request(file, integrity) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(file, {cache:'no-store', redirect:'error', signal:controller.signal, integrity});
+      if (!res.ok) throw Error('missing game file');
+      return await res.text();
+    } finally { clearTimeout(timeout); }
+  }
+  async function latest() {
+    const m = JSON.parse(await request('version.json?check=' + Date.now()));
+    if (!validManifest(m)) throw Error('bad manifest');
+    return m;
+  }
+  async function check() {
+    if (checking || applying || stale || !engine?.safe() || (!ui.hidden && !offered)) return;
+    checking = true;
+    try {
+      const m = await latest();
+      if (!applying && m.build !== build) announce(m);
+      else if (!applying && offered) { ui.hidden = true; offered = null; }
+    } catch (_) { /* offline play continues */ }
+    finally { checking = false; }
+  }
+  apply.onclick = async () => {
+    if (!offered || applying || stale) return;
+    if (!engine.safe()) {
+      $('game-update-status').textContent = '진행 중인 선택이나 편집을 마친 뒤 다시 눌러 주세요.';
+      return;
+    }
+    const target = offered, playing = engine.playing(), previous = read(SAVE);
+    applying = true;
+    engine.pause();
+    show('업데이트 확인 중', '파일을 확인하는 동안 잠시 기다려 주세요.', true, false);
+    let verified = false;
+    try {
+      // Never navigate to a half-published release or a cached old script.
+      const html = await Promise.all(ASSETS.map(k => request(k + '?v=' + target.build, target.files[k])));
+      if (!html[0].includes('name="game-build" content="' + target.build + '"') ||
+          (await latest()).build !== target.build) throw Error('release changed');
+      if (stale || !engine.safe() || playing !== engine.playing() || read(SAVE) !== previous)
+        throw Error('game changed');
+      verified = true;
+      const url = new URL(location.href);
+      url.searchParams.set('revision', target.build);
+      if (playing) {
+        const raw = engine.snapshot();
+        stage(localStorage, sessionStorage, target.build, path, raw, Date.now());
+        engine.freeze(true);
+      }
+      location.replace(url.href);
+    } catch (_) {
+      applying = false;
+      if (!stale) engine.freeze(false);
+      try { sessionStorage.removeItem(PENDING); } catch (_) {}
+      show('업데이트를 보류했습니다', stale ? '다른 탭에서 저장이 변경되었습니다. 최신 기록을 확인하세요.' :
+        verified ? '저장과 백업을 확인하지 못했습니다. 저장 공간과 브라우저 설정을 확인하세요.' :
+          '새 파일이나 진행 상태가 바뀌었습니다. 연결과 게임 상태를 확인한 뒤 다시 시도하세요.', !stale, true);
+    }
+  };
+  function wireBackup() {
+    // Also available after closing the banner, via the existing backup menu.
+    document.addEventListener('click', ev => {
+      if (ev.target.id !== 'backupBtn' || !read(BACKUP)) return;
+      const close = $('bkClose');
+      if (!close || $('game-backup-file')) return;
+      const b = document.createElement('button');
+      b.id = 'game-backup-file';
+      b.className = 'button';
+      b.type = 'button';
+      b.textContent = '업데이트 전 백업 받기';
+      b.onclick = exportBackup;
+      close.before(b);
+    });
+  }
+  function protectManualResume() {
+    // First visit from a pre-updater release, or a player who reopened the URL.
+    const button = $('resumeBtn'), original = button.onclick, initial = read(SAVE);
+    if (!initial || !original || JSON.parse(initial)?.over) return;
+    const alreadyCurrent = read(STAMP) === build;
+    button.onclick = () => {
+      try {
+        if (stale || initial !== read(SAVE)) throw Error('save changed');
+        if (!alreadyCurrent) put(localStorage, BACKUP, initial);
+        engine.freeze(true);
+        original();
+        if (!engine.playing()) throw Error('resume failed');
+        try { localStorage.setItem(STAMP, build); } catch (_) {}
+      } catch (_) {
+        engine.abandon();
+        show('저장 기록을 확인하세요', '기존 가게는 그대로 두었습니다. 다른 탭을 닫고 저장 공간을 확인한 뒤 다시 시도하세요.', false, true);
+      } finally { engine.freeze(stale); }
+    };
+  }
+  function cleanURL() {
+    const url = new URL(location.href);
+    if (url.searchParams.has('revision')) {
+      url.searchParams.delete('revision');
+      history.replaceState(history.state, '', url.href);
+    }
+  }
+  window.ssimInstallUpdate = api => {
+    engine = api;
+    wireBackup();
+    try {
+      if (resume(localStorage, sessionStorage, build, path, engine, Date.now())) {
+        show('업데이트 완료', '저장한 가게로 돌아왔습니다. 영업 속도를 선택하면 계속 진행됩니다.', false, false);
+        setTimeout(() => { if (!offered) ui.hidden = true; }, 6500);
+      } else protectManualResume();
+      cleanURL();
+    } catch (_) { failure(); }
+    window.addEventListener('storage', ev => {
+      if ((ev.key !== SAVE && ev.key !== null) || stale) return;
+      stale = true;
+      engine.pause();
+      engine.freeze(true);
+      offered = null;
+      show('다른 탭의 저장을 보호했습니다', '이 탭의 자동 저장과 업데이트를 중지했습니다. 다른 탭을 확인하고 새로 열어 주세요.', false, false);
+    });
+    window.addEventListener('online', check);
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', ev => { if (ev.persisted) location.reload(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    setInterval(check, 60000);
+    check();
+  };
+  setTimeout(() => {
+    if (engine) return;
+    try {
+      if (sessionStorage.getItem(PENDING)) failure();
+    } catch (_) {}
+  }, 15000);
+})();
+
+</script>
+<script src="realism-core.js?v=675e29b3eef510c9fd69" integrity="sha256-TyVK/S9HTAusTGENQ+/2OTjXHg3sjH6XmqJ065URZzs="></script>
+<script src="app.js?v=675e29b3eef510c9fd69" integrity="sha256-WAB9d1pElf6kQRIVNOHkMRijCDdt/SPISeMwT8vnaZQ="></script>
 </body>
 </html>

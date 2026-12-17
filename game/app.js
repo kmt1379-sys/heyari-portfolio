@@ -117,6 +117,7 @@ function shiftSpan(e, dow) { // [시작, 끝) 시각, 휴게 시각
   return { st, en: st + len, brk: wh >= 4 ? st + Math.floor(len / 2) : -1 };
 }
 function onDuty(e, h, dow) {
+  if(e.side && (e.side.exam===S.day || (e.side.care>=S.day && h>=17)))return false;
   if (e.cov && e.cov.day === S.day && h >= e.cov.st && h < e.cov.en && (e.status === 'work' || e.status === 'notice')) return true; // 대신 나온 직원
   if (e.absDay === S.day || (e.lateDay === S.day && h < e.lateTo)) return false; // 오늘 결근·지각
   if (!(e.status === 'work' || e.status === 'notice') || shiftOn(e, dow) === 'off') return false;
@@ -126,7 +127,7 @@ function onDuty(e, h, dow) {
   return !S.emps.some(o => { if (o === e || !(o.status === 'work' || o.status === 'notice') || shiftOn(o, dow) === 'off') return false; const t = shiftSpan(o, dow); return h >= t.st && h < t.en && h !== t.brk; });
 }
 function gapInfo(dow) { // 근무자가 없는 시각과 이유
-  const hs = []; for (let h = S.hours.open; h < S.hours.close; h++) if (!S.emps.some(e => onDuty(e, h, dow))) hs.push(h);
+  const hs = []; for (let h = S.hours.open; h < S.hours.close; h++) if (!(dow === dateOf(S.day).getDay() && shiftIncludes(h)) && !S.emps.some(e => onDuty(e, h, dow))) hs.push(h);
   const rg = []; for (const h of hs) { const l = rg[rg.length - 1]; if (l && l[1] === h) l[1] = h + 1; else rg.push([h, h + 1]); }
   const away = S.emps.filter(e => e.status !== 'gone' && !(e.status === 'work' || e.status === 'notice') && shiftOn(e, dow) !== 'off' && hs.some(h => { const t = shiftSpan(e, dow); return h >= t.st && h < t.en; }));
   return { n: hs.length, txt: rg.map(r => `${r[0]}–${r[1]}시`).join(', '), why: away.length ? `${jo(away.map(e => e.name + (e.status === 'pending' ? '(입사 전)' : '(쉬는 중)')).join(', '), '은', '는')} 근무표에 있지만 지금 출근하지 않습니다` : '' };
@@ -172,9 +173,9 @@ function convScore() { // 손님이 느끼는 편의성 0~100
 function menuStats() {
   const on = S.menu.filter(m => m.on); const P = on.reduce((s, m) => s + wt(m), 0) || 1;
   const k = prof().perHead;
-  const idx = on.reduce((s, m) => s + wt(m) * m.price / m.ref, 0) / P, gsat = on.reduce((s, m) => s + wt(m) * gr(m).sat, 0) / P;
+  const idx = on.length ? on.reduce((s, m) => s + wt(m) * m.price / m.ref, 0) / P : 1, gsat = on.reduce((s, m) => s + wt(m) * gr(m).sat, 0) / P;
   const ticket = on.reduce((s, m) => s + wt(m) * m.price, 0) / P * k;
-  const refTicket = on.reduce((s, m) => s + m.pop * m.ref, 0) / on.reduce((s, m) => s + m.pop, 0) * k;
+  const refTicket = on.length ? on.reduce((s, m) => s + m.pop * m.ref, 0) / (on.reduce((s, m) => s + m.pop, 0) || 1) * k : 0;
   const prep = on.reduce((s, m) => s + wt(m) * m.prep, 0) / P * (S.ops ? SVC[S.ops.svc].prep : 1);
   const variety = Math.min(1, on.length / prof().varietyN);
   return { on, P, idx, ticket, refTicket, prep, variety, k, gsat };
@@ -184,29 +185,35 @@ function empEff(e) { return roleOf(e).skillBonus * (.55 + e.skill / 200) * (.75 
 /* ===== 1시간 진행 ===== */
 function tick() {
   if (!S || S.over || modalOpen || S.phase !== 'open') return;
-  ivPrompt(S.hour); if (modalOpen) return;
+  if(!busyOwner())ivPrompt(S.hour); if (modalOpen) return;
   const d = dateOf(S.day), h = S.hour, dow = d.getDay(), c = S.cfg, ops = ECON.ops[c.ind];
   if (S.suspend > 0 || h < S.hours.open || h >= S.hours.close) { endDay(); render(); return; }
+  applyFocus();
   const ms = menuStats(), staff = S.emps.filter(e => onDuty(e, h, dow));
   for (const e of staff) { e.workedH++; if (h >= 22 || h < 6) e.nightH++; }
+  const ownerHere=takeOwnerHour(h);
+  if(ownerHere)staff.push(ownerHere);
   // 수요
   const curve = ECON.hourCurves[c.ind], cs = curve.reduce((a, b) => a + b, 0);
-  const dailyCust = S.potential / 30 / ms.refTicket * indNorm();
+  const dailyCust = ms.refTicket > 0 ? S.potential / 30 / ms.refTicket * indNorm() : 0;
   const ramp = Math.min(1, .6 + .4 * (S.day - (S.openDay || 0)) / F('op.rampDays'));
   const priceF = Math.pow(ms.idx, -F('rule.priceElasticity'));
   const convF = 1 + facList().filter(f => facOn(f.id)).reduce((a, f) => a + f.demand, 0) / 100 + (S.clean - 60) / 400;
-  const lam = dailyCust * curve[h] / cs * DOW[dow] * (.7 + S.rep / 100 * .6) * ramp * priceF * convF * (.85 + .15 * ms.variety) * mktF() * envF() * townF(h) * scnF() * diffF() * buzzF() * (focus().dem || 1) * petF() * Math.exp(gauss() * .2);
+  const memory=realDemand(); S.ds.realMem=(S.ds.realMem||0)+memory; S.ds.realMemN=(S.ds.realMemN||0)+1;
+  const lam = dailyCust * memory * curve[h] / cs * DOW[dow] * (.7 + S.rep / 100 * .6) * ramp * priceF * convF * (.85 + .15 * ms.variety) * mktF() * envF() * townF(h) * scnF() * diffF() * buzzF() * (focus().dem || 1) * petF() * Math.exp(gauss() * .2);
   const arr = poisson(lam); townCount(arr, h);
   // 처리 능력
-  const cap = staff.reduce((s, e) => s + empEff(e) * dutyOf(e).cap, 0) * 60 / ms.prep / ms.k * (facOn('kiosk') ? 1.15 : 1) * equipCap() * (focus().cap || 1) * petCapF() * ownCapF();
-  const seatCap = seats() * 60 / ops.stayMin;
+  const rawCap = ms.prep > 0 && ms.on.length ? staff.reduce((s, e) => s + empEff(e) * dutyOf(e).cap, 0) * 60 / ms.prep / ms.k * (facOn('kiosk') ? 1.15 : 1) * equipCap() * (focus().cap || 1) * petCapF() * ownCapF() : 0;
+  const rawSeatCap = seats() * 60 / ops.stayMin;
+  const extra = realServeBookings(h, ms, rawCap, Math.min(rawSeatCap, seats()), staff);
+  const cap = Math.max(0, rawCap - extra.n), seatCap = Math.max(0, rawSeatCap - extra.seats);
   const avail = S.queue + arr, tk = ops.takeout / 100;
   const sTake = Math.min(avail * tk, cap), sDine = Math.min(avail * (1 - tk), Math.max(0, cap - sTake), seatCap);
   let srv = Math.floor(sTake + sDine);
   const perCust = ms.on.reduce((s, m) => s + wt(m) * mcost(m), 0) / ms.P * ms.k, maxSt = perCust > 0 ? Math.floor(S.stock / perCust) : srv, soldOut = srv > maxSt;
   if (soldOut) { srv = Math.max(0, maxSt); S.wk.stockH++; if (!S.ds.so) { S.ds.so = 1; addLog('재료가 떨어져 손님을 돌려보내고 있습니다. 「운영」 탭에서 발주하세요.', 'ev red'); } }
   const left = avail - srv;
-  const carry = cap > 0 && !soldOut ? Math.min(left, cap * F('rule.patienceMin') / 60) : 0;
+  const carry = h+1<S.hours.close && cap > 0 && !soldOut ? Math.min(left, Math.floor(cap * F('rule.patienceMin') / 60)) : 0;
   const lost = Math.max(0, Math.round(left - carry));
   const waitMin = cap > 0 ? Math.min(60, carry / cap * 60 + ms.prep * ms.k) : 0;
   S.queue = carry;
@@ -214,19 +221,20 @@ function tick() {
   const rev = srv * ms.ticket * (focus().tk || 1);
   let cogs = 0; for (const m of ms.on) { const n = srv * wt(m) / ms.P * ms.k; m.soldD += n; m.soldM += n; m.soldW = (m.soldW || 0) + n; cogs += n * mcost(m); }
   const annual = S.salesHist.length ? S.salesHist.reduce((a, b) => a + b, 0) / S.salesHist.length * 365 : S.potential * 12;
-  const card = rev * pct('op.cardShare') * cardRate(annual);
-  S.cash += rev - card; S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs;
+  const visits = realVisitSelect(h,srv,lost), prepaid = realUsePrepaid(visits,ms.ticket*(focus().tk||1),rev); const card = (rev-prepaid) * pct('op.cardShare') * cardRate(annual);
+  realCredit(rev-prepaid, card, 'card'); S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs;
   const exVat = c.biz === 'simple' ? 1 : 1 / (1 + pct('tax.vat'));
   S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.card += card;
   if (c.biz === 'simple') { S.simpleSales += rev; S.simplePurch += cogs; } else { S.vatOut += rev - rev * exVat; S.vatIn += cogs - cogs * exVat; }
   deliveryHour(lam, cap, srv, ms, exVat); petHour(srv, exVat);
   // 만족도
   const quality = staff.length ? staff.reduce((s, e) => s + e.skill * roleOf(e).skillBonus, 0) / staff.length : 0;
-  const sat = clamp(62 + (1 - ms.idx) * 70 + (quality - 50) * .3 - waitMin * 1.1 + (convScore() - 50) * .35 + SVC[S.ops.svc].sat + ms.gsat + dutySat(staff) + (focus().sat || 0) + ownSat(), 0, 100);
+  const sat = clamp(62 + (1 - ms.idx) * 70 + (quality - 50) * .3 - waitMin * 1.1 + (convScore() - 50) * .35 + SVC[S.ops.svc].sat + ms.gsat + dutySat(staff) - (ownerHere && own().fat>=OWN().tiredAt ? 8 : 0) + (focus().sat || 0) + ownSat(), 0, 100);
   // 청결
   S.clean = clamp(S.clean - srv * .06 * (facOn('cleaner') ? .5 : 1) + (cap > 0 ? Math.max(0, 1 - srv / cap) * 2.2 : 0), 0, 100);
-  const D = S.ds; D.arr[h] += arr; D.srv[h] += srv; D.lost[h] += lost; D.rev += rev; D.sat += sat * srv + 15 * lost * .4; D.satN += srv + lost * .4; D.wait += waitMin * srv; D.waitN += srv; D.cap += cap; D.dem += arr;
-  staffHour(staff); sceneFlow(arr, srv, lost);
+  realTrackHour(h, {srv, lost, sat, wait:waitMin, price:ms.idx, stock:soldOut},visits);
+  const D = S.ds; D.arr[h] += arr; D.srv[h] += srv; D.lost[h] += lost; D.rev += rev; D.realCogs=(D.realCogs||0)+cogs; D.realCard=(D.realCard||0)+card; D.sat += sat * srv + 15 * lost * .4; D.satN += srv + lost * .4; D.wait += waitMin * srv; D.waitN += srv; D.cap += rawCap; D.dem += arr;
+  realWorkHour(staff,rawCap,srv+extra.n); staffHour(staff); sceneFlow(arr, srv, lost);
   custVoice(h, { waitMin, lost, idx: ms.idx, soldOut, quality, srv });
   S.hour++;
   if (S.hour >= S.hours.close) endDay();
@@ -235,6 +243,7 @@ function tick() {
 
 /* ===== 하루 마감 ===== */
 function endDay() {
+  realExpireBookings();
   dayEndInterviews();
   const c = S.cfg, D = S.ds;
   if (S.suspend > 0) { S.suspend--; if (!S.suspend) addLog(`${jo(suspName(), '이', '가')} 끝났습니다.`, 'ev'); }
@@ -246,6 +255,7 @@ function endDay() {
   relations(); if (!S.closedToday) { events(ratio); events2(); minorCheck(); hygiene(); }
   S.clean = clamp(S.clean + (active().length ? CLEANR[S.ops.clean].rec : 0), 0, 100);
   dailyOps(D, avgSat); dailyV7(D, avgSat); dailyTown(D); dailyV10(D); dailyV11(); dailyV12(D); dailyPet(D);
+  finishShift(D,avgSat);
   S.queue = 0; for (const m of S.menu) m.soldD = 0;
   S.yday = D; S.ds = newDay();
   S.day++; S.hour = S.hours.open; if (S.phase !== 'prep') S.phase = S.autoOpen ? 'open' : 'morning'; dayStart(); if (S.phase !== 'prep') morningOrder();
@@ -387,29 +397,33 @@ function fire(e, mutual, forCause) {
 function leave(e, why, paid) {
   if (e.status === 'gone') return;
   if (!paid) { const sev = severance(e); if (sev) { S.cash -= sev; S.acc.severance += sev; why += ` 퇴직금 ${man(sev)} 지급.`; } }
-  e.status = 'gone'; e.left = S.day;
+  e.status = 'gone'; e.left = S.day; departure(e);
   if (e.partner) { const p = S.emps.find(x => x.id === e.partner); if (p) { p.partner = null; p.affair = false; p.mood -= 15; remember(p, e.name + '이(가) 떠났다'); } }
   addLog(`${e.name} 퇴사: ${why}`, 'ev'); save();
 }
 function refreshCands() { S.cands = S.cands.filter(e => e.ivAt || e.ivReady || e.ivDone || Math.random() < .5); while (S.cands.length < 6) S.cands.push(makeCandidate()); }
 
 /* ===== 월 정산·세금 ===== */
-function monthly(d) {
-  loansMonthly(); insMonthly(); leaveMonthly(); monthlyV11();
-  const c = S.cfg, prevDays = new Date(d.getFullYear(), d.getMonth(), 0).getDate(), frac = S.months.length ? 1 : Math.min(1, S.day / prevDays);
+function operating(d,at,commit=false){
+  const c = S.cfg, prevDays = new Date(d.getFullYear(), d.getMonth(), 0).getDate(), frac = S.months.length ? 1 : Math.min(1, at / prevDays);
   let payroll = 0, ins = 0, night = 0;
   const five = hc5();
   for (const e of S.emps) {
-    const from = Math.max(e.hired, S.day - prevDays), to = e.status === 'gone' ? Math.min(e.left, S.day) : S.day;
-    let days = to - from; if (!(days > 0)) { e.nightH = 0; continue; }
-    const unpaid = Math.min(e.unpaid, days); e.unpaid -= unpaid; days -= unpaid;
+    const from = Math.max(e.hired, at - prevDays), to = e.status === 'gone' ? Math.min(e.left, at) : at;
+    let days = to - from; if (!(days > 0)) { if(commit)e.nightH = 0; continue; }
+    const unpaid = Math.min(e.unpaid, days); if(commit)e.unpaid -= unpaid; days -= unpaid;
     payroll += monthlyWage(e) * days / prevDays; ins += empIns(e) * days / prevDays;
-    if (five) night += e.nightH * hourlyOf(e) * pct('rule.nightPremium'); e.nightH = 0;
+    if (five) night += e.nightH * hourlyOf(e) * pct('rule.nightPremium'); if(commit)e.nightH = 0;
   }
   payroll += night;
   const rent = S.rent * frac, rentVat = rent * pct('lease.rentVat');
   const util = (F('op.utilitiesMonthly') + F('op.mgmtMonthly')) * c.area / F('op.utilitiesRefArea') * frac;
   const fac = facList().filter(f => facOn(f.id)).reduce((s, f) => s + f.monthly, 0) * frac;
+  return {payroll,ins,night,frac,rent,rentVat,util,fac};
+}
+function monthly(d) {
+  loansMonthly(); insMonthly(); leaveMonthly(); monthlyV11();
+  const c=S.cfg, {payroll,ins,night,frac,rent,rentVat,util,fac}=operating(d,S.day,true);
   const lp = loanPayment(S.loan); S.loan.balance -= lp.principal; S.loan.paid++;
   S.cash -= payroll + ins + rent + rentVat + util + fac + lp.interest + lp.principal;
   if (c.biz === 'simple') S.simplePurch += rent + rentVat + util + fac; else S.vatIn += rentVat + (util + fac) / 11;
@@ -432,10 +446,14 @@ function settleVat(half) {
   else { t = S.vatOut - S.vatIn; S.vatOut = S.vatIn = 0; addLog(t >= 0 ? `부가세 ${man(t)} 납부.` : `부가세 ${man(-t)} 환급.`); }
   S.cash -= t;
 }
-function incomeTax() {
-  const y = S.prevYear; if (!y) return;
+function incomeDue(y) {
   const profit = y.revenue - y.cogs - y.card - y.rent - y.util - (y.fac || 0) - y.payroll - y.ins - y.interest - y.other - y.severance - (y.dep || 0);
   const t = (S.cfg.biz === 'corp' ? corpTax(Math.max(0, profit)) : progressive(ECON.incomeTax.brackets, Math.max(0, profit - ECON.incomeTax.basicDeduction))) * (1 + pct('tax.localIncomeRate'));
+  return {t,profit};
+}
+function incomeTax() {
+  if(!S.prevYear)return;
+  const {t,profit}=incomeDue(S.prevYear);
   S.cash -= t; S.acc.tax += t; S.prevYear = null;
   addLog(`${S.cfg.biz === 'corp' ? '법인세' : '종합소득세'} (지방소득세 포함) ${man(t)} 납부. 작년 과세 이익 ${man(profit)}.`, 'ev');
 }
@@ -504,6 +522,7 @@ const newWk = () => ({ rev: 0, srv: 0, lost: 0, wait: 0, waitN: 0, sat: 0, satN:
 const estDailyCogs = () => { const h = S.cogsHist || [], base = S.potential / 30 * industry(S.cfg.ind).cogsRate / 100 * .6; return h.length >= 3 ? Math.max(h.reduce((a, b) => a + b, 0) / h.length * 1.15, base * .4) : base; };
 const spoilRate = () => S.cfg.ind === 'cafe' ? pct('ops.spoilCafe') : S.cfg.ind === 'korean' ? pct('ops.spoilKorean') : prof().spoil / 100;
 function ensureV3() {
+  realState();
   S.ach = S.ach || {}; S.tot = S.tot || { srv: 0, noLost: 0 };
   if (!S.owner) S.owner = { draw: ECON.biz3.owner.living, total: 0, stress: 30 };
   S.fig = S.fig || {}; S.dl = S.dl || { on: false, hist: [], rev30: 0 }; S.loans = S.loans || []; if (S.credit == null) S.credit = 750; S.ins = S.ins || {};
@@ -517,7 +536,7 @@ function ensureV3() {
 }
 const mktF = () => 1 + (S.mkt || []).reduce((a, m) => a + m.demand, 0) / 100 + (S.regulars || []).reduce((a, r) => a + bondW(r), 0) * pct('ops.regularBonus');
 function dailyOps(D, avgSat) {
-  const waste = S.stock * spoilRate() * spoilMul() * (focus().waste ? .5 : 1); S.stock -= waste; S.acc.cogs += waste / (S.cfg.biz === 'simple' ? 1 : 1 + pct('tax.vat'));
+  const waste = S.stock * spoilRate() * spoilMul() * (focus().waste ? .5 : 1); S.stock -= waste; D.realCogs=(D.realCogs||0)+waste; S.acc.cogs += waste / (S.cfg.biz === 'simple' ? 1 : 1 + pct('tax.vat'));
   if (!S.closedToday && !S.suspend) S.cogsHist.push((S.dayCogs || 0) * (D.so ? 1.4 : 1)); if (S.cogsHist.length > 7) S.cogsHist.shift(); S.dayCogs = 0;
   const w = S.wk, srv = D.srv.reduce((a, b) => a + b, 0), lost = D.lost.reduce((a, b) => a + b, 0);
   w.rev += D.rev; w.srv += srv; w.lost += lost; w.wait += D.wait; w.waitN += D.waitN; w.sat += avgSat; w.satN++; w.waste += waste;
@@ -525,16 +544,16 @@ function dailyOps(D, avgSat) {
   for (const k in DELE) { const e = delegate(k); if (e) e.stress = clamp(e.stress + .5, 0, 100); }
   S.mkt = S.mkt.filter(m => { if (--m.left > 0) return true; addLog(`${m.name} 효과가 끝났습니다.`); return false; });
   // 단골
-  for (const r of S.regulars.slice()) { if (Math.random() < .5) { r.visits++; r.aff = clamp(r.aff + (avgSat - 60) * .08, 0, 100); }
+  for (const r of S.regulars.slice()) { /* 실제 방문 결과는 realTrackHour에서 반영 */
     if (r.aff < cxKeep(r)) { S.regulars = S.regulars.filter(x => x !== r); addLog(`단골 ${r.name} 씨가 발길을 끊었습니다.`, 'red'); } }
   const coupon = S.mkt.some(m => m.id === 'coupon');
   if (srv > 20 && avgSat > 66 && S.regulars.length < 12 && Math.random() < (coupon ? .4 : .2)) { const v = S.voices.find(x => x.tone > 0 && !S.regulars.some(r => r.id === x.who.id)); addRegular(v ? v.who : makeCust()); }
   // 손님 항의
   if (srv > 10 && Math.random() < .04 + (avgSat < 50 ? .05 : 0)) complaint();
 }
-function addRegular(who) { if (S.regulars.some(r => r.id === who.id)) return; const fav = pick(S.menu.filter(m => m.on)); S.regulars.push(Object.assign({ visits: 3, aff: 60, fav: fav ? fav.name : '' }, who)); addLog(`${who.name} 씨(${who.job})가 단골이 됐습니다.`, 'ev'); }
+function addRegular(who) { if (S.regulars.some(r => r.id === who.id)) return; const fav = pick(S.menu.filter(m => m.on)); S.regulars.push(Object.assign({ visits: 0, aff: 60, fav: fav ? fav.name : '' }, who)); addLog(`${who.name} 씨(${who.job})가 단골이 됐습니다.`, 'ev'); }
 function weeklyReport() {
-  const w = S.wk, n = S.reports.length + 1, mgr = S.emps.filter(e => working(e) && rankIdx(e) >= 2).sort((x, y) => rankIdx(y) - rankIdx(x))[0];
+  const w = S.wk, n = Math.max(realState().weekNo || 0, Math.floor(S.day / 7)-1, ...S.reports.map(r=>r.n||0)) + 1; realState().weekNo = n; const mgr = S.emps.filter(e => working(e) && rankIdx(e) >= 2).sort((x, y) => rankIdx(y) - rankIdx(x))[0];
   const top = Object.entries(w.cat).filter(([k]) => k !== 'good').sort((a, b) => b[1] - a[1])[0];
   const tips = [], dc = estDailyCogs();
   if (w.lost > (w.srv + w.lost) * .1) tips.push(`놓친 손님이 ${w.lost}명(${Math.round(w.lost / (w.srv + w.lost) * 100)}%)입니다. 피크 시간 근무조를 보강하거나 응대 방침을 「빠르게」로 바꿔 보세요.`);
@@ -551,7 +570,7 @@ function weeklyReport() {
 function opsIssues() {
   const L = [], dow = dateOf(S.day).getDay(), dc = estDailyCogs();
   const G = gapInfo(dow), gaps = { length: G.n };
-  if (!active().length) L.push(['bad', '직원이 없습니다. 「채용」 탭에서 이력서를 검토하고 면접을 진행하세요.']);
+  if (!active().length&&!ownerReserved()&&!busyOwner()) L.push(['bad', '직원이 없습니다. 「채용」 탭에서 이력서를 검토하고 면접을 진행하세요.']);
   else if (gaps.length) L.push(['bad', `오늘 ${G.txt} 사이에 근무자가 없습니다.${G.why ? ' ' + G.why + '.' : ' 「근무표」에서 그 시간에 걸치는 근무조를 넣으세요.'}`]);
   if (S.stock < dc * .8) L.push(['bad', `재고가 ${(S.stock / Math.max(dc, 1)).toFixed(1)}일 치뿐입니다.${transit() ? ' ' + dayLabel(Math.min(...S.orders.map(o => o.arrive))) + '에 ' + man(transit()) + ' 입고 예정.' : ' 오는 재료도 없습니다.'}`]);
   { const t = orderTarget(), sup = supOf(); if (t.next - S.day > sup.lead + 1 && S.stock + transit() < (t.next - S.day) * dc) L.push(['warn', `거래처(${sup.name}) 휴무가 다가옵니다. 내일 주문하면 ${dayLabel(t.next)}에야 옵니다. 오늘 넉넉히 주문하세요.`]); }
@@ -771,7 +790,8 @@ function dayEndInterviews() { // 약속한 날 면접을 안 본 경우
   for (const e of S.cands.slice()) if (e.ivReady && !e.ivDone) { dropCand(e, `${e.name}: 약속한 시간에 면접을 보지 못했습니다. 지원자가 기다리다 돌아가 지원을 취소했습니다.`); S.rep = clamp(S.rep - .3, 0, 100); }
 }
 function dayStart() {
-  receiveOrders(); nextWx(); if (dateOf(S.day).getDay() === 1) { weekStart(); factionWeek(); townWeek(); }
+  realSettle();
+  prepareShift(); teamDay(); receiveOrders(); nextWx(); if (dateOf(S.day).getDay() === 1) { weekStart(); factionWeek(); townWeek(); }
   for (const e of S.cands.slice()) {
     if (e.ivAt && e.ivAt.day === S.day) {
       if (Math.random() < clamp(.04 + (45 - e.t.C) / 300, .01, .2)) { dropCand(e, `${e.name}: 면접 당일 연락이 닿지 않습니다 (노쇼).`); continue; }
@@ -796,7 +816,7 @@ function ivPrompt(h) {
 function closedDay() { S.ds = newDay(); S.closedToday = true; endDay(); S.closedToday = false; save(); render(true); }
 function openShop() { S.phase = 'open'; if ((S.ops.order === 'auto' || delegate('order')) && S.stock + transit() < estDailyCogs()) morningOrder(); save(); render(true); const cur = +($('speed').querySelector('[aria-pressed=true]') || { dataset: { s: 1 } }).dataset.s; setSpeed(cur || 1); }
 function grandOpen() {
-  const warn = []; if (!S.emps.some(e => e.status === 'work')) warn.push('출근하는 직원이 없습니다'); if (S.stock < estDailyCogs() * .5) warn.push('재료가 거의 없습니다 (지금 주문해도 납품까지 시간이 걸립니다)');
+  const warn = []; if (!S.emps.some(e => e.status === 'work') && !ownerReserved()) warn.push('출근하는 직원이 없습니다'); if (S.stock < estDailyCogs() * .5) warn.push('재료가 거의 없습니다 (지금 주문해도 납품까지 시간이 걸립니다)');
   const go = () => { S.hour = S.hours.open; S.openDay = S.day; addLog(`${S.cfg.name} 그랜드 오픈! 준비 기간 ${S.day}일.`, 'ev'); openShop(); };
   if (warn.length) ask({ title: '이대로 열까요?', body: warn.join(', ') + '. 이 상태로 열면 손님을 받지 못합니다.', opts: [['조금 더 준비한다', '', () => {}], ['그래도 연다', '', go]] }); else go();
 }
@@ -927,7 +947,7 @@ function orderTarget(q) { // q: 발주 품질 { holidays: 휴무 계산 여부 }
   const sup = supOf(), est = estDailyCogs(), arrive = arrivalDay(sup, S.day), next = arrivalDay(sup, S.day + 1), smart = q ? q.holidays : true;
   const cover = smart ? Math.max(arrive, next) - S.day + S.ops.days : sup.lead + S.ops.days;
   const sp = smart ? Math.pow(1 - Math.min(.5, spoilRate() * spoilMul()), -cover / 2) : 1; // 담당자는 상해서 버릴 양까지 계산
-  return { need: cover * est * sp - S.stock - transit(), arrive, next, cover };
+  return { need:realOrderNeed(cover,est,sp), arrive, next, cover };
 }
 function morningOrder() {
   if ((S.ops.order !== 'auto' && !delegate('order')) || S.suspend > 0) return; // 담당자가 있으면 「직접 발주」여도 담당자가 주문
@@ -1086,8 +1106,8 @@ function drawScene() {
     else { const s = SC.seats.length ? SC.seats[(h * 7 + n * 5 + Math.floor(Date.now() / 3000)) % SC.seats.length] : { x: 400, y: 150 }; x = s.x + 14; y = s.y - 18; }
     if (g._x !== x || g._y !== y) moveTo(g, x, y);
   });
-  $('scMsg').textContent = pres.length ? '' : S.phase === 'prep' ? '개업 준비 중' : isOpen ? '근무 중인 직원 없음' : '영업 전';
-  $('scTxt').textContent = S.phase === 'prep' ? '아직 문을 열지 않았습니다' : S.suspend ? `${suspName()} ${S.suspend}일 남음 · ` : isOpen ? `근무 ${pres.filter(e => onDuty(e, h, dow)).length}명 · 휴게 ${pres.filter(e => !onDuty(e, h, dow)).length}명 · 대기 ${Math.round(S.queue)}명 · ` : `영업시간 ${S.hours.open}~${S.hours.close}시 · `;
+  $('scMsg').textContent = busyOwner() ? '사장 근무 중' : pres.length ? '' : S.phase === 'prep' ? '개업 준비 중' : isOpen ? '근무 중인 직원 없음' : '영업 전';
+  $('scTxt').textContent = S.phase === 'prep' ? '아직 문을 열지 않았습니다' : S.suspend ? `${suspName()} ${S.suspend}일 남음 · ` : isOpen ? `근무 ${pres.filter(e => onDuty(e, h, dow)).length+(busyOwner()?1:0)}명 · 휴게 ${pres.filter(e => !onDuty(e, h, dow)).length}명 · 대기 ${Math.round(S.queue)}명 · ` : `영업시간 ${S.hours.open}~${S.hours.close}시 · `;
   // 빠른 속도에서는 숫자만
   const anim = SC.T >= 300 && isOpen, y = S.ds, lastH = Math.max(S.hours.open, h - 1), inside = Math.min(SC.seats.length, Math.round((y.srv[lastH] || 0) * ops.stayMin / 60 * (1 - ops.takeout / 100)));
   if (!anim) { for (const g of SC.cust) g.remove(); SC.cust.clear(); SC.seats.forEach(s => s.by = null); }
@@ -1361,10 +1381,10 @@ function dailyTown(Y) { const T = S.town; if (!T) return; T.linkY = Math.round(Y
   T.choices = today.concat(T.choices).slice(0, 30);
 }
 function townWeek() { const T = S.town; if (!T || S.phase === 'prep') return; const R = rivals();
-  for (const s of T.shops.concat(T.others.flatMap(d => d.shops))) if (s.a) for (const k of AK) s.a[k] = clamp(s.a[k] + Math.round(gauss() * 2), 20, 95);
-  const weak = R.filter(s => attract(s.a, shopRating(s)) < 46 && S.day - s.since > 60);
-  if (weak.length && Math.random() < .12) { const s = pick(weak); s.closed = S.day; addLog(`상권 소식: 같은 업종 ${jo(s.name, '이', '가')} 폐업했습니다. 그 손님 일부가 우리 가게로 옵니다.`, 'ev'); return; }
-  if (R.length < 5 && Math.random() < TW().newRivalPct / 100) { const used = new Set(T.shops.map(s => s.name)), s = mkShop(S.cfg.ind, used, { newly: true, years: 0 }); const free = Array.from({ length: 20 }, (_, i) => i).filter(i => i !== 6 && !T.shops.some(x => !x.closed && x.slot === i)); if (!free.length) return; s.slot = pick(free); T.shops.push(s);
+  realRivalWeek();
+  const weak = R.filter(s => !s.closed && s.fin && s.fin.bad >= realCfg().market.closeAfter && S.day - s.since > 60);
+  if (weak.length) { const s = pick(weak); s.closed = S.day; addLog(`상권 소식: 같은 업종 ${jo(s.name, '이', '가')} 폐업했습니다. 그 손님 일부가 우리 가게로 옵니다.`, 'ev'); return; }
+  if (R.length < 5 && Math.random() < TW().newRivalPct / 100 * street()[3]) { const used = new Set(T.shops.map(s => s.name)), s = mkShop(S.cfg.ind, used, { newly: true, years: 0 }); const free = Array.from({ length: 20 }, (_, i) => i).filter(i => i !== 6 && !T.shops.some(x => !x.closed && x.slot === i)); if (!free.length) return; s.slot = pick(free); T.shops.push(s);
     addLog(`상권 소식: 근처에 같은 업종 ${s.name}${jo(s.fr ? '(프랜차이즈)' : '', '이', '가')} 새로 문을 열었습니다. 개업 효과로 2주간 손님을 많이 끌어갑니다.`, 'ev red'); return; }
   if (R.length && T.share > 1.02 && Math.random() < .1) { const s = pick(R); s.a.price = clamp(s.a.price + 12, 20, 95); s.sale = S.day + 14;
     ask({ title: '라이벌의 가격 인하', body: `${jo(s.name, '이', '가')} 우리 가게로 손님이 이동하자 가격을 내리고 할인 행사를 시작했습니다. 2주 동안 손님이 그쪽으로 쏠릴 수 있습니다.`, opts: [
@@ -1405,7 +1425,7 @@ function renderTown(p) { const T = S.town, R = rivals(), oa = ourAttr(), sel = T
     <div class="segmented" id="townView"><button class="button" data-v="local" aria-pressed="${T.view !== 'wide'}">우리 상권</button><button class="button" data-v="wide" aria-pressed="${T.view === 'wide'}">넓은 지도 (주변 상권)</button></div>
     ${T.view === 'wide' ? wideMap() + (sd ? `<h3 class="section-title">${esc(sd.name)}</h3><p class="small">${esc(tType(sd.type).desc)} · 도보 ${sd.walk}분 · 업종 분포: ${Object.entries(sd.cnt).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${ICON[k]} ${indName(k)} ${n}`).join(' · ')}</p>${sd.shops.filter(s => !s.closed).map(shopCard).join('')}` : '') : localMap() + (sel && !T.others.some(d => d.shops.includes(sel)) ? shopCard(sel) : '')}
     <h3 class="section-title">연계 손님 <span class="tag tag-red">비율 가정</span></h3>${ls.length ? `<ul class="small">${ls.map(x => `<li><b>${x.src.map(s => ICON[s.ind] + ' ' + esc(s.name)).join(', ')}</b> → 우리 가게: ${x.L.hours[0]}~${x.L.hours[x.L.hours.length - 1] + 1}시에 손님 +${x.pct}% (${esc(x.L.why)})</li>`).join('')}</ul>` : '<p class="empty">지금 상권에는 우리 업종으로 손님을 이어 주는 가게나 시설이 없습니다.</p>'}
-    <h3 class="section-title">우리 가게와 라이벌 비교</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>가게</th>${AK.map(k => `<th class="r">${ATTR[k]}</th>`).join('')}<th class="r">별점</th><th class="r">매력도</th></tr></thead><tbody>${all.map(x => `<tr class="${x.me ? 'b' : ''}"><td>${x.me ? '⭐ ' : ''}${esc(x.name)}</td>${AK.map(k => x.hid ? '<td class="r muted">?</td>' : `<td class="r ${x.a[k] === best(k) ? 'positive' : ''}">${x.a[k]}${x.a[k] === best(k) ? ' ▲' : ''}</td>`).join('')}<td class="r">${x.rt.toFixed(1)}</td><td class="r"><b>${x.hid ? '?' : Math.round(attract(x.a, x.rt))}</b></td></tr>`).join('')}</tbody></table></div>
+    <h3 class="section-title">우리 가게와 라이벌 비교</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>가게</th>${AK.map(k => `<th class="r">${ATTR[k]}</th>`).join('')}<th class="r">별점</th><th class="r">매력도</th></tr></thead><tbody>${all.map(x => `<tr class="${x.me ? 'b' : ''}"><td>${x.me ? '⭐ ' : ''}${esc(x.name)}</td>${AK.map(k => x.hid ? '<td class="r muted">?</td>' : `<td class="r ${x.a[k] === best(k) ? 'positive' : ''}">${visibleNumbers()||x.me?x.a[k]:x.a[k]>=67?'높음':x.a[k]>=40?'보통':'낮음'}${x.a[k] === best(k) ? ' ▲' : ''}</td>`).join('')}<td class="r">${x.rt.toFixed(1)}</td><td class="r"><b>${x.hid || (!x.me && !visibleNumbers()) ? '?' : Math.round(attract(x.a, x.rt))}</b></td></tr>`).join('')}</tbody></table></div>
     <p class="small muted">점수는 0~100이고 높을수록 좋습니다. 가격은 쌀수록 높습니다. ?는 방문하지 않은 업체입니다. 「사장」 탭의 「경쟁 가게 가 보기」로 확인하세요. 우리 점수는 메뉴 가격, 직원 숙련과 재료 등급, 어제 평균 대기, 청결도, 편의성에서 계산합니다. ▲는 그 항목 1등입니다.</p>
     <h3 class="section-title">손님이 고른 이유 (최근 4주)</h3><div class="indcols"><div><b class="small">우리 가게를 고른 이유</b>${bars('us')}</div><div><b class="small">다른 가게로 간 이유</b>${bars('them')}</div></div>
     ${T.choices.length ? `<div class="voice-list">${T.choices.slice(0, 10).map(c => `<article class="voice ${c.us ? 'good' : 'bad'}"><div><span class="muted small">${c.d} · ${esc(c.who)}</span><p>${esc(c.text)}</p></div><span class="tag ${c.us ? 'tag-green' : 'tag-red'}">${ATTR[c.key]}</span></article>`).join('')}</div>` : '<p class="empty">영업을 시작하면 손님의 선택 이유가 집계됩니다.</p>'}
@@ -1422,13 +1442,13 @@ const isFr = () => S.cfg.shopType === 'franchise';
 /* 배달 */
 function dlTier() { const m = S.dl.rev30 || 0, T = B2().delivery; return m >= T.topSales ? T.tiers[0] : m >= T.midSales ? T.tiers[1] : T.tiers[2]; }
 function deliveryHour(lam, cap, srv, ms, exVat) {
-  if (!S.dl.on || prof().noDelivery) return; const T = B2().delivery, n = poisson(lam * dlScn() * (prof().dlBoost || T.baseBoost) / 100 * (.6 + rating() / 10));
+  if (!S.dl.on || prof().noDelivery || !ms.on.length) return; const T = B2().delivery, n = poisson(lam * dlScn() * (prof().dlBoost || T.baseBoost) / 100 * (.6 + rating() / 10));
   if (!n) return; const per = ms.on.reduce((s, m) => s + wt(m) * mcost(m), 0) / ms.P * ms.k * T.ticketMult, sD = Math.max(0, Math.min(n, Math.floor(cap - srv), per > 0 ? Math.floor(S.stock / per) : n)), D = S.ds;
   D.dlLost = (D.dlLost || 0) + n - sD; if (!sD) return;
   const tier = dlTier(), rev = sD * ms.ticket * T.ticketMult, fee = rev * (tier.fee + T.pg) / 100 + sD * tier.rider, cogs = sD * per;
-  S.cash += rev - fee; S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs; S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.other += fee;
+  realCredit(rev, fee, 'delivery'); S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs; S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.other += fee;
   if (S.cfg.biz === 'simple') { S.simpleSales += rev; S.simplePurch += cogs; } else { S.vatOut += rev - rev * exVat; S.vatIn += cogs - cogs * exVat; }
-  D.dl = (D.dl || 0) + sD; D.dlRev = (D.dlRev || 0) + rev; D.dlFee = (D.dlFee || 0) + fee; D.rev += rev;
+  D.dl = (D.dl || 0) + sD; D.dlRev = (D.dlRev || 0) + rev; D.dlFee = (D.dlFee || 0) + fee; D.rev += rev; D.realCogs=(D.realCogs||0)+cogs;
 }
 function deliverySection() { const T = B2().delivery, y = S.yday || {}, tier = dlTier();
   return `<h3 class="section-title">배달 채널</h3><div class="stat-row"><div><small class="muted">배달앱 입점</small><b>${S.dl.on ? '운영 중' : '안 함'}</b></div><div><small class="muted">적용 구간</small><b>${tier.name}</b></div><div><small class="muted">중개수수료</small><b>${tier.fee}%</b></div><div><small class="muted">건당 배달비 부담</small><b>${won(tier.rider)}</b></div><div><small class="muted">어제 배달</small><b>${Math.round(y.dl || 0)}건 · ${man(y.dlRev || 0)}</b></div><div><small class="muted">어제 수수료·배달비</small><b class="negative">${man(y.dlFee || 0)}</b></div></div>
@@ -1445,8 +1465,11 @@ function leaseRenew() { if (!S.rent || S.cfg.tenure !== 'monthly') return; const
     ['받아들인다', '', () => { S.rent *= 1 + askP / 100; addLog(`월세 ${askP}% 인상. 이제 ${man(S.rent)}.`); }],
     ['건물주를 만나 협상한다', '사장 시간 2시간. 상대 성격을 읽고 말을 고르세요. 협상이 깨지면 요구한 만큼 오릅니다.', () => setTimeout(() => leaseNego(askP, vac), 0)]] }); }
 /* 자금 */
-function loansMonthly() { for (const L of S.loans) { if (L.balance <= 0) continue; const r = L.rate / 1200, it = L.balance * r; L.age++; const left = Math.max(1, L.months - L.age + 1); let pr = 0;
-    if (L.age > L.grace) pr = L.type === 'bullet' ? (L.age >= L.months ? L.balance : 0) : L.type === 'equal' ? Math.min(L.balance, (r ? L.balance * r / (1 - Math.pow(1 + r, -left)) : L.balance / left) - it) : Math.min(L.balance, L.amount / Math.max(1, L.months - L.grace));
+function nextExtraLoan(L) { const r = L.rate / 1200, it = L.balance * r; const age=L.age+1; const left = Math.max(1, L.months - age + 1); let pr = 0;
+    if (age > L.grace) pr = L.type === 'bullet' ? (age >= L.months ? L.balance : 0) : L.type === 'equal' ? Math.min(L.balance, (r ? L.balance * r / (1 - Math.pow(1 + r, -left)) : L.balance / left) - it) : Math.min(L.balance, L.amount / Math.max(1, L.months - L.grace));
+  if(age>=L.months) pr=L.balance; return {it,pr};
+}
+function loansMonthly() { for (const L of S.loans) { if (L.balance <= 0) continue; const {it,pr}=nextExtraLoan(L); L.age++;
     S.cash -= it + pr; S.acc.interest += it; L.balance -= pr; } S.loans = S.loans.filter(L => L.balance > 1); }
 function creditDay() { if (S.cash < 0) { S.credit = clamp(S.credit - 3, 300, 1000); if (!S.overdue) { S.overdue = true; addLog('현금이 바닥나 결제가 밀리기 시작했습니다. 연체가 이어지면 신용점수가 떨어져 대출이 막힙니다.', 'ev red'); } } else { S.overdue = false; S.credit = clamp(S.credit + .15, 300, 950); } }
 function loanOffer(kind) { const P = B2().loans, cr = S.credit; if (kind === 'policy') { const p = P.policy; if (S.loans.some(L => L.kind === 'policy')) return { no: '이미 정책자금을 쓰고 있습니다' }; if (cr < p.minCredit) return { no: `신용점수 ${p.minCredit}점 이상 필요` }; if (hc5()) return { no: '상시 근로자 5인 미만 소상공인만 가능' }; return { amount: p.limit, rate: p.rate, months: p.months, grace: p.grace, name: p.name }; }
@@ -1526,12 +1549,12 @@ function branchMonthly() { const Bn = S.branch; if (!Bn) return; const L = S.mon
 function bldgInfo() { const loc = locById(S.cfg.loc), price = S.rent * 12 / (loc.capRate / 100), tax = price * pct('tax.acquisitionCommercial'), ltv = B3().building.ltv / 100, need = price * (1 - ltv) + tax - S.deposit; return { price, tax, loan: price * ltv, need, rate: F('finance.smeLoanRate') }; }
 function buyBuilding() { const b = bldgInfo(); if (S.cash < b.need) return; S.cash -= b.need; S.loans.push({ kind: 'mortgage', name: '상가 담보대출', amount: b.loan, balance: b.loan, rate: b.rate, months: B3().building.months, grace: 0, age: 0 }); S.price = b.price; S.deposit = 0; S.rent = 0; S.cfg.tenure = 'buy'; addLog(`가게가 있는 상가를 ${man(b.price)}에 샀습니다. 취득세 ${man(b.tax)}, 담보대출 ${man(b.loan)}. 이제 월세 대신 대출 이자와 재산세를 냅니다.`, 'ev'); }
 function exitCalc(sell) { const X = B3().exit, m12 = S.months.slice(-12), yr = m12.reduce((a, m) => a + m.profit, 0) * (12 / Math.max(1, m12.length)), fac = S.fitout * Math.max(0, 1 - S.months.length / 60), sev = active().reduce((a, e) => a + severance(e) + (sell ? 0 : monthlyWage(e) * F('labor.dismissalNoticeDays') / 30), 0), debt = S.loan.balance + S.loans.reduce((a, L) => a + L.balance, 0), eq = S.equip.reduce((a, q) => a + eqList().find(d => d.id === q.id).price, 0);
-  const rows = sell ? [['영업 권리금 (최근 1년 이익, 손실이면 0)', Math.max(0, yr) * X.goodwillYears], ['시설 권리금 (남은 인테리어 가치)', fac], ['보증금 반환', S.deposit], ['상가 매각', S.price], ['직원 퇴직금 (고용은 인수자가 승계)', -sev], ['대출 전액 상환', -debt]]
+  const rows = sell ? [['영업 권리금 (최근 1년 이익과 상권, 손실이면 0)', Math.max(0, yr) * X.goodwillYears * street()[4]], ['시설 권리금 (남은 인테리어 가치)', fac], ['보증금 반환', S.deposit], ['상가 매각', S.price], ['직원 퇴직금 (고용은 인수자가 승계)', -sev], ['대출 전액 상환', -debt]]
     : [['보증금 반환', S.deposit], ['상가 매각', S.price], ['설비 중고 처분 (새 값의 ' + X.usedPct + '%)', eq * X.usedPct / 100], ['원상복구 공사 (인테리어비의 ' + X.restorePct + '%)', -S.fitout * X.restorePct / 100], ['퇴직금·해고예고수당', -sev], ['대출 전액 상환', -debt]];
-  return { rows: rows.filter(r => r[1]), final: S.cash + rows.reduce((a, r) => a + r[1], 0) + (S.branch ? S.branch.deposit : 0) }; }
+  if(apSum31())rows.push(['매입 외상',-apSum31()]);realExitRows(rows); return { rows: rows.filter(r => r[1]), final: S.cash + rows.reduce((a, r) => a + r[1], 0) + (S.branch ? S.branch.deposit : 0) }; }
 function exitGame(sell) { const c = exitCalc(sell), cap = S.cfg.capital;
   ask({ title: sell ? '가게를 양도할까요?' : '폐업 정산을 할까요?', body: `${c.rows.map(r => `${r[0]}: ${r[1] < 0 ? '−' : '+'}${man(Math.abs(r[1]))}`).join(' / ')} / 지금 현금 ${man(S.cash)}. 정리 뒤 잔여 자금은 약 ${man(c.final)}입니다 (처음 자본 ${man(cap)}). 되돌릴 수 없습니다.`, opts: [
-    [sell ? '양도하고 게임을 마친다' : '폐업하고 게임을 마친다', '', () => { S.cash = c.final; S.deposit = 0; S.price = 0; S.loan.balance = 0; S.loans = []; S.branch = null; recordResult(sell ? '양도' : '자진 폐업', c.final); S.over = true; save(); setSpeed(0);
+    [sell ? '양도하고 게임을 마친다' : '폐업하고 게임을 마친다', '', () => { holdExit(c.rows,sell);S.cash = c.final; realClearBalances(); S.ap=[]; S.deposit = 0; S.price = 0; S.loan.balance = 0; S.loans = []; S.branch = null; recordResult(sell ? '양도' : '자진 폐업', c.final); S.over = true; save(); setSpeed(0);
       ask({ title: sell ? '가게를 넘겼습니다' : '가게를 정리했습니다', body: `${S.day}일 동안 운영했습니다. 처음 자본 ${man(cap)}, 최종 잔여 자금 ${man(c.final)} (${c.final >= cap ? '+' : '−'}${man(Math.abs(c.final - cap))}). 사장의 생활비 인출액은 ${man(S.owner.total)}입니다.`, opts: [['새 게임', '설정 화면으로 갑니다.', () => { localStorage.removeItem(LS_SAVE); S = null; location.reload(); }]] }); }],
     ['취소', '', () => {}]] }); }
 function growSection() { const b = branchInfo(), bl = S.rent && S.cfg.tenure === 'monthly' ? bldgInfo() : null, X = B3();
@@ -1577,8 +1600,15 @@ function focusPool() { const P = FUN().focus, out = [P.normal], avgMood = active
   for (const k of ['flyer', 'quality', 'fast']) if (out.length < 4) add(k, '');
   return out; }
 const focus = () => S.focus && S.focus.day === S.day ? S.focus : FUN().focus.normal;
-function setFocus(id) { const f = focusPool().find(x => x.id === id); if (!f) return; const cost = (f.cost || 0) + (f.costPer || 0) * active().length; if (S.focus && S.focus.day === S.day && S.focus.paid) { S.cash += S.focus.paid; S.acc.other -= S.focus.paid; }
-  S.focus = Object.assign({}, f, { day: S.day, paid: cost }); if (cost) { S.cash -= cost; S.acc.other += cost; } if (f.mood) for (const e of active()) e.mood = clamp(e.mood + f.mood, 0, 100); phaseKey = ''; }
+function applyFocus() {
+  const f=focus();
+  if(f.mood && !f.applied && f.day===S.day){
+    for(const e of active()) e.mood=clamp(e.mood+f.mood,0,100);
+    f.applied=true;
+  }
+}
+function setFocus(id) { if(S.phase!=='morning'||focus().applied)return; const f = focusPool().find(x => x.id === id); if (!f) return; const cost = (f.cost || 0) + (f.costPer || 0) * active().length; if (S.focus && S.focus.day === S.day && S.focus.paid) { S.cash += S.focus.paid; S.acc.other -= S.focus.paid; }
+  S.focus = Object.assign({}, f, { day: S.day, paid: cost }); if (cost) { S.cash -= cost; S.acc.other += cost; } phaseKey = ''; }
 const fxTxt = f => [f.dem && f.dem !== 1 ? `손님 ${f.dem > 1 ? '+' : ''}${Math.round((f.dem - 1) * 100)}%` : '', f.tk && f.tk !== 1 ? `객단가 ${f.tk > 1 ? '+' : ''}${Math.round((f.tk - 1) * 100)}%` : '', f.cap && f.cap !== 1 ? `처리 속도 ${f.cap > 1 ? '+' : ''}${Math.round((f.cap - 1) * 100)}%` : '', f.sat ? `만족 ${f.sat > 0 ? '+' : ''}${f.sat}` : '', f.mood ? `직원 기분 ${f.mood > 0 ? '+' : ''}${f.mood}` : '', f.waste ? '오늘 폐기 절반' : '', f.cost ? `비용 ${man(f.cost)}` : '', f.costPer ? `비용 1인당 ${man(f.costPer)}` : ''].filter(Boolean).join(' · ') || '변화 없음';
 function focusCards() { const cur = focus(); return `<div class="v12 focus"><div class="focus-head"><b>오늘의 방침</b><span class="small muted">하나를 고르세요. 선택지는 상황에 따라 달라집니다. 이 선택이 손님과 매출을 얼마나 바꿨는지는 내일 아침에 표시됩니다.</span></div><div class="focus-cards">${focusPool().map(f => `<button class="focus-card ${cur.id === f.id ? 'on' : ''} ${f.why ? 'hot' : ''}" data-a="focus" data-id="${f.id}"><b>${esc(f.name)}</b>${f.why ? `<span class="tag tag-orange">${esc(f.why)}</span>` : ''}<small>${esc(f.desc)}</small><small class="fx">${fxTxt(f)}</small></button>`).join('')}</div></div>`; }
 /* 어제 결과 분석 */
@@ -1588,12 +1618,14 @@ function analyze(D) { const A = D.arr.reduce((a, b) => a + b, 0), srv = D.srv.re
   add('계절', W.season[ind][dateOf(S.day).getMonth()], ''); if (hn) add(hn, /설|추석/.test(hn) ? W.bigHoliday : W.holiday, '');
   add('라이벌과의 경쟁', S.town ? S.town.share : 1, '「상권」 탭에서 뒤지는 항목을 확인하세요'); add('별점', 1 + (rating() - 4) * W.ratingPerStar / 100, '「손님」 탭에서 낮은 별점에 답글을 다세요');
   add('가격', Math.pow(ms.idx, -F('rule.priceElasticity')), '「메뉴」 탭에서 시장 평균과 비교하세요'); add('평판', .7 + S.rep / 100 * .6, '만족도가 쌓이면 올라갑니다'); add('마케팅·단골', mktF(), '');
+  if(D.realMemN)add('고객 재방문 성향·지역 수요',D.realMem/D.realMemN,'「손님」「상권」 탭에서 방문 기록과 수요 흐름을 확인하세요');
+  if(D.realGroup)parts.push({name:'이행된 단체 예약',n:D.realGroup,tip:''});
   if (D.linkN) parts.push({ name: '옆 가게에서 넘어온 손님', n: D.linkN, tip: '' });
   if (lost) parts.push({ name: D.so ? '재료가 떨어져 돌려보냄' : '줄이 길어 떠남', n: -lost, tip: D.so ? '「운영」 탭에서 발주를 늘리거나 담당자를 정하세요' : '피크 시간 근무자를 늘리세요' });
   if (D.dl) parts.push({ name: '배달 주문', n: D.dl, tip: '' });
   parts.sort((a, b) => Math.abs(b.n) - Math.abs(a.n));
-  const labor = active().reduce((a, e) => a + monthlyWage(e) + empIns(e), 0) / 30, fixed = (S.rent * (1 + pct('lease.rentVat')) + (F('op.utilitiesMonthly') + F('op.mgmtMonthly')) * S.cfg.area / F('op.utilitiesRefArea')) / 30 + loanPayment(S.loan).interest / 30, cg = D.rev * industry(ind).cogsRate / 100;
-  return { util: D.cap > 0 ? D.dem / D.cap : 0, labor, fixed, cg, pl: D.rev - cg - labor - fixed - (D.dlFee || 0), day: S.day, d: dayLabel(S.day), A, srv, rev: D.rev, tk, focus: f.name, fRev: (f.dem && f.dem !== 1 ? A * (1 - 1 / f.dem) * tk * (f.tk || 1) : 0) + (f.tk && f.tk !== 1 ? srv * tk * (1 - 1 / f.tk) : 0) - (S.focus && S.focus.day === S.day ? S.focus.paid || 0 : 0), parts: parts.slice(0, 6).map(p => ({ name: p.name, n: Math.round(p.n), won: Math.round(p.n * tk), tip: p.tip })) }; }
+  const labor = active().reduce((a, e) => a + monthlyWage(e) + empIns(e), 0) / 30, fixed = (S.rent * (1 + pct('lease.rentVat')) + (F('op.utilitiesMonthly') + F('op.mgmtMonthly')) * S.cfg.area / F('op.utilitiesRefArea')) / 30 + loanPayment(S.loan).interest / 30, cg = D.realCogs==null ? D.rev * industry(ind).cogsRate / 100 : D.realCogs;
+  return { util: D.cap > 0 ? D.dem / D.cap : 0, labor, fixed, cg, pl: D.rev - cg - labor - fixed - (D.dlFee || 0) - (D.realCard||0), day: S.day, d: dayLabel(S.day), A, srv, rev: D.rev, tk, focus: f.name, fRev: (f.dem && f.dem !== 1 ? A * (1 - 1 / f.dem) * tk * (f.tk || 1) : 0) + (f.tk && f.tk !== 1 ? srv * tk * (1 - 1 / f.tk) : 0) - (S.focus && S.focus.day === S.day ? S.focus.paid || 0 : 0), parts: parts.slice(0, 6).map(p => ({ name: p.name, n: Math.round(p.n), won: Math.round(p.n * tk), tip: p.tip })) }; }
 function analysisCard() { const R = S.report; if (!R || !R.A) return ''; const worst = R.parts.filter(p => p.n < 0 && p.tip)[0];
   return `<div class="v12 analysis"><div class="focus-head"><b>어제(${R.d}) 왜 이만큼 벌었나</b><span class="small muted">손님 ${R.srv}명 · 매출 ${man(R.rev)}${R.focus !== '평소대로' ? ` · 방침 「${esc(R.focus)}」의 효과 ${R.fRev >= 0 ? '+' : '−'}${man(Math.abs(R.fRev))}` : ''}</span></div>
     <div class="wf">${R.parts.map(p => `<div class="wf-row"><span>${esc(p.name)}</span><div class="wf-bar"><i class="${p.n >= 0 ? 'pos' : 'neg'}" style="width:${Math.min(100, Math.abs(p.n) / Math.max(1, R.A) * 220)}%"></i></div><b class="${p.n >= 0 ? 'positive' : 'negative'}">${p.n >= 0 ? '+' : ''}${p.n}명 (${p.n >= 0 ? '+' : '−'}${man(Math.abs(p.won))})</b></div>`).join('')}</div>
@@ -1615,12 +1647,14 @@ const GOALS = [
   { id: 'net', name: '순자산을 시작 자본까지 회복', v: () => S.day > 60 ? netWorth() / S.cfg.capital : 0, t: 1, r: { buzz: [14, 6] }, rt: '입소문 14일 +6%' }];
 const buzzF = () => S.buzz && S.buzz.until > S.day ? 1 + S.buzz.pct / 100 : 1;
 function toast(t, s) { const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.innerHTML = `<b>${esc(t)}</b><span>${esc(s)}</span>`; let box = $('toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); } box.appendChild(el); setTimeout(() => el.classList.add('out'), 4500); setTimeout(() => el.remove(), 5200); }
-function goalCheck() { for (const g of GOALS) if (!S.ach[g.id] && g.v() >= g.t) { S.ach[g.id] = S.day; const r = g.r; if (r.rep) S.rep = clamp(S.rep + r.rep, 0, 100); if (r.mood) for (const e of active()) e.mood = clamp(e.mood + r.mood, 0, 100); if (r.loyalty) for (const e of active()) e.loyalty = clamp(e.loyalty + r.loyalty, 0, 100);
+function goalCheck() { for (const g of GOALS) if (S.ach[g.id]==null && g.v() >= g.t) { S.ach[g.id] = S.day;
+    if(S.cfg.diff==='real'){ addLog('🏆 기록 달성 · '+g.name,'ev'); toast('첫 기록을 남겼어요',g.name);continue; }
+    const r = g.r; if (r.rep) S.rep = clamp(S.rep + r.rep, 0, 100); if (r.mood) for (const e of active()) e.mood = clamp(e.mood + r.mood, 0, 100); if (r.loyalty) for (const e of active()) e.loyalty = clamp(e.loyalty + r.loyalty, 0, 100);
     if (r.buzz) S.buzz = { until: Math.max(S.day, S.buzz ? S.buzz.until : 0) + r.buzz[0], pct: Math.max(r.buzz[1], S.buzz && S.buzz.until > S.day ? S.buzz.pct : 0) };
     addLog(`🏆 목표 달성: ${g.name}. 보상: ${g.rt}.`, 'ev'); toast('🏆 목표 달성: ' + g.name, '보상: ' + g.rt); } }
-const nextGoal = () => GOALS.filter(g => !S.ach[g.id]).map(g => ({ g, p: clamp(g.v() / g.t, 0, 1) })).sort((a, b) => b.p - a.p)[0];
-function goalChip() { const n = nextGoal(), done = Object.keys(S.ach).length; return `<div class="v12 goalchip"><span>🏆 ${done}/${GOALS.length}</span>${n ? `<span>다음 목표: <b>${esc(n.g.name)}</b></span><div class="meter"><i class="m-mood" style="width:${n.p * 100}%"></i></div><span class="small muted">${Math.round(n.p * 100)}% · 보상 ${esc(n.g.rt)}</span>` : '<b>모든 목표 달성!</b>'}${buzzF() > 1 ? `<span class="tag tag-green">입소문 +${S.buzz.pct}% · ${S.buzz.until - S.day}일 남음</span>` : ''}</div>`; }
-function goalSection() { return `<h3 class="section-title">목표와 보상 <span class="tag tag-red">보상 효과 가정</span></h3><div class="goal-list">${GOALS.map(g => { const d = S.ach[g.id] != null, p = d ? 1 : clamp(g.v() / g.t, 0, 1); return `<div class="goal ${d ? 'done' : ''}"><span>${d ? '✅' : '⬜'} <b>${esc(g.name)}</b></span><div class="meter"><i class="m-mood" style="width:${p * 100}%"></i></div><small>${d ? dayLabel(S.ach[g.id]) + ' 달성' : Math.round(p * 100) + '%'} · ${esc(g.rt)}</small></div>`; }).join('')}</div>`; }
+const nextGoal = () => GOALS.filter(g => S.ach[g.id]==null).map(g => ({ g, p: clamp(g.v() / g.t, 0, 1) })).sort((a, b) => b.p - a.p)[0];
+function goalChip() { const n = nextGoal(), done = Object.keys(S.ach).length; return `<div class="v12 goalchip"><span>🏆 ${done}/${GOALS.length}</span>${n ? `<span>다음 목표: <b>${esc(n.g.name)}</b></span><div class="meter"><i class="m-mood" style="width:${n.p * 100}%"></i></div><span class="small muted">${Math.round(n.p * 100)}%${S.cfg.diff==='real'?'':' · 보상 '+esc(n.g.rt)}</span>` : '<b>모든 목표 달성!</b>'}${buzzF() > 1 ? `<span class="tag tag-green">입소문 +${S.buzz.pct}% · ${S.buzz.until - S.day}일 남음</span>` : ''}</div>`; }
+function goalSection() { return `<h3 class="section-title">${S.cfg.diff==='real'?'가게의 첫 기록 · 달성 기념':'목표와 보상'}</h3><div class="goal-list">${GOALS.map(g => { const d = S.ach[g.id] != null, p = d ? 1 : clamp(g.v() / g.t, 0, 1); return `<div class="goal ${d ? 'done' : ''}"><span>${d ? '✅' : '⬜'} <b>${esc(g.name)}</b></span><div class="meter"><i class="m-mood" style="width:${p * 100}%"></i></div><small>${d ? dayLabel(S.ach[g.id]) + ' 달성' : Math.round(p * 100) + '%'}${S.cfg.diff==='real'?'':' · '+esc(g.rt)}</small></div>`; }).join('')}</div>`; }
 /* 개업 준비 한 번에 */
 function prepSkip() { let n = 0; while (S.phase === 'prep' && !modalOpen && n++ < 45) { for (const p of B2().permits) if (S.permits[p.id] == null && (p.need || []).every(permDone) && !S.cfg.noPermit) { S.cash -= p.cost; S.acc.other += p.cost; S.permits[p.id] = S.day + p.days; addLog(`${p.name} 신청. ${dayLabel(S.day + p.days)} 완료 예정.`); }
     if (S.cfg.noPermit || (S.day >= intG().days && permReady())) break; closedDay(); }
@@ -1721,7 +1755,7 @@ function petHour(srv, exVat) { // 매시간: 청결, 상주견 스트레스, 용
   dogStressHour(srv); dogJoyHour(srv);
   if (S.pet.retail.on) { const n = poisson(srv * P.retail.attach / 100); if (n) { const rev = n * P.retail.basket * rnd(.7, 1.3), cogs = rev * (1 - P.retail.margin / 100); petMoney(rev, cogs, exVat); D.rev += rev; D.petRetail = (D.petRetail || 0) + rev; S.pet.tot.retail += rev; } }
 }
-function petMoney(rev, cogs, exVat) { const card = rev * pct('op.cardShare') * cardRate(S.potential * 12); S.cash += rev - card - cogs; S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.card += card;
+function petMoney(rev, cogs, exVat) { const card = rev * pct('op.cardShare') * cardRate(S.potential * 12); realCredit(rev, card, 'card'); S.cash -= cogs; S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.card += card;
   if (S.cfg.biz === 'simple') { S.simpleSales += rev; S.simplePurch += cogs; } else { S.vatOut += rev - rev * exVat; S.vatIn += cogs - cogs * exVat; } }
 function petCost(amt) { S.cash -= amt; S.acc.other += amt; }
 function petPay(cost, what) { // 사고 배상: 영업배상책임보험이 있으면 자기부담 10%
@@ -1844,7 +1878,7 @@ const queue = [];
 let ASKIMG = null;
 function ask(m) { if (ASKIMG && !m.img) m.img = ASKIMG; queue.push(m); if (!modalOpen) nextModal(); }
 function nextModal() {
-  const m = queue.shift(); if (!m) return; modalOpen = true; $('modal').classList.add('on');
+  const m = queue.shift(); if (!m) return; if(S&&!visibleNumbers())m.tip=-1; modalOpen = true; $('modal').classList.add('on');
   $('mbox').innerHTML = `<p class="modal-kicker">결정이 필요합니다</p><h2 class="modal-title">${esc(m.title)}</h2>${m.img ? illus(m.img[0], m.img[1], 220, 'modal-illus') : m.pro != null && typeof proPic === 'function' ? `<div class="pro-fig">${proPic(m.pro, 104)}</div>` : ''}<p class="modal-body">${esc(m.body)}</p>${m.html || ''}${m.tip >= 0 && typeof csTipNote === 'function' && csTipNote() ? `<p class="cx-note cs-tipnote">${esc(m.tipWhy || csTipNote())}</p>` : ''}<div class="modal-options">${m.opts.map((o, i) => `<button class="choice${m.tip === i ? ' cs-pick' : ''}" data-i="${i}"><b>${esc(o[0])}${m.tip === i ? ' <em class="cs-tip">컨설턴트 추천</em>' : ''}</b>${o[1] ? `<small>${esc(o[1])}</small>` : ''}</button>`).join('')}</div>`;
   $('mbox').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const o = m.opts[+b.dataset.i]; closeModal(); o[2](); if (!m.quiet) addLog(`결정 — ${m.title}: ${o[0]}`); save(); render(true); });
 }
@@ -1899,6 +1933,7 @@ function render(full) {
   if (!S) return;
   { const now = performance.now(); if (!full && SC.T < 100 && (now - lastR < 300 || now < holdUntil)) { if (!rT) rT = setTimeout(() => { rT = 0; render(); }, 320); return; } lastR = now; }
   const d = dateOf(S.day);
+  paintShift();
   $('tDate').textContent = `${fmtDate(d)} (${'일월화수목금토'[d.getDay()]})`; { const hh = `${String(S.hour).padStart(2, '0')}:00`, nx = S.cands.filter(e => e.ivAt && !e.ivDone && e.ivAt.day >= S.day).sort((a, b) => a.ivAt.day - b.ivAt.day || a.ivAt.hour - b.ivAt.hour)[0];
     $('tTime').textContent = (S.phase === 'prep' ? `${hh} · 개업 준비 중` : S.phase === 'morning' ? `${hh} · 영업 전 준비` : hh) + (nx ? ` · ${nx.ivAt.day === S.day ? `오늘 면접 ${nx.ivAt.hour}시` : `다음 면접 ${slotTxt(nx.ivAt)}`} ${nx.name}` : ''); } renderPhase();
   $('tCash').textContent = man(S.cash); $('tCash').classList.toggle('negative', S.cash < 0);
@@ -1933,7 +1968,7 @@ let selEmpId = null;
 function empTags(e) { const sp = shiftSpan(e), offTxt = sched(e).map((x, i) => x === 'off' ? '일월화수목금토'[i] : '').join('') || '없음';
   const st = { pending: `<span class="tag tag-orange">입사 예정 · ${Math.max(0, e.hired - S.day)}일 뒤 첫 출근</span>`, notice: `<span class="tag tag-red">퇴사 예정 ${e.notice}일</span>`, sick: '<span class="tag tag-red">병가</span>', injured: '<span class="tag tag-red">산재 요양</span>', leave: '<span class="tag tag-red">휴직</span>', absent: '<span class="tag tag-red">결근</span>' }[e.status] || '';
   return `<span class="tag tag-green">${esc(moodWord(e))}</span><span class="tag tag-blue">${SHIFTS[e.shift]} ${sp.st}~${sp.en}시 · 휴무 ${offTxt}</span>${traitWords(e).map(x => `<span class="tag">${esc(x)}</span>`).join('')}${e.married ? '<span class="tag">기혼</span>' : ''}${e.life ? `<span class="tag tag-orange">${esc(e.life)}</span>` : ''}${e.cert ? `<span class="tag tag-green">${esc(e.cert)}</span>` : ''}${st}`; }
-function empMini(e, on) { const pi = promoteInfo(e), m = (k, v, c) => `<span>${k}</span>${bar(v, c)}<b>${Math.round(v)}</b>`;
+function empMini(e, on) { const pi = promoteInfo(e), m = (k,v,c) => visibleNumbers()?`<span>${k}</span>${bar(v,c)}<b>${Math.round(v)}</b>`:`<span>${k}</span><span class="v2-band">${v<34?'낮음':v<68?'보통':'높음'}</span>`;
   return `<article class="emp-card${on ? ' on' : ''}" data-a="selEmp" data-id="${e.id}">${faceHtml(e, 84)}<b class="emp-name">${esc(e.name)}</b>
     <span class="emp-role"><b class="rank r-${rankOf(e)}">${rankName(e)}</b> · ${esc(roleOf(e).name)}</span><span class="emp-pay">${e.type === 'part' ? '시급 ' + won(e.pay) : '월급 ' + man(e.pay)}</span>
     <div class="emp-meters">${m('기분', e.mood, 'm-mood')}${m('스트레스', e.stress, 'm-stress')}${m('피로', e.fatigue, 'm-fatigue')}${m('숙련', e.skill, 'm-skill')}${m('신뢰', bo(e).ot, 'm-trust')}${m('친밀감', e.oc, 'm-bond')}</div>
@@ -1944,14 +1979,15 @@ function empDetail(e) { const pi = promoteInfo(e), others = active().filter(x =>
     <div class="ed-head">${faceHtml(e, 72)}<div><b>${esc(e.name)} · ${rankName(e)}</b><span>${e.age}세 · ${e.g === 'M' ? '남' : '여'} · ${esc(roleOf(e).name)}</span><span>${e.type === 'part' ? '시급 ' + won(e.pay) + ' · 주 ' + e.weekly + '시간' : '월 ' + man(e.pay)} · 회사 부담 월 약 ${man(monthlyWage(e) + employerIns(monthlyWage(e)))}</span></div></div>
     <div class="tags">${empTags(e)}</div>
     ${e.thought ? `<p class="bubble">"${esc(e.thought)}"</p>` : ''}
-    <div class="emp-meters wide"><span>충성도</span>${bar(e.loyalty, 'm-loyal')}<b>${Math.round(e.loyalty)}</b></div>${bossBox(e)}
+    ${teamCard(e)}
+    ${visibleNumbers()?`<div class="emp-meters wide"><span>충성도</span>${bar(e.loyalty, 'm-loyal')}<b>${Math.round(e.loyalty)}</b></div>${bossBox(e)}`:`<p class="small">${e.loyalty<35?'구인 공고를 자주 살펴봐요.':e.loyalty>70?'다음 분기 계획에 관심을 보여요.':'아직 거취를 묻기는 일러요.'}</p>`}
     <h4>동료 관계</h4>${others.length ? `<ul class="ed-rel">${others.map(o => { const w = relW(e.rel[o.id] || 0); return `<li><span>${esc(o.name)}</span><span class="tag ${w[1]}">${w[0]}</span></li>`; }).join('')}</ul>` : '<p class="small muted">다른 직원이 없습니다.</p>'}
     <div class="ed-actions"><button class="button" data-a="think" data-id="${e.id}">속마음</button><button class="button" data-a="shift" data-id="${e.id}">근무조</button><button class="button" data-a="raise" data-id="${e.id}">5% 인상</button><button class="button" data-a="duty" data-id="${e.id}" title="${esc(dutyOf(e).d)}">업무: ${dutyOf(e).name}</button>${rankIdx(e) >= 1 ? `<button class="button" data-a="leadjob" data-id="${e.id}" title="${esc(LEADJ[e.leadJob || 'none'].d)}">임무: ${LEADJ[e.leadJob || 'none'].name}</button>` : ''}</div>
     ${pi && !pi.ok ? `<p class="small muted">${RANKN[pi.to]} 승진 조건: ${esc(pi.cond)}</p>` : ''}
     <button class="button button-primary ed-talk" data-a="talk" data-id="${e.id}">대화하기</button></aside>`; }
 function renderStaff(p) {
   const list = active(), dow = dateOf(S.day).getDay();
-  const cover = []; for (let h = S.hours.open; h < S.hours.close; h++) cover.push([h, S.emps.filter(e => onDuty(e, h, dow)).length]);
+  const cover = []; for (let h = S.hours.open; h < S.hours.close; h++) cover.push([h, S.emps.filter(e => onDuty(e, h, dow)).length+(shiftIncludes(h)?1:0)]);
   if (!list.length) { p.innerHTML = '<p class="empty">직원이 없습니다. 「채용」 탭에서 지원자를 확인하세요.</p>'; return; }
   const sel = list.find(e => e.id === selEmpId) || list[0];
   const labor = list.reduce((a, e) => a + monthlyWage(e) + empIns(e), 0), mood = list.reduce((a, e) => a + e.mood, 0) / list.length;
@@ -2020,7 +2056,7 @@ function renderBooks(p) {
       <text x="0" y="${y(mx) + 4}" font-size="11" fill="var(--text-muted)">${man(mx)}</text><text x="0" y="${y(0) + 4}" font-size="11" fill="var(--text-muted)">0</text>`; };
   draw(); if (cashRO) cashRO.disconnect(); cashRO = new ResizeObserver(draw); cashRO.observe(s);
 }
-function renderLog(p) { p.innerHTML = `<ul class="event-log">${S.log.slice(0, 200).map(l => `<li class="${l.cls.includes('ev') ? 'important' : ''} ${l.cls.includes('red') ? 'bad' : ''}"><time>${l.d}</time><span>${esc(l.text)}</span></li>`).join('')}</ul>`; }
+function renderLog(p) { p.innerHTML = `${inboxList()}<details open><summary>시간순 전체 기록</summary><ul class="event-log">${S.log.slice(0, 200).map(l => `<li class="${l.cls.includes('ev') ? 'important' : ''} ${l.cls.includes('red') ? 'bad' : ''}"><time>${l.d}</time><span>${esc(l.text)}</span></li>`).join('')}</ul></details>`; }
 function renderRules(p) {
   const nw = netWorth(), target = S.cfg.capital * F('rule.goalNetWorthX'), days = F('rule.goalDays');
   const pr = (v, cls) => `<div class="meter big"><i class="${cls}" style="width:${clamp(v, 0, 100)}%"></i></div>`;
@@ -2029,7 +2065,7 @@ function renderRules(p) {
     <div class="goal"><span>기간 ${Math.min(S.day, days)}/${days}일</span>${pr(S.day / days * 100, 'm-loyal')}<span>순자산 ${man(nw)} / ${man(target)}</span>${pr(nw / target * 100, 'm-mood')}<span>대출 상환 ${man(S.loan.amount - S.loan.balance)} / ${man(S.loan.amount)}</span>${pr(S.loan.amount ? (1 - S.loan.balance / S.loan.amount) * 100 : 100, 'm-skill')}</div>
     <p class="small muted">결산 등급 (3년 시점): S = 순자산 ${F('rule.goalSX')}배 이상 · A = 목표 달성 · B = 3년 버팀 · 중간에 폐업하면 등급 없음.${S.goalDone ? ' (3년 결산 완료, 계속 운영 중)' : ''}</p>
     <h3 class="section-title">게임 규칙</h3><ol class="rules">
-    <li><b>사장은 직접 일하지 않습니다.</b> 그 시각에 근무 중인 직원이 없으면 손님을 받지 못하고 모두 돌아갑니다.</li>
+    <li><b>사장도 직접 근무할 수 있습니다.</b> 매장 위에서 근무 시간을 예약하세요. 직원과 사장이 모두 자리를 비우면 손님을 받지 못합니다.</li>
     <li><b>시간은 한 시간씩 흐릅니다.</b> 시간대마다 손님 수가 다릅니다 (출근, 점심, 저녁이 피크). 요일, 평판, 가격, 편의시설, 청결도에 따라서도 늘거나 줄어듭니다. 문을 닫은 시간의 손님은 못 받습니다.</li>
     <li><b>손님은 줄을 섭니다.</b> 직원 처리 능력 (숙련, 기분, 피로)이나 좌석이 부족하면 줄이 생깁니다. ${F('rule.patienceMin')}분 넘게 기다려야 하는 손님은 떠납니다. 떠난 손님이 많으면 나쁜 리뷰가 달립니다.</li>
     <li><b>가격은 시장 평균과 비교됩니다.</b> 평균보다 10% 비싸면 손님이 약 ${Math.round(F('rule.priceElasticity') * 10)}% 줄고 만족도도 내려갑니다. 원가는 고정이라 싸게 팔면 마진이 줄어듭니다. 메뉴가 적으면 손님도 조금 줄어듭니다.</li>
@@ -2065,6 +2101,7 @@ function renderRules(p) {
     <li><b>보험.</b> 「매장」 탭에서 종류마다 보험사와 상품을 비교해 가입합니다. 화재, 배상책임, 음식물 배상, 휴업 손해, 도난, 설비 고장, 풍수해, 사장 상해·질병 보험이 있습니다. 100㎡ 이상 음식점은 재난배상책임보험이 의무입니다. 보험사와 조건은 가정입니다.</li>
     <li><b>상황과 유행.</b> 시작할 때 고른 상황(불황, 금리 급등, 감염병, 재개발)에 따라 큰 사건이 옵니다. 가끔 유행 메뉴가 생기고 금방 식습니다.</li>
     <li><b>사장 생활·확장·정리.</b> 「장부」 탭에서 매달 가져갈 생활비를 정합니다. 2호점 개업, 상가 매입, 가게 양도, 폐업 정산도 거기서 합니다.</li>
+    <li><b>창업 리허설과 폐업 원인 분석.</b> 설정 화면의 「창업 리허설」은 지금 조건의 1~3년 뒤 손익, 자금 고갈 위험, 지역별 차이를 한 장으로 제시합니다. 가게가 끝나면 무엇이 손실을 키웠는지 분석하고, 그 기록을 다음 창업의 설정 화면과 게임 안 경고에 사용합니다.</li>
     <li><b>오늘의 방침.</b> 매일 아침 영업 전에 방침 하나를 고릅니다. 선택지는 상황에 따라 달라집니다. 비 오는 날 할인, 라이벌 맞불, 재고 소진 같은 것입니다. 다음 날 아침에 그 효과와 손님이 늘고 준 원인을 표시합니다. 자동으로 열기를 켜면 「평소대로」로 진행됩니다.</li>
     <li><b>목표와 보상.</b> 중간 목표를 이루면 평판, 직원 사기, 입소문(손님 증가) 보상을 받습니다.</li>
     <li><b>난이도.</b> 「현실」은 실제 수치 그대로이고, 「보통」「쉬움」은 손님 수에 게임용 보정을 곱합니다. 이번 판: ${esc((FUN().difficulty.find(d => d.id === (S.cfg.diff || 'real')) || {}).name || '현실')}.</li>
@@ -2160,7 +2197,7 @@ function updateQuote() {
   const c = readCfg(), q = setupQuote(c), loc = locById(c.loc);
   $('billList').innerHTML = q.items.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${man(v)}</dd>`).join('') + `<dt class="total">합계</dt><dd class="total">${man(q.total)}</dd><dt>보유 현금 + 대출</dt><dd>${man(c.capital + c.loanAmt + borrowOf(c))}</dd>`;
   loanSumUpdate(c, q); $('leftCash').textContent = man(q.left); $('leftCash').classList.toggle('negative', q.left < 0);
-  $('monthList').innerHTML = q.monthly.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${man(v)}</dd>`).join('') + `<dt>정상 영업 시 월매출 잠재력</dt><dd>${man(q.potential)}</dd>`;
+  $('monthList').innerHTML = q.monthly.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${man(v)}</dd>`).join('') + `<dt>정상 영업 시 월매출 범위 (±15% 가정)</dt><dd>${man(q.potential*.85)} ~ ${man(q.potential*1.15)}</dd>`;
   const ann = q.potential * 12;
   $('billWarn').textContent = q.left < 0 ? '평균적인 1층 자리 기준으로는 자금이 부족합니다. 대출을 더 고르거나, 2층·지하·골목 안쪽의 싼 매물을 찾아야 합니다.' : q.left < minMonthly() * 3 ? '운영자금이 직원 한 명 석 달 치 월급보다 적습니다. 위험합니다.' : '';
   $('startBtn').disabled = false;
@@ -2177,7 +2214,7 @@ function initSetup() {
   $('rateHint').textContent = `중소기업대출 평균 ${F('finance.smeLoanRate')}% · 신용대출 ${F('finance.creditLoanRate')}% · 기준금리 ${F('finance.baseRate')}%`;
   document.querySelectorAll('#setup .segmented').forEach(g => g.onclick = ev => { const b = ev.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); updateQuote(); });
   loanSetupInit(); $('setupForm').oninput = updateQuote; $('startBtn').onclick = () => siteHunt(readCfg());
-  const sv = lsGet(LS_SAVE); if (sv && !sv.over) { loadedAt = sv.savedAt || 1; $('resumeBtn').hidden = false; $('resumeBtn').textContent = `저장된 게임 이어하기 (${sv.cfg && sv.cfg.name ? sv.cfg.name + ' · ' : ''}${(sv.day || 0) + 1}일째)`; $('resumeBtn').onclick = () => { S = sv; showGame(); saveInfo(); }; } cloudOffer();
+  const sv = lsGet(LS_SAVE); if (sv?.over&&sv.realism?.play?.exit){$('resumeBtn').hidden=false;$('resumeBtn').textContent='마지막 영업 이후 이어하기';$('resumeBtn').onclick=()=>{S=sv;gxAfter();};}else if (sv && !sv.over) { loadedAt = sv.savedAt || 1; $('resumeBtn').hidden = false; $('resumeBtn').textContent = `저장된 게임 이어하기 (${sv.cfg && sv.cfg.name ? sv.cfg.name + ' · ' : ''}${(sv.day || 0) + 1}일째)`; $('resumeBtn').onclick = () => { S = sv; showGame(); saveInfo(); }; } cloudOffer();
   $('scenario').innerHTML = ECON.biz3.scenarios.map(x => `<option value="${x.id}">${esc(x.name)}: ${esc(x.desc)}</option>`).join(''); $('hallList').innerHTML = (lsGet(LS_RES) || []).length ? '<h3 class="section-title">지난 게임 결과</h3>' + resultTable() : '';
   $('loading').hidden = true; $('setup').hidden = false; updateQuote();
 }
@@ -2294,8 +2331,8 @@ function startLoansApply(c) { S.credit = (SLN().tiers[c.credit] || SLN().tiers.m
 /* 관공서·은행: 사장이 직접 찾아간다. 평일 9~18시, 하루에 쓸 수 있는 시간 제한 */
 const OFF = () => B2().offices, OFFB = { gu: 0, health: 1, tax: 2, bank: 3, sinbo: 4, semas: 5, edu: 6, kinfa: 8 };
 const offOpen = () => { const d = dateOf(S.day).getDay(); return d !== 0 && d !== 6 && !holidayName(S.day); };
-function errLeft() { if (!S.err || S.err.day !== S.day) S.err = { day: S.day, used: 0 }; return ownCap() - S.err.used; }
-function officeGo(o) { if (!offOpen()) { toast(`${jo(o.name, '은', '는')} 오늘 쉽니다`, '기관은 평일 9~18시에만 엽니다. 주말과 공휴일에는 문을 닫습니다.'); return false; }
+function errLeft() { if (!S.err || S.err.day !== S.day) S.err = { day: S.day, used: 0 }; return ownCap() - S.err.used - ownerReserved(); }
+function officeGo(o) { if(ownerClash(o.hours))return false; if (!offOpen()) { toast(`${jo(o.name, '은', '는')} 오늘 쉽니다`, '기관은 평일 9~18시에만 엽니다. 주말과 공휴일에는 문을 닫습니다.'); return false; }
   if (errLeft() < o.hours) { toast('오늘은 시간이 부족합니다', `${o.name}에 다녀오려면 ${o.hours}시간이 걸리는데, 오늘 남은 시간은 ${errLeft()}시간입니다. 내일 다시 가세요.`); return false; }
   S.err.used += o.hours; if (S.phase === 'prep') S.hour = Math.min(OFF().close, Math.max(S.hour, OFF().open) + o.hours); addLog(`${o.name}에 다녀왔습니다 (${o.hours}시간).`); return true; }
 const officeOfPermit = id => OFF().list.find(o => (o.permits || []).includes(id));
@@ -2331,7 +2368,7 @@ function setView(v) { document.body.classList.toggle('v-home', v === 'home'); do
   const home = document.createElement('button'); home.setAttribute('role', 'tab'); home.dataset.t = 'home'; home.textContent = '가게'; tabs.insertBefore(home, tabs.firstChild);
   tabs.querySelectorAll('[data-t]').forEach(b => { const k = b.dataset.t, t = b.textContent.replace(/^\S+\s/, m => /[가-힣]/.test(m) ? m : '').trim(); b.innerHTML = (NAVIC[k] != null ? `<i class="nav-ic" style="background-position:0 ${NAVIC[k] * 100 / 12}%" aria-hidden="true"></i>` : `<i class="nav-emo" aria-hidden="true">${NAVEMO[k] || '•'}</i>`) + `<span>${esc(t)}</span>`; });
   layout.insertBefore(tabs, layout.firstChild);
-  const side = document.createElement('aside'); side.className = 'side-col'; for (const q of ['.daily-stats', '.talk-panel', '.chart-panel']) { const el = game.querySelector(q); if (el) side.appendChild(el); }
+  const side = document.createElement('aside'); side.className = 'side-col'; for (const q of ['#v2Bar','.daily-stats', '.talk-panel', '.chart-panel']) { const el = game.querySelector(q); if (el) side.appendChild(el); }
   layout.insertBefore(side, game.querySelector('.management-column')); })();
 function gmEnter() { document.body.classList.add('in-game'); const act = document.querySelector('.header-actions'), bar = document.querySelector('.status-inner'); if (act && bar && act.parentNode !== bar) bar.appendChild(act); setView('home'); }
 
@@ -2341,13 +2378,13 @@ function own() { if (!S.own) S.own = { fat: 20, did: {}, last: {}, sick: 0, rep:
 const ownAct = id => OWN().acts.find(a => a.id === id);
 function ownCap() { const o = own(); if (o.sick > 0) return 0; return OFF().dayHours + (o.fat >= OWN().tiredAt ? 0 : OWN().overHours); }
 function ownUse(h) { errLeft(); S.err.used += h; phaseKey = ''; }
-function ownSpend(h, what) { const left = errLeft();
+function ownSpend(h, what) { if(ownerClash(h))return false; const left = errLeft();
   if (own().sick > 0) { toast('몸살로 누워 있습니다', `무리한 탓에 ${own().sick}일 더 쉬어야 합니다. 그동안 가게는 직원들이 돌립니다.`); return false; }
   if (left < h) { toast('오늘은 시간이 부족합니다', `${what}에는 ${h}시간이 드는데, 오늘 남은 시간은 ${Math.max(0, left)}시간입니다.`); return false; }
   const before = S.err.used; ownUse(h);
   if (before <= OFF().dayHours && S.err.used > OFF().dayHours) toast('오늘 8시간을 넘겼습니다', '더 움직일 수는 있지만 피로가 빠르게 쌓입니다. 피로가 심하면 며칠 앓아눕습니다.');
   return true; }
-const ownLeftTxt = () => { const o = own(), used = (errLeft(), S.err.used), base = OFF().dayHours, l = Math.max(0, base - used), ov = Math.max(0, ownCap() - Math.max(used, base)); return o.sick > 0 ? '몸살' : l > 0 ? l + '시간' : ov > 0 ? `무리 ${ov}시간` : '없음'; };
+const ownLeftTxt = () => { const o = own(), used = (errLeft(), S.err.used + ownerReserved()), base = OFF().dayHours, l = Math.max(0, base - used), ov = Math.max(0, ownCap() - Math.max(used, base)); return o.sick > 0 ? '몸살' : l > 0 ? l + '시간' : ov > 0 ? `무리 ${ov}시간` : '없음'; };
 const ownFatWord = f => f >= OWN().sickAt ? '쓰러지기 직전' : f >= OWN().tiredAt ? '많이 지침' : f >= 40 ? '조금 피곤함' : '거뜬함';
 const ownWatching = () => S.own && S.own.did.watch === S.day;
 const ownCapF = () => (ownWatching() ? 1 + ownAct('watch').cap / 100 : 1) * storyCapF() * v30Cap();
@@ -2466,7 +2503,7 @@ function renderOwner(p) { const o = own(), O = OWN(), cap = ownCap(), left = Mat
   p.innerHTML = `<div class="own-me">${ownFace(88)}<div><b>사장 (나)</b><span class="small muted">지금 모습: ${OWNEX[ownEx()]}</span><button class="button" data-ownav>모습 바꾸기</button></div></div>
     <div class="sum-pills"><span>오늘 남은 시간 <b>${ownLeftTxt()}</b></span><span>사장 피로 <b class="${o.fat >= O.tiredAt ? 'negative' : ''}">${Math.round(o.fat)} · ${ownFatWord(o.fat)}</b></span><span>지금 <b>${S.phase === 'prep' ? '개업 준비 중' : S.phase === 'open' ? '영업 중' : '영업 전'}</b></span></div>
     <div class="own-time" role="img" aria-label="오늘 쓴 시간 ${used}시간">${Array.from({ length: tot }, (_, i) => `<i class="${i < used ? 'u' : ''}${i >= base ? ' o' : ''}${i >= cap ? ' x' : ''}"></i>`).join('')}</div>
-    <p class="small muted">사장은 매장에서 직접 근무하지 않지만, 경영 업무는 직접 수행해야 합니다. 하루 ${base}시간 안에서 업무를 선택하세요. ${O.overHours}시간까지 초과 근무가 가능하지만 피로가 빠르게 누적되고, 피로가 ${O.sickAt}을 넘으면 ${O.sickDays}일간 활동할 수 없습니다. 업무 시간이 적은 날은 피로가 회복됩니다. 관공서 방문, 면접, 면담, 긴급 구매도 같은 시간에서 차감됩니다.</p>
+    <p class="small muted">매장 근무와 경영 업무는 사장 시간을 함께 씁니다. 하루 ${base}시간 안에서 업무를 선택하세요. ${O.overHours}시간까지 초과 근무가 가능하지만 피로가 빠르게 누적되고, 피로가 ${O.sickAt}을 넘으면 ${O.sickDays}일간 활동할 수 없습니다. 업무 시간이 적은 날은 피로가 회복됩니다. 관공서 방문, 면접, 면담, 긴급 구매도 같은 시간에서 차감됩니다.</p>
     <div class="own-grid">${O.acts.map(card).join('')}</div>
     ${o.rep ? `<h3 class="section-title">최근 점검 결과 <span class="small muted">${o.rep.d}</span></h3><ul class="small">${o.rep.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     ${o.sup && o.sup.until > S.day ? `<p class="small">납품 단가 할인: <b>${esc((supList().find(s => s.id === o.sup.id) || {}).name || '')} ${o.sup.disc}%</b>, ${o.sup.until - S.day}일 남음${o.sup.lock > S.day ? ` · 전속 거래 약속 ${o.sup.lock - S.day}일 남음` : ''}</p>` : ''}
@@ -2903,6 +2940,7 @@ function supGen() {
 function supList() { if (!S) return ECON.suppliers; if (!S.sups) supGen(); return S.sups; }
 { const _ad = arrivalDay; arrivalDay = (sup, from) => { let d; if (sup.days) { d = from + 1; let g = 0; while (!supOpen(sup, d) && g++ < 30) d++; } else d = _ad(sup, from); return d + (sup.reg === false ? 1 : 0); }; }
 function quote30(sup, amt) {
+  if(!(amt>0))return {cost:0,fee:0,bulk:0,pm:0,txt:'주문 필요 없음'};
   const pm = (sup.priceMod || 0) + (sup.up || 0) - supDisc(sup), bulk = sup.bulkAt && amt >= sup.bulkAt ? sup.bulkDisc : 0, fee = sup.min && amt < sup.min ? sup.fee : 0, t = [];
   if (pm) t.push(`단가 ${pm > 0 ? '+' : ''}${Math.round(pm * 10) / 10}%`); if (bulk) t.push(`대량 할인 ${bulk}%`); if (fee) t.push(`최소 주문 미달 배송비 ${man(fee)}`);
   return { cost: Math.round(amt * (1 + (pm - bulk) / 100)) + fee, fee, bulk, pm, txt: t.join(', ') };
@@ -3004,10 +3042,10 @@ const v30Spoil = () => { if (!S) return 1; const O = V30().order; return clamp(O
 const v30Sat = () => { if (!S) return 0; const O = V30().order; return ((S.sQ == null ? 60 : S.sQ) - 60) / O.qSat - Math.min(6, Math.max(0, (S.sAge || 0) - O.oldAt) * O.oldSat); };
 const v30Cap = () => { const m = S && S.mr; if (!m || m.day !== S.day || !m.P) return 1; return S.ds.srv.reduce((a, b) => a + b, 0) > m.P ? V30().open.overCap : 1; };
 function recFor(sup) { const est = estDailyCogs(), late = S.phase === 'open' && sup.cutoff != null && S.hour >= sup.cutoff, from = S.day + (late ? 1 : 0), arrive = arrivalDay(sup, from), next = arrivalDay(sup, from + 1), cover = Math.max(arrive, next) - S.day + S.ops.days;
-  return { est, arrive, next, cover, late, need: Math.max(0, cover * est - S.stock - transit()) }; }
+  return { est, arrive, next, cover, late, need: realOrderNeed(cover,est) }; }
 orderSection = dc => {
   const main = supOf(), sup = supList().find(s => s.id === OF.sid) || main, r = recFor(sup), dn = '일월화수목금토', O = V30().order;
-  const base = Math.max(r.need, r.est), amt = Math.round(base * OF.k / 1e4) * 1e4, q = quote30(sup, amt), after = Math.max(0, S.stock + transit() - r.est * (r.arrive - S.day)) + amt, days = after / Math.max(r.est, 1), age = S.sAge || 0, want = r.next - r.arrive + S.ops.days, over = days > want + 1.5, under = days < want - 1;
+  const base = r.need, amt = realOrderAmount(base,OF.k), q = quote30(sup, amt), after = Math.max(0, S.stock + transit() - r.est * (r.arrive - S.day)) + amt, days = after / Math.max(r.est, 1), age = S.sAge || 0, want = r.next - r.arrive + S.ops.days, over = days > want + 1.5, under = days < want - 1;
   const cal = Array.from({ length: 10 }, (_, i) => S.day + i).map(d => { const open = supOpen(sup, d), hn = holidayName(d), arr = S.orders.filter(o => o.arrive === d).reduce((a, o) => a + o.amt, 0);
     return `<div class="cal-day ${open ? '' : 'closed'} ${arr ? 'arrive' : ''}" title="${hn || ''}"><small>${dateOf(d).getMonth() + 1}/${dateOf(d).getDate()} ${dn[dateOf(d).getDay()]}</small><b>${arr ? '입고 ' + man(arr) : open ? (sup.days ? '배송' : '영업') : hn ? esc(hn) : '휴무'}</b></div>`; }).join('');
   const c = typeof cri === 'function' && cri().cur, ev = c ? `${criDef(c.id).name} ${Math.max(0, c.at - S.day)}일 뒤` : '', hol = [1, 2, 3, 4, 5].map(i => holidayName(S.day + i) ? `${dayLabel(S.day + i)} ${holidayName(S.day + i)}` : '').filter(Boolean).join(', ');
@@ -3135,14 +3173,14 @@ document.addEventListener('click', ev => {
     case 'supQ': supLook(id, 'q'); break;
     case 'supR': supLook(id, 'r'); break;
     case 'ofK': OF.k = +b.dataset.v; renderPanel(); break;
-    case 'order30': { const sup = supList().find(s => s.id === OF.sid) || supOf(), r = recFor(sup), amt = Math.round(Math.max(r.need, r.est) * OF.k / 1e4) * 1e4; if (placeOrder(amt, '사장 직접', sup.id)) { OF.k = 1; save(); render(true); } break; }
+    case 'order30': { const sup = supList().find(s => s.id === OF.sid) || supOf(), r = recFor(sup), amt = realOrderAmount(r.need,OF.k); if (placeOrder(amt, '사장 직접', sup.id)) { OF.k = 1; save(); render(true); } break; }
   }
 });
 
 
 /* ===== v31: 노사 갈등·파업, 긴급 대응, 폐업 절차, 채무 정리(개인회생·파산), 여러 점포, 매년 결산 ===== */
 const V31 = () => ECON.v31, law31 = k => V31().law.find(x => x.k === k) || { name: k, rule: '', art: '' };
-const lawLi = (ks, fold) => `${fold ? `<details class="law-det"><summary>관련 법 ${ks.length}가지 보기</summary>` : ''}<ul class="info-list law-list">${ks.map(k => { const L = law31(k); return `<li><b>${esc(L.name)}.</b> ${esc(L.rule)} <small class="muted">${esc(L.art)}${L.url ? ` · <a class="link" href="${esc(L.url)}" target="_blank" rel="noopener">${esc(L.src)}</a>` : ''}${L.chk ? '' : ' · <span class="tag">원문 대조 예정</span>'}</small></li>`; }).join('')}</ul>${fold ? '</details>' : ''}`;
+const lawLi = (ks, fold=true) => `${fold ? `<details class="law-det"><summary>관련 법 ${ks.length}가지 보기</summary>` : ''}<ul class="info-list law-list">${ks.map(k => { const L = law31(k); return `<li><b>${esc(L.name)}.</b> ${esc(L.rule)} <small class="muted">${esc(L.art)}${L.url ? ` · <a class="link" href="${esc(L.url)}" target="_blank" rel="noopener">${esc(L.src)}</a>` : ''}${L.chk ? '' : ' · <span class="tag">원문 대조 예정</span>'}</small></li>`; }).join('')}</ul>${fold ? '</details>' : ''}`;
 const rowsHtml = rows => `<div class="table-wrap"><table class="data-table"><tbody>${rows.map(r => `<tr><td>${esc(r[0])}${r[2] ? `<br><small class="muted">${esc(r[2])}</small>` : ''}</td><td class="r ${r[1] < 0 ? 'negative' : ''}">${r[1] < 0 ? '−' : '+'}${man(Math.abs(r[1]))}</td></tr>`).join('')}</tbody></table></div>`;
 const debtSum = () => S.loan.balance + (S.loans || []).reduce((a, L) => a + L.balance, 0), apSum31 = () => (S.ap || []).reduce((a, x) => a + x.cost, 0);
 
@@ -3187,15 +3225,15 @@ const URG = {
       ['이름과 연락처를 적고 나중에 받기로 한다', '손님은 편하지만 일부는 대금을 보내지 않습니다.', () => { const l = sale * U.posLoss * .35; S.cash -= l; repAdd(.5); addLog(`외상 장부에 적고 보냈습니다. ${man(l)}은 끝내 들어오지 않았습니다.`, 'ev'); }],
       ['고칠 때까지 주문을 받지 않는다', '확실하지만 그동안 매출이 없습니다.', () => { const l = sale * U.posLoss; S.cash -= l; repAdd(-1); addLog(`단말기를 고칠 때까지 주문을 멈췄습니다. 매출 약 ${man(l)}을 놓쳤습니다.`, 'ev'); }]],
     miss: () => { const l = sale * U.posLoss * 1.2; S.cash -= l; repAdd(-3); addLog(`결제가 안 되는데 안내가 없어 손님들이 화를 냈습니다. 매출 약 ${man(l)}을 놓쳤습니다.`, 'ev red'); } }; },
-  group: () => { const U = V31().urg, n = U.groupN, W = S.emps.filter(working).length, tk = (S.menu.filter(m => m.on).reduce((a, m) => a + m.price, 0) / Math.max(1, S.menu.filter(m => m.on).length)) || 10000, gain = n * tk * (1 - industry(S.cfg.ind).cogsRate / 100); return { title: `단체 손님 ${n}명 문의`, body: `지금 전화가 왔습니다. "30분 뒤에 ${n}명이 가도 됩니까? 안 되면 다른 데로 갑니다." 지금 일하는 직원은 ${W}명입니다.`,
-    opts: [['받는다', `이익 약 ${man(gain)} (가정) · 인력이 부족하면 다른 손님이 밀립니다.`, q => { S.cash += gain; S.acc.revenue += n * tk / 1.1; S.acc.cogs += (n * tk - gain) / 1.1; for (const e of S.emps.filter(working)) e.fatigue = clamp(e.fatigue + 6, 0, 100); if (W < 3) { repAdd(-2); addLog(`단체 ${n}명을 받았지만 인력이 부족해 다른 손님들이 오래 기다렸습니다. 이익 ${man(gain)}.`, 'ev'); } else { repAdd(.5 + q); addLog(`단체 ${n}명을 받았습니다. 이익 ${man(gain)}.`, 'ev'); } }],
-      ['인원을 절반만 받겠다고 한다', '절반만 오거나 아예 오지 않을 수 있습니다.', () => { if (Math.random() < .5) { S.cash += gain / 2; S.acc.revenue += n * tk / 2.2; S.acc.cogs += (n * tk - gain) / 2.2; addLog(`단체 손님 절반을 받았습니다. 이익 ${man(gain / 2)}.`); } else addLog('단체 손님이 다른 가게로 갔습니다.'); }],
+  group: () => { const n = V31().urg.groupN, W = S.emps.filter(e => onDuty(e,S.hour,dateOf(S.day).getDay())).length; return { title: `단체 손님 ${n}명 문의`, body: `30분 뒤 ${n}명이 방문하려 합니다. 현재 근무자 ${W}명. 다음 영업 처리에서 재료·인력·좌석이 모두 충분해야 결제가 이루어집니다.`,
+    opts: [['받는다', '접수 후 실제 조리·응대가 가능한 경우만 판매됩니다.', () => realQueue(n,{label:'긴급 단체'})],
+      ['인원을 절반만 받겠다고 한다', '절반만 오거나 아예 오지 않을 수 있습니다.', () => { if (Math.random() < .5) realQueue(Math.ceil(n/2),{label:'긴급 단체(절반)'}); else addLog('단체 손님이 다른 가게로 갔습니다.'); }],
       ['정중히 거절한다', '무리하지 않습니다.', () => addLog('단체 손님을 거절했습니다.')]],
-    miss: () => { repAdd(-1); addLog('단체 손님 전화에 답을 못 해 끊겼습니다. "전화 응대가 엉망"이라는 말이 돌았습니다.', 'ev'); } }; }
+    miss: () => { repAdd(-1); addLog('단체 손님 전화에 답하지 못했습니다.', 'ev'); } }; }
 };
 function urgRoll() { const U = V31().urg; if (!S.uq) S.uq = { day: -1, hour: -1, last: -99 }; const q = S.uq;
   if (q.day !== S.day) { q.day = S.day; q.hour = -1; if (S.day - q.last >= U.minGap && S.day - (S.openDay || 0) > 7 && Math.random() < U.pDay * (1 + brs().filter(b => b.st === 'open').length * .3)) q.hour = ri(S.hours.open + 1, Math.max(S.hours.open + 1, S.hours.close - 2)); }
-  if (q.hour >= 0 && S.hour >= q.hour) { q.hour = -1; q.last = S.day; const ks = Object.keys(URG); let u = null; for (let i = 0; i < 4 && !u; i++) u = URG[U.w ? rpW(U.w) : pick(ks)](); if (u) urgent(u); } }
+  if (!S.closedToday && !S.suspend && S.hour < S.hours.close && q.hour >= 0 && S.hour >= q.hour) { q.hour = -1; q.last = S.day; const ks = Object.keys(URG); let u = null; for (let i = 0; i < 4 && !u; i++) u = URG[U.w ? rpW(U.w) : pick(ks)](); if (u) urgent(u); } }
 { const _t = tick; tick = () => { _t(); if (S && !S.over && S.phase === 'open' && !modalOpen && !(S.lab && S.lab.st === 'strike')) urgRoll(); }; }
 
 /* ---------- 노사 관계: 집단 요구 → 노조 교섭 → 조정 → 찬반투표 → 파업 ---------- */
@@ -3322,7 +3360,7 @@ function closeCalc(now) { const X = B3().exit, C = CLX(), cl = S.cl || {}, W = a
   const nf = now ? (S.cl ? clamp((S.cl.at - S.day) / C.noticeDays, 0, 1) : 1) : 0, notice = W.reduce((a, e) => a + (S.day - e.hired >= 90 ? monthlyWage(e) * F('labor.dismissalNoticeDays') / 30 : 0), 0) * nf, sev = W.reduce((a, e) => a + severance(e), 0);
   const restore = ten === 'buy' ? 0 : S.fitout * X.restorePct / 100, grant = cl.hope ? Math.min(C.hopeMax, S.cfg.area / 3.3 * C.hopePer33, restore) : 0;
   const leaseM = cl.leaseM != null ? cl.leaseM : C.leaseMonths, used = cl.usedPct != null ? cl.usedPct : X.usedPct, vatNow = S.cfg.biz === 'simple' ? 0 : Math.max(0, S.vatOut - S.vatIn), vatLeft = S.cfg.biz === 'simple' ? 0 : (S.stock + (eq + S.fitout) * keep) * pct('tax.vat'), debt = debtSum(), ap = apSum31();
-  if (S.deposit) rows.push(['보증금 반환', S.deposit]); if (S.price) rows.push(['상가 매각', S.price]);
+  if (S.deposit) rows.push(['보증금 반환', S.deposit]); if (S.price) rows.push(['상가 매각', S.price]); realExitRows(rows);
   if (ten === 'monthly' && leaseM) rows.push([`임대차 중도 해지 위약금 (월세 ${leaseM}개월 치)`, -S.rent * leaseM, cl.leaseM != null ? '임대인과 합의한 금액' : '합의가 없으면 석 달 치를 냅니다 (가정)']);
   if (eq) rows.push([`설비 중고 처분 (새 값의 ${Math.round(used)}%)`, eq * used / 100]); if (S.stock > 1000) rows.push([`남은 재료 처분 (장부가의 ${C.stockPct}%)`, S.stock * C.stockPct / 100]);
   if (restore) rows.push([`원상복구 공사 (인테리어비의 ${X.restorePct}%)`, -restore, '가정']); if (grant) rows.push(['희망리턴패키지 점포철거비 지원', grant, '철거 뒤 증빙을 내면 입금됩니다']);
@@ -3330,7 +3368,7 @@ function closeCalc(now) { const X = B3().exit, C = CLX(), cl = S.cl || {}, W = a
   if (vatNow) rows.push(['이번 과세기간 부가가치세', -vatNow]); if (vatLeft > 1000) rows.push(['남은 재고·설비에 대한 부가가치세', -vatLeft, `설비·인테리어는 6개월마다 25%씩 줄여 계산 (${law31('closeVat').art})`]);
   for (const b of brs().filter(b => b.st !== 'closed')) { const v = brLiq(b); rows.push([`${b.name} 정리`, v, '보증금 반환 − 원상복구 − 퇴직금·해고예고수당 (간이 계산)']); }
   if (ap) rows.push(['거래처 외상 대금', -ap]); if (debt) rows.push(['대출 전액 상환', -debt]); if (S.rh) rows.push(['개인회생 남은 변제금', -S.rh.pay * S.rh.left]); if (S.famLoan) rows.push(['가족 차입금', -S.famLoan]);
-  const liab = { wage: notice + sev, tax: vatNow + (vatLeft > 1000 ? vatLeft : 0), gen: debt + ap + (S.famLoan || 0) + (S.rh ? S.rh.pay * S.rh.left : 0) + (ten === 'monthly' ? S.rent * leaseM : 0) + restore };
+  const liab = { wage: notice + sev, tax: vatNow + (vatLeft > 1000 ? vatLeft : 0), gen: debt + ap + realDepositTotal() + (S.famLoan || 0) + (S.rh ? S.rh.pay * S.rh.left : 0) + (ten === 'monthly' ? S.rent * leaseM : 0) + restore };
   return { rows, final: S.cash + rows.reduce((a, r) => a + r[1], 0), liab, assets: Math.max(0, S.cash) + rows.filter(r => r[1] > 0).reduce((a, r) => a + r[1], 0), over: Math.max(0, -S.cash) }; }
 function closeStart() { if (S.over) return; if (S.cl) return closeFinalAsk(); const C = CLX(), W = active().filter(e => S.day - e.hired >= 90), nPay = W.reduce((a, e) => a + monthlyWage(e) * F('labor.dismissalNoticeDays') / 30, 0), est = closeCalc(true);
   ask({ title: '폐업을 결정할까요?', quiet: true, body: `폐업은 버튼 하나로 끝나지 않습니다. 할 일은 여섯 가지입니다. 직원에게 알리기, 임대인과 정리하기, 설비와 재료 처분하기, 가게 원상복구, 세무서 신고, 세금 정산입니다. 지금 바로 정리하면 잔여 자금은 약 ${man(est.final)}입니다.`, html: lawLi(['notice', 'closeReport', 'closeVat', 'hope']),
@@ -3352,7 +3390,7 @@ function closeFinalAsk() { const cl = S.cl; ask({ title: '폐업 진행 중', qu
 function closeFinal(now) { const c = closeCalc(now), cap = S.cfg.capital;
   ask({ title: '폐업 정산', quiet: true, body: `세무서에 폐업신고를 하고 가게를 정리합니다. 지금 현금 ${man(S.cash)}에서 아래 항목을 더하고 뺍니다. 정리 후 잔여 자금은 ${man(c.final)}입니다 (처음 자본 ${man(cap)}). 되돌릴 수 없습니다.`, html: rowsHtml(c.rows) + lawLi(['closeReport', 'closeTax'], true),
     opts: [['폐업신고를 하고 정산한다', '', () => closeApply(c)], ['아직 닫지 않는다', '', () => { if (S.cl && S.day >= S.cl.at) S.cl.at = S.day + 1; }]] }); }
-function closeApply(c) { const cap = S.cfg.capital, why = S.endWhy ? `폐업 (${S.endWhy})` : '자진 폐업'; setSpeed(0);
+function closeApply(c) { holdExit(c.rows); realClearBalances(); const cap = S.cfg.capital, why = S.endWhy ? `폐업 (${S.endWhy})` : '자진 폐업'; setSpeed(0);
   for (const e of active()) { e.status = 'gone'; e.left = S.day; } S.deposit = 0; S.price = 0; S.loan.balance = 0; S.loans = []; S.ap = []; S.stock = 0; S.rh = null; for (const b of brs()) b.st = 'closed'; S.cl = null;
   if (c.final >= 0) { S.cash = c.final; recordResult(why, c.final); S.over = true; save(); addLog(`폐업신고를 마쳤습니다. 잔여 자금 ${man(c.final)}.`, 'ev red');
     return ask({ title: '가게를 정리했습니다', quiet: true, body: `${S.day}일 동안 운영했습니다. 처음 자본 ${man(cap)}, 최종 잔여 자금 ${man(c.final)} (${c.final >= cap ? '+' : '−'}${man(Math.abs(c.final - cap))}). 사장의 생활비 인출액은 ${man(S.owner.total)}입니다. 폐업 뒤에도 부가가치세 확정신고와 내년 5월 종합소득세 신고가 남아 있습니다.`, html: lawLi(['closeVat', 'closeTax']), opts: [['새 게임', '설정 화면으로 갑니다.', newGame31]] }); }
@@ -3387,12 +3425,12 @@ function rehabMonthly() { const h = S.rh, D = DBT(); if (!h) return;
   if (S.cash >= h.pay) { S.cash -= h.pay; h.left--; h.miss = 0; addLog(`개인회생 변제금 ${man(h.pay)} 납부. 남은 횟수 ${h.left}회.`); if (h.left <= 0) { const cut = Math.max(0, h.debt0 - h.pay * D.months); S.rh = null; S.credit = clamp(S.credit + 150, 300, 1000); ask({ title: '개인회생 변제를 마쳤습니다', body: `${D.months}개월 동안 변제금을 모두 냈습니다. 남은 빚 ${man(cut)}은 면책됐습니다. 이제 빚 없이 다시 시작합니다.`, opts: [['계속 운영', '', () => {}]] }); } }
   else { h.miss++; addLog(`개인회생 변제금 ${man(h.pay)}을 내지 못했습니다 (${h.miss}회째). ${D.missMax}회 밀리면 절차가 폐지됩니다 (횟수는 가정).`, 'ev red'); if (h.miss >= D.missMax) { S.rh = null; ask({ title: '개인회생 절차가 폐지됐습니다', body: '변제금을 여러 번 내지 못해 법원이 절차를 폐지했습니다. 면책받지 못한 빚이 모두 되살아났습니다. 남은 길은 폐업과 파산입니다.', opts: [['파산을 신청한다', '', () => bankrupt('개인회생 폐지')]] }); } } }
 function bankrupt(why) { const c = closeCalc(true), L = c.liab, D = DBT(); let a = c.assets; const pw = Math.min(a, L.wage); a -= pw; const pt = Math.min(a, L.tax); a -= pt; const pg = Math.min(a, L.gen + c.over), cut = L.gen + c.over - pg, left = (L.wage - pw) + (L.tax - pt), corp = S.cfg.biz === 'corp'; setSpeed(0);
-  for (const e of active()) { e.status = 'gone'; e.left = S.day; } S.deposit = 0; S.price = 0; S.loan.balance = 0; S.loans = []; S.ap = []; S.stock = 0; S.rh = null; S.cl = null; for (const b of brs()) b.st = 'closed'; S.cash = -left; recordResult(`파산 (${why})`, -left); S.over = true; save();
+  for (const e of active()) { e.status = 'gone'; e.left = S.day; } S.deposit = 0; S.price = 0; S.loan.balance = 0; S.loans = []; S.ap = []; S.stock = 0; S.rh = null; S.cl = null; for (const b of brs()) b.st = 'closed'; S.cash = -left; realClearBalances(); recordResult(`파산 (${why})`, -left); S.over = true; save();
   addLog(`${corp ? '법인 파산' : '개인파산'}을 신청했습니다. 재산 ${man(c.assets)}을 청산해 나눠 갚았습니다.`, 'ev red');
   ask({ title: corp ? '법인 파산' : '파산 선고와 면책', quiet: true, body: `${S.day}일 동안 운영한 가게가 파산으로 끝났습니다. 청산한 재산 ${man(c.assets)}으로 직원 임금·퇴직금 ${man(pw)}, 세금 ${man(pt)}, 대출과 거래처 대금 ${man(pg)}을 갚았습니다. 갚지 못한 대출과 거래처 대금 ${man(cut)}은 면책됐습니다.${left > 0 ? ` 직원 임금·퇴직금과 세금 ${man(left)}은 면책되지 않아 계속 갚아야 합니다.` : ''} 사장의 생활비 인출액은 ${man(S.owner.total)}입니다. 갚는 순서는 간단히 계산했습니다 (가정).`, html: lawLi(['bankrupt']), opts: [['새 게임', '설정 화면으로 갑니다.', newGame31]] }); }
 function debtAfterClose(why) { const d = S.leftDebt, corp = S.cfg.biz === 'corp';
   ask({ title: '정리하고도 빚이 남았습니다', quiet: true, body: `가게를 정리했지만 ${man(d.total)}이 부족합니다. 이 가운데 직원 임금·퇴직금 ${man(d.liab.wage)}과 세금 ${man(d.liab.tax)}은 파산해도 면책되지 않습니다.`, html: lawLi(['bankrupt', 'rehab', 'newstart']), opts: [
-    [corp ? '법인 파산을 신청한다' : '개인파산을 신청한다', '대출과 거래처 대금의 남은 부분을 면책받습니다.', () => { const cut = Math.max(0, d.total - Math.min(d.total, d.liab.wage + d.liab.tax)), left = d.total - cut; S.cash = -left; recordResult('폐업 뒤 파산', -left); S.over = true; save(); ask({ title: '파산 선고와 면책', quiet: true, body: `${S.day}일 동안 운영한 가게를 닫고 파산을 신청했습니다. 빚 ${man(cut)}은 면책됐습니다.${left > 0 ? ` 임금·퇴직금과 세금 ${man(left)}은 계속 갚아야 합니다.` : ''}`, opts: [['새 게임', '설정 화면으로 갑니다.', newGame31]] }); }],
+    [corp ? '법인 파산을 신청한다' : '개인파산을 신청한다', '대출과 거래처 대금의 남은 부분을 면책받습니다.', () => { const cut = Math.max(0, d.total - Math.min(d.total, d.liab.wage + d.liab.tax)), left = d.total - cut; S.cash = -left; realClearBalances(); recordResult('폐업 뒤 파산', -left); S.over = true; save(); ask({ title: '파산 선고와 면책', quiet: true, body: `${S.day}일 동안 운영한 가게를 닫고 파산을 신청했습니다. 빚 ${man(cut)}은 면책됐습니다.${left > 0 ? ` 임금·퇴직금과 세금 ${man(left)}은 계속 갚아야 합니다.` : ''}`, opts: [['새 게임', '설정 화면으로 갑니다.', newGame31]] }); }],
     ['취직해서 갚아 나간다', '빚을 그대로 안고 끝냅니다. 급여 소득이 생기면 개인회생을 신청할 수 있습니다.', () => { S.cash = -d.total; recordResult(why + ' · 빚 남음', -d.total); S.over = true; save(); ask({ title: '빚을 안고 가게를 닫았습니다', quiet: true, body: `${S.day}일 동안 운영했습니다. 남은 빚은 ${man(d.total)}입니다.`, opts: [['새 게임', '설정 화면으로 갑니다.', newGame31]] }); }]] }); }
 const _exit31 = exitGame;
 exitGame = sell => sell ? _exit31(true) : closeStart();
@@ -3491,7 +3529,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-c]
 
 /* ===== v32 (3차): 법 규정 점검 반영 · 임대차 · 노무 일상 ===== */
 const V32 = () => ECON.v32, LSX = () => V32().lease, LBX = () => V32().labor, LAWS = () => (ECON.v30.law || []).concat(V31().law, V32().law, (ECON.v34 || {}).law || [], (ECON.v35 || {}).law || [], (ECON.v36 || {}).law || [], (ECON.v37 || {}).law || [], (ECON.v38 || {}).law || [], (ECON.v39 || {}).law || [], (ECON.v40 || {}).law || [], (ECON.v41 || {}).law || [], (ECON.v42 || {}).law || [], (ECON.v43 || {}).law || []), L32 = k => LAWS().find(x => x.k === k) || { name: k, rule: '', art: '' };
-const lawLi2 = (ks, fold) => `${fold ? `<details class="law-det"><summary>관련 법 ${ks.length}가지 보기</summary>` : ''}<ul class="info-list law-list">${ks.map(k => { const L = L32(k); return `<li><b>${esc(L.name)}.</b> ${esc(L.rule)} <small class="muted">${esc(L.art)}${L.url ? ` · <a class="link" href="${esc(L.url)}" target="_blank" rel="noopener">${esc(L.src)}</a>` : L.src ? ' · ' + esc(L.src) : ''}${L.chk === false ? ' · <span class="tag">원문 대조 예정</span>' : ''}</small></li>`; }).join('')}</ul>${fold ? '</details>' : ''}`;
+const lawLi2 = (ks, fold=true) => `${fold ? `<details class="law-det"><summary>관련 법 ${ks.length}가지 보기</summary>` : ''}<ul class="info-list law-list">${ks.map(k => { const L = L32(k); return `<li><b>${esc(L.name)}.</b> ${esc(L.rule)} <small class="muted">${esc(L.art)}${L.url ? ` · <a class="link" href="${esc(L.url)}" target="_blank" rel="noopener">${esc(L.src)}</a>` : L.src ? ' · ' + esc(L.src) : ''}${L.chk === false ? ' · <span class="tag">원문 대조 예정</span>' : ''}</small></li>`; }).join('')}</ul>${fold ? '</details>' : ''}`;
 const lawAsk = (title, body, ks) => ask({ title, quiet: true, body, html: lawLi2(ks), opts: [['확인', '', () => {}]] });
 const rw = (a, b, u) => ri(a / u, b / u) * u, typeName = t => (OWN().nego.types.find(x => x.id === t) || {}).name || '';
 
@@ -3636,7 +3674,8 @@ function leaseHard(title, body, lo, hi, laws) { const askP = ri(lo, hi), base = 
 leaseRenew = () => { if (!leased()) return; const l = ls(), T = LSX(), yr = Math.round((S.day + 1) / 365), cap = F('lease.annualIncreaseCap'), vac = locById(S.cfg.loc).vacancy, k = lsConv(); if (l.out || l.evict) return;
   if (l.ever) return leaseHard(`임대차 ${yr}년 차: 갱신 거절 통보`, `월세가 3개월 치 밀린 적이 있어 임대인이 계약 갱신을 거절할 수 있습니다. 5% 인상 상한도 주장할 수 없고, 권리금 회수 기회도 보호받지 못합니다.`, T.over10[0], T.over10[1], ['lsLate', 'lsRenew']);
   if (yr >= 10) { if (Math.random() < T.refuse10[l.land]) return leaseHard(`임대차 ${yr}년 차: 갱신 요구권이 끝났습니다`, `최초 계약일부터 10년이 지나 더는 갱신을 요구할 수 없습니다. 임대인은 조건을 새로 정할 수 있고 5% 상한도 적용되지 않습니다. 다만 권리금 회수 기회는 10년이 지나도 보호됩니다.`, T.over10[0], T.over10[1], ['lsRenew', 'lsPrem']); }
-  const capOn = k.in && yr < 10, askP = capOn ? (vac > 10 && !l.sour ? Math.min(cap, 2) : cap) : ri(T.capOver[0], T.capOver[1]);
+  const capOn = k.in && yr < 10, requested = capOn ? (vac > 10 && !l.sour ? Math.min(cap, 2) : cap) : ri(T.capOver[0], T.capOver[1]);
+  const askP=Math.min(capOn?cap:T.capOver[1],Math.round(requested*street()[3]*10)/10);
   ask({ title: `임대차 ${yr}년 차 갱신`, body: `건물주 ${l.landName}이 월세를 ${askP}% 올리자고 합니다 (${man(S.rent)} → ${man(S.rent * (1 + askP / 100))}). 환산보증금은 ${man(k.v)}으로 ${LSX().regionName[lsRegion()]} 기준 ${man(k.lim)} ${capOn ? `이하라 인상은 ${cap}%를 넘을 수 없습니다` : k.in ? '이하지만, 갱신 요구권이 끝나 새로 맺는 계약이라 5% 상한이 적용되지 않습니다' : '을 넘어 5% 상한이 적용되지 않습니다'}. 갱신 요구권은 최초 계약일부터 10년까지입니다 (지금 ${yr}년 차). 이 상권 공실률은 ${vac}%입니다.`, html: lawLi2(['lsRenew', 'lsCap', 'lsConv'], true), opts: [
     ['받아들인다', '', () => { S.rent *= 1 + askP / 100; addLog(`월세 ${askP}% 인상. 이제 ${man(S.rent)}.`); }],
     ['건물주를 만나 협상한다', '사장 시간 2시간. 상대 성격을 읽고 말을 고르세요. 협상이 깨지면 요구한 만큼 오릅니다.', () => setTimeout(() => leaseNego(askP, vac), 0)]] }); };
@@ -3756,7 +3795,7 @@ const cxLv = c => { const L = TK().lv; let i = 0; for (let j = 0; j < L.length; 
 const bondW = r => r.bond == null ? 1 : TK().w.base + r.bond / 100 * TK().w.per, cxKeep = r => r.bond == null ? 25 : TK().keep[cxLv(r)] - ((r.trust == null ? 50 : r.trust) - 50) * CTX().keepPer;
 const cxTraitKnown = c => c.nt >= TK().traitAfter;
 const svcCost = () => { const ms = menuStats(); return Math.max(500, Math.round((ms.ticket || 8000) * TK().svc.costX / 100) * 100); };
-function cxSale(n) { const tk = menuStats().ticket || 8000, net = n * tk * (1 - industry(S.cfg.ind).cogsRate / 100); S.cash += net; S.acc.revenue += n * tk / 1.1; S.acc.cogs += (n * tk - net) / 1.1; return net; }
+function cxSale(n) { return realQueue(n,{label:'손님 소개'}) ? 1 : 0; }
 function cxReview(c, text) { S.reviews.unshift({ id: 'rc' + S.day + ri(0, 999), day: S.day, d: fmtDate(dateOf(S.day)), site: pick(['네이버 플레이스', '카카오맵']), who: c.name[0] + '**', stars: 5, text }); }
 function cxDrop(c) { S.regulars = S.regulars.filter(x => x !== c); cx().pals = cx().pals.filter(x => x !== c); }
 function bondAdd(c, d, noAff) { cxInit(c); const lv0 = cxLv(c); c.bond = clamp(c.bond + d, 0, 100);
@@ -3809,7 +3848,7 @@ const CXFX = {
   empSad: x => { const e = x.emp; if (!e) return; x.notes.push(`손님 눈에 보일 정도입니다. ${e.name} 씨의 지금 기분은 ${Math.round(e.mood)}, 스트레스는 ${Math.round(e.stress)}입니다. 「직원」 탭에서 면담할 수 있습니다.`); },
   fix: x => { repAdd(.2); x.notes.push('손님 말대로 바로 손봤습니다. 평판이 조금 올랐습니다.'); },
   hush: x => { if (Math.random() < TK().hushP) { repAdd(-.3); x.notes.push('옆자리 손님이 기분이 상해 일찍 나갔습니다.'); } else x.notes.push('옆자리 손님이 사과하고 목소리를 낮췄습니다.'); },
-  toilet: x => { if (Math.random() < TK().toiletP) { const net = cxSale(1); x.d += 2; x.notes.push(`나오는 길에 미안하다며 하나 사 갔습니다. 이익 ${won(net)}.`); } },
+  toilet: x => { if (Math.random() < TK().toiletP) { if (cxSale(1)) { x.d += 2; x.notes.push('나오는 길에 하나 주문했습니다. 영업 처리 시 결제됩니다.'); } } },
   credit: x => { const tk = Math.round(menuStats().ticket || 8000), D = TK().credit; S.cash -= tk; cx().due.push({ t: 'credit', id: x.c.id, name: x.c.name, day: S.day + ri(D.days[0], D.days[1]), amt: tk }); x.keep = true; x.notes.push(`외상 ${won(tk)}을 달아 두었습니다.`); },
   free: x => { const tk = Math.round(menuStats().ticket || 8000); pay31(tk, 'other'); x.notes.push(`${won(tk)}을 가게가 부담했습니다.`); },
   hold: x => { const H = TK().hold; cx().due.push({ t: 'hold', id: x.c.id, name: x.c.name, day: S.day + 1, n: ri(H.n[0], H.n[1]) }); x.keep = true; x.notes.push('내일 저녁 자리를 비워 두기로 했습니다.'); },
@@ -3820,7 +3859,7 @@ const CXFX = {
   mort: x => { x.notes.push('건물에 근저당이 많으면 경매로 넘어갔을 때 보증금을 못 돌려받을 수 있습니다. 「매장」 탭에서 등기부등본을 700원에 열람해 확인할 수 있습니다.'); },
   rest: x => { own().fat = clamp(own().fat - TK().rest, 0, 100); x.notes.push('말하고 나니 조금 후련합니다. 사장 피로가 조금 풀렸습니다.'); },
   friend: x => { if (x.d > 0) { const f = cxInit(makeCust()); f.bond = TK().friendBond; f.lt = S.day; f.notes.push({ k: 'via', t: `${x.c.name} 씨가 데려온 친구`, d: S.day, done: true }); cxKeepPal(f); cxSale(1); x.notes.push(`친구 ${f.name} 씨와도 인사를 나눴습니다. 「손님」 탭의 아는 손님에 올랐습니다.`); } },
-  prepay: x => { const P = TK().prepay, amt = ri(P[0] / 1e4, P[1] / 1e4) * 1e4; S.cash += amt; S.acc.revenue += amt / 1.1; x.notes.push(`${man(amt)}을 미리 결제하고 갔습니다. 앞으로 그만큼은 돈을 받지 않고 내드려야 합니다 (게임에서는 받은 날 매출로 잡습니다. 가정).`); },
+  prepay: x => { const P = TK().prepay, amt = ri(P[0] / 1e4, P[1] / 1e4) * 1e4; S.cash += amt; realState().prepaid[x.c.id] = (realState().prepaid[x.c.id]||0)+amt; x.keep=true; realProfile(x.c); x.notes.push(`${man(amt)} 선수금 입금. 실제 방문과 판매 시에만 매출로 인식합니다.`); },
   bye: x => { x.gone = true; if (x.c.bond + x.d >= 45 && x.res !== 'bad') { cxReview(x.c, '이사 가느라 더는 못 오지만, 동네에 이런 가게가 있어서 좋았습니다. 사장님 건강하세요.'); repAdd(.4); x.notes.push('떠나기 전에 별 다섯 개 후기를 남겨 줬습니다.'); } x.notes.push(`${x.c.name} 씨는 다음 달부터 오지 못합니다.`); }
 };
 function cxTalk(c, t, isNew) { const T = TK(); cxInit(c); const staff = S.emps.filter(working), sad = staff.filter(e => e.mood < 40);
@@ -3868,8 +3907,8 @@ function cxAfterTalk(w, sum) { const c = cxFind(w.id); if (!c || !sum) return; c
 function cxDay() { const T = TK(), q = cx(); for (const c of cxAll()) cxInit(c);
   for (const d of q.due.slice()) { if (d.day > S.day) continue; q.due = q.due.filter(v => v !== d); const c = cxFind(d.id);
     if (d.t === 'credit') { if (c && Math.random() < T.credit.repay + c.bond * T.credit.perBond) { S.cash += d.amt; bondAdd(c, 2); addLog(`${d.name} 씨가 외상 ${won(d.amt)}을 갚고 갔습니다. "믿어 줘서 고마워요."`, 'ev'); } else { if (c) cxDrop(c); addLog(`${d.name} 씨가 외상 ${won(d.amt)}을 갚지 않고 발길을 끊었습니다.`, 'ev red'); } }
-    else if (d.t === 'hold') { if (Math.random() < T.hold.show) { const net = cxSale(d.n); if (c) { bondAdd(c, 3); cxTrustAdd(c, CTX().held); } addLog(`${d.name} 씨가 약속대로 일행 ${d.n}명과 왔습니다. 이익 ${man(net)}.`, 'ev'); } else { if (c) bondAdd(c, -2); addLog(`${d.name} 씨 일행이 오지 않았습니다. 비워 둔 자리 ${d.n}석만큼 다른 손님을 받지 못했습니다.`, 'ev red'); } }
-    else if (d.t === 'group') { const net = cxSale(d.n); if (c) bondAdd(c, 2); addLog(`${d.name} 씨가 모임 ${d.n}명을 데리고 왔습니다. 이익 ${man(net)}.`, 'ev'); } }
+    else if (d.t === 'hold') { if (Math.random() < T.hold.show) { realQueue(d.n,{label:d.name+' 씨 예약',day:S.day,hour:realEvening(),customerId:d.id}); } else { if (c) bondAdd(c, -2); addLog(`${d.name} 씨 일행이 오지 않았습니다. 예약이 취소되었습니다.`, 'ev red'); } }
+    else if (d.t === 'group') { realQueue(d.n,{label:d.name+' 씨 모임',day:S.day,hour:realEvening(),customerId:d.id}); } }
   for (const c of cxAll()) if (c.lt != null && S.day - c.lt > T.decayAfter && c.bond > TK().lv[cxLv(c)][0]) c.bond = Math.max(TK().lv[cxLv(c)][0], c.bond - T.decay);
   if (!S.closedToday) for (const c of S.regulars) cxTrustAdd(c, S.clean < CTX().dirtyAt ? CTX().dirty : CTX().good);
   q.pals = q.pals.filter(c => !(S.day - (c.lt || 0) > T.forgetDays && c.bond < T.promote)); }
@@ -3893,7 +3932,7 @@ function cxBox() { const T = TK(), q = cx(), L = cxAll().map(cxInit).sort((a, b)
     return `<article class="cx-card">${guestHtml(c, c.bond >= 45 ? 'happy' : 'n', 56)}<div class="cx-main"><div><b>${esc(c.name)}</b> <span class="muted small">${c.age}세 · ${esc(c.job)}${reg ? ` · 단골 · 방문 ${c.visits}회${c.fav ? ` · 늘 찾는 것 ${esc(c.fav)}` : ''}` : ' · 아직 단골은 아님'}</span></div>
       <div class="cx-bar"><span>친밀도 ${Math.round(c.bond)} · ${esc(cxLvName(c))}</span><div class="meter"><i class="m-bond" style="width:${c.bond}%"></i></div></div>
       <div class="cx-bar"><span>신뢰도 ${Math.round(c.trust)} · ${esc(cxTrustName(c))}</span><div class="meter"><i class="m-trust" style="width:${c.trust}%"></i></div></div>
-      ${reg ? `<div class="cx-bar"><span class="muted">가게에 대한 호감 ${Math.round(c.aff)}</span><div class="meter"><i class="m-mood" style="width:${c.aff}%"></i></div></div>` : ''}
+      ${reg && visibleNumbers() ? `<div class="cx-bar"><span class="muted">가게에 대한 호감 ${Math.round(c.aff)}</span><div class="meter"><i class="m-mood" style="width:${c.aff}%"></i></div></div>` : ''}
       <p class="small">${cxTraitKnown(c) ? `성격: <b>${esc(T.traits[c.tr].n)}</b>. ${esc(T.traits[c.tr].tip)}.` : `<span class="muted">성격: 아직 모릅니다 (이야기 ${c.nt}번, ${T.traitAfter}번 나누면 보입니다).</span>`}${c.bd ? ` 생일 ${c.bd[0] + 1}월 ${c.bd[1]}일.` : ''}</p>
       ${notes.length ? `<ul class="cx-notes">${notes.map(n => `<li>${fmtDate(dateOf(n.d))}: ${esc(n.t)}${n.res ? ` (${esc(n.res)})` : n.done ? '' : n.due <= S.day ? ' · <b>다음에 만나면 물어볼 만합니다</b>' : ''}</li>`).join('')}</ul>` : ''}</div>
       <div class="cx-acts"><button class="button" data-cx="talk" data-id="${c.id}">대화</button><button class="button" data-cx="svc" data-id="${c.id}"${wait > 0 ? ' disabled' : ''}>${wait > 0 ? `${wait}일 뒤 가능` : `서비스 내기 ${won(svcCost())}`}</button></div></article>`; };
@@ -4440,7 +4479,7 @@ function rpVn(k) { const q = rp(); if (!q.vday) q.vday = {}; if (q.viol[k] && S.
 function rpViol(k) { const q = rp(); q.viol[k] = rpVn(k) + 1; q.vday[k] = S.day; return q.viol[k]; }
 function rpSusp(days, why) { S.suspend = Math.max(S.suspend || 0, days); rpNote(`${why}: 영업정지 ${days}일.`, 'ev red'); }
 function rpCase(c) { rp().cases.push(c); return c; }
-function rpSale(M, cogs) { const ex = rpEx(); S.cash += M - cogs; S.acc.revenue += M * ex; S.acc.cogs += cogs * ex; if (S.cfg.biz === 'simple') { S.simpleSales += M; S.simplePurch += cogs; } else { S.vatOut += M - M * ex; S.vatIn += cogs - cogs * ex; } }
+/* rpSale removed: all reservations execute via realServeBookings. */
 function rpSync() { if (!S.mkt) S.mkt = []; const q = rp(), M = RPX().minor, want = [];
   if (rpAlc() && M.pol[q.id].dem) want.push({ id: 'rp_id', name: '신분증 확인 방침', demand: M.pol[q.id].dem });
   if (q.quiet) want.push({ id: 'rp_quiet', name: '밤 시간 조용히 영업', demand: RPX().neigh.noise.quietDem });
@@ -4449,7 +4488,7 @@ function rpForeign() { const n = rpViol('foreign'); rpRep(-2); if (n === 1) rpNo
 
 /* ----- 손님 사건 ----- */
 const RPE = {
-  resv() { const R = RPX().resv, n = ri(R.n[0], R.n[1]), M = Math.round(n * rpTk() * R.x / 1e4) * 1e4, dep = Math.round(M * R.depPct / 100 / 1e4) * 1e4, mk = (dp, told) => rpCase({ k: 'resv', end: S.day + 2, n, M, dep: dp, told });
+  resv() { const R = RPX().resv, n = ri(R.n[0], R.n[1]), M = Math.round(n * rpTk() * R.x / 1e4) * 1e4, dep = Math.round(M * R.depPct / 100 / 1e4) * 1e4, mk = (dp, told) => rpCase({ k: 'resv', end: S.day + 1, n, M, dep: dp, told });
     ask({ title: `내일 ${n}명 단체 예약 문의`, body: `전화로 내일 저녁 ${n}명 자리를 잡아 달라고 합니다. 예상 매출은 ${man(M)}입니다. 받으면 재료를 미리 준비하고 자리를 비워 둬야 합니다.`, html: rpLaw(['noshow']), opts: [
       [`예약금 ${man(dep)}을 받고, 위약금 기준을 문자로 알린다`, '오지 않으면 예약금을 위약금으로 갖습니다. 예약금을 꺼려 다른 가게로 가는 손님도 있습니다.', () => { if (Math.random() < R.walkP) return rpNote(`${n}명 단체 예약: 예약금 이야기를 듣고 다른 가게를 알아보겠다고 했습니다.`); S.cash += dep; mk(dep, true); rpNote(`${n}명 단체 예약을 받았습니다. 예약금 ${man(dep)} 입금, 위약금 기준 문자 발송.`); }],
       ['예약금 없이, 위약금 기준만 문자로 알리고 받는다', `오지 않으면 총액의 ${R.pen.group}%까지 청구할 근거가 생깁니다. 실제로 받아 내기는 쉽지 않습니다.`, () => { mk(0, true); rpNote(`${n}명 단체 예약을 받았습니다. 위약금 기준 문자 발송.`); }],
@@ -4519,9 +4558,9 @@ const RPE = {
 /* ----- 시간이 걸리는 일의 결과 ----- */
 const RPC = {
   resv(c) { const R = RPX().resv, noP = c.dep ? R.noP.dep : c.told ? R.noP.told : R.noP.free, cogs = Math.round(c.M * industry(S.cfg.ind).cogsRate / 100);
-    if (c.force != null ? !c.force : Math.random() >= noP) { rpSale(c.M, cogs); S.cash -= c.dep; return rpNote(`예약한 ${c.n}명 단체가 다녀갔습니다. 매출 ${man(c.M)}.`); }
-    const waste = Math.round(cogs * R.prep / 1e3) * 1e3, pen = Math.round(c.M * R.pen.group / 100 / 1e3) * 1e3, head = `연락도 없이 ${c.n}명이 오지 않았습니다. 준비한 재료 ${man(waste)}어치를 버렸습니다.`; rpPay(waste);
-    const fin = t => rpNote(`${c.n}명 단체 예약 부도. 준비한 재료 ${man(waste)}어치를 버렸습니다. ${t}`, 'ev red'), angry = () => { if (Math.random() < R.angryP) rpRev(1, '사정이 있어 못 갔는데 위약금을 내라고 독촉합니다.'); };
+    if (c.force != null ? !c.force : Math.random() >= noP) { return realQueue(c.n,{label:'단체 예약',day:S.day,hour:realEvening(),quote:c.M,deposit:c.dep}); }
+    const waste = Math.round(cogs * R.prep / 1e3) * 1e3, pen = Math.max(c.dep||0,Math.round(c.M * R.pen.group / 100 / 1e3) * 1e3), head = `연락도 없이 ${c.n}명이 오지 않았습니다. 준비한 재료 ${man(Math.min(waste,S.stock))}어치를 버렸습니다.`; const discarded = Math.min(waste,S.stock); S.stock -= discarded; S.acc.cogs += discarded*rpEx(); S.wk.waste += discarded;
+    const fin = t => rpNote(`${c.n}명 단체 예약 부도. 준비한 재료 ${man(discarded)}어치를 버렸습니다. ${t}`, 'ev red'), angry = () => { if (Math.random() < R.angryP) rpRev(1, '사정이 있어 못 갔는데 위약금을 내라고 독촉합니다.'); };
     if (c.dep) { S.acc.other -= c.dep; return ask({ title: '예약한 단체가 오지 않았습니다', body: `${head} 받아 둔 예약금 ${man(c.dep)}은 위약금으로 갖습니다. 미리 알린 기준으로는 총액의 ${R.pen.group}%인 ${man(pen)}까지 청구할 수 있습니다.`, html: rpLaw(['noshow']), opts: [
       ['예약금으로 끝낸다', '', () => fin(`예약금 ${man(c.dep)}을 위약금으로 가졌습니다.`)],
       [`나머지 ${man(pen - c.dep)}도 청구한다`, '받아 낼 가능성은 낮고, 나쁜 글이 올라올 수 있습니다.', () => { if (Math.random() < R.payP.told) { rpGet(pen - c.dep); fin(`예약금에 더해 나머지 위약금 ${man(pen - c.dep)}도 받았습니다.`); } else { angry(); fin(`예약금 ${man(c.dep)}만 위약금으로 가졌습니다. 나머지는 받지 못했습니다.`); } }]] }); }
@@ -4614,13 +4653,13 @@ function dlF() { const X = DLX(), q = dl(); let f = Math.pow(1 + q.px / 100, -X.
 const dlOwn = () => { const r = dl().rider; return !!(r && r.on && !(r.off > S.day)); };
 const dlRiderCost = () => { const R = DLX().rider, r = dl().rider; return R.wage + R.bike + Math.round(R.ins[r && r.ins || 'full'] / 12); };
 { const _dh = deliveryHour; deliveryHour = (lam, cap, srv, ms, exVat) => { if (!ECON.v38) return _dh(lam, cap, srv, ms, exVat);
-  if (!S.dl.on || prof().noDelivery) return; const T = B2().delivery, q = dl(), own = dlOwn(), n = poisson(lam * dlScn() * (prof().dlBoost || T.baseBoost) / 100 * (.6 + rating() / 10) * dlF());
+  if (!S.dl.on || prof().noDelivery || !ms.on.length) return; const T = B2().delivery, q = dl(), own = dlOwn(), n = poisson(lam * dlScn() * (prof().dlBoost || T.baseBoost) / 100 * (.6 + rating() / 10) * dlF());
   if (!n) return; const per = ms.on.reduce((s, m) => s + wt(m) * mcost(m), 0) / ms.P * ms.k * T.ticketMult, D = S.ds; let sD = Math.max(0, Math.min(n, Math.floor(cap - srv), per > 0 ? Math.floor(S.stock / per) : n)); if (own) sD = Math.min(sD, DLX().rider.cap);
   D.dlLost = (D.dlLost || 0) + n - sD; if (!sD) return;
   const tier = dlTier(), rev = sD * ms.ticket * T.ticketMult * (1 + q.px / 100), fee = rev * Math.max(0, tier.fee + q.feeAdd + T.pg) / 100 + (own ? 0 : sD * (tier.rider + q.riderAdd)), cogs = sD * per;
-  S.cash += rev - fee; S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs; S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.other += fee;
+  realCredit(rev, fee, 'delivery'); S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs; S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.other += fee;
   if (S.cfg.biz === 'simple') { S.simpleSales += rev; S.simplePurch += cogs; } else { S.vatOut += rev - rev * exVat; S.vatIn += cogs - cogs * exVat; }
-  D.dl = (D.dl || 0) + sD; D.dlRev = (D.dlRev || 0) + rev; D.dlFee = (D.dlFee || 0) + fee; D.rev += rev; }; }
+  D.dl = (D.dl || 0) + sD; D.dlRev = (D.dlRev || 0) + rev; D.dlFee = (D.dlFee || 0) + fee; D.rev += rev; D.realCogs=(D.realCogs||0)+cogs; }; }
 function dlBad(force) { const X = DLX().bad, q = dl(), kind = force || rpW(X.kinds), own = dlOwn(), amt = Math.round(rpTk() * B2().delivery.ticketMult * 2 / 1e2) * 1e2, shop = kind === 'miss' || (kind === 'late' && Math.random() < X.lateShopP);
   q.badLast = S.day; q.bad.push({ d: S.day, kind, shop }); q.bad = q.bad.filter(b => S.day - b.d <= 30);
   const what = { miss: '주문한 것 가운데 하나가 빠진 채 배달됐습니다', late: '예상 시간보다 40분 늦게 도착했습니다', spill: '국물이 쏟아지고 포장이 터진 채 도착했습니다' }[kind], whose = own ? '우리 배달 직원' : '배달 기사';
@@ -4659,7 +4698,7 @@ function dlAccident() { const R = DLX().rider, q = dl(), r = q.rider, wk = ri(R.
   ask({ title: '배달 직원이 사고를 당했습니다', body: `배달 직원이 배달 중 넘어져 전치 ${wk}주 진단을 받았습니다. ${off}일 동안 일하지 못하고, 그동안 배달은 플랫폼 배달로 돌립니다.${third ? ` 상대방 피해는 ${man(third)}입니다. ${r.ins === 'full' ? `종합보험으로 처리하고 자기부담 ${man(tp)}만 냈습니다.` : `책임보험 한도를 넘는 ${man(tp)}은 사장이 배상했습니다.`}` : ''}`, html: rpLaw(['rider', 'liability']), opts: [
     ['산재 신청을 돕는다', '치료비와 쉬는 동안의 급여가 산재보험에서 나옵니다.', () => rpNote(`배달 직원 사고: 산재로 처리했습니다. ${off}일 뒤 복귀합니다.`)],
     [`가게 자금으로 치료비 ${man(treat)}을 내고 끝낸다`, '산재 기록은 남지 않지만, 후유증이 생기면 다시 문제가 됩니다.', () => { rpPay(treat); if (Math.random() < R.gongP) { const ex = Math.round(treat * .5 / 1e5) * 1e5; rpPay(ex); rpRep(-1); rpNote(`배달 직원 사고: 가게 자금으로 치료비 ${man(treat)}을 냈습니다. 하지만 후유증이 남아 직원이 따로 산재를 신청했습니다. 합의금 ${man(ex)}을 더 줬습니다.`, 'ev red'); } else rpNote(`배달 직원 사고: 가게 자금으로 치료비 ${man(treat)}을 냈습니다. ${off}일 뒤 복귀합니다.`); }]] }); }
-function dlDay() { const X = DLX(), q = dl(); if (!S.dl.on || prof().noDelivery) return; const y = S.yday || {}, n = y.dl || 0, r = q.rider;
+function dlDay() { const X = DLX(), q = dl(); if (!S.dl.on || prof().noDelivery || !menuStats().on.length) return; const y = S.yday || {}, n = y.dl || 0, r = q.rider;
   q.score = Math.max(0, q.score - X.bad.decay);
   if (q.ad) rpPay(Math.round(X.ad.opts[q.ad] / 30));
   if (q.px && n && Math.random() < q.px * X.px.revP) rpRev(3, '매장에서 먹을 때보다 배달 가격이 비싸네요.', { site: '배달앱' });
@@ -5142,7 +5181,7 @@ const ECC = {
     else { q.boom = null; ecNote(`${b.name}: 계획이 없던 일이 됐습니다.${b.inv ? ' 선투자 비용은 회수되지 않습니다.' : ''}`, 'ev red'); } },
   leaveAt(c) { const X = MKX().leave, q = ec(); q.boom = null; if (Math.random() < X.p) { const d = Math.round(X.dem * (1 - c.cut)); q.shift += d; ecSync(); ecNote(`큰 회사가 떠났습니다. 손님이 ${-d}% 줄어듭니다${c.cut ? ' (미리 방향을 돌린 덕에 덜 줄었습니다)' : ''}.`, 'ev red'); } else ecNote('큰 회사의 이전 계획이 미뤄져 당분간 그대로입니다.'); },
   hol(c) { const X = MKX().season, q = ec(), A = active();
-    if (c.plan === 'gift') { if (Math.random() < X.gift.p) { const n = ri(X.gift.n[0], X.gift.n[1]), rev = Math.round(n * rpTk() * X.gift.x / 1e4) * 1e4, net = Math.round(rev * X.gift.margin / 1e4) * 1e4; ecSale(rev, net); ecNote(`${c.name} 단체 주문: ${n}건을 받아 매출 ${man(rev)}, 재료비를 빼고 ${man(net)}이 남았습니다.`); } else ecNote(`${c.name} 단체 주문: 알렸지만 주문이 거의 들어오지 않았습니다.`); }
+    if (c.plan === 'gift') { if (Math.random() < X.gift.p) { const n = ri(X.gift.n[0], X.gift.n[1]), rev = Math.round(n * rpTk() * X.gift.x / 1e4) * 1e4, net = Math.round(rev * X.gift.margin / 1e4) * 1e4; realQueue(n,{label:c.name+' 단체 주문',day:S.day,hour:realEvening(),quote:rev,takeout:true}); ecNote(`${c.name} 단체 주문 ${n}건 접수. 실제 조리 능력·재고에 따라 이행합니다.`); } else ecNote(`${c.name} 단체 주문: 알렸지만 주문이 거의 들어오지 않았습니다.`); }
     if (c.plan === 'rest' || c.plan === 'gift') { S.suspend = Math.max(S.suspend || 0, c.n); q.restUntil = S.day + c.n; for (const e of A) boAdd(e, 1, 1, '명절 연휴에 쉬었다'); return ecNote(`${c.name} 연휴 ${c.n}일 동안 가게를 쉽니다.`); }
     if (c.prem) rpPay(c.prem); if (c.plan === 'bonus') { rpPay(X.bonus * A.length); for (const e of A) boAdd(e, 2, 2, '명절 상여를 받았다'); } else if (!c.prem) for (const e of A) boAdd(e, -2, -1, '명절 연휴에도 수당 없이 일했다');
     ecNote(`${c.name} 연휴에 문을 엽니다.${c.prem ? ` 휴일근로 가산 수당 ${man(c.prem)}을 줬습니다.` : ''}${c.plan === 'bonus' ? ` 명절 상여 ${man(X.bonus * A.length)}도 줬습니다.` : ''}`); },
@@ -5308,11 +5347,11 @@ function pfPartnerOut(mine) { const X = PFX().partner.out, q = pf(), p = q.partn
     ['영업권은 빼야 한다고 다툰다', `소송으로 갑니다. 변호사 비용이 ${man(X.lawyer[0])}에서 ${man(X.lawyer[1])}쯤 듭니다 (가정).`, () => { const fee = rw(X.lawyer[0], X.lawyer[1], 1e5); rpPay(fee); pfCase({ k: 'pSuit', end: S.day + ri(X.days[0], X.days[1]), base: s.base, gw: s.gw }); pfNote(`동업 정리: 영업권을 빼야 한다며 소송으로 다투기로 했습니다 (변호사 비용 ${man(fee)}).`, 'ev red'); }]].concat(mine ? [['그만둔다', '', () => {}]] : []) }); }
 function gxSell(offer, how, o) { o = o || {}; const q = pf(), G = GXX(), W = active(), sev = W.reduce((a, e) => a + severance(e), 0), debt = S.loan.balance + (S.loans || []).reduce((a, L) => a + L.balance, 0), tax = pfR(offer * G.buy.tax / 100, 1e3), ptn = q.partner ? pfR(offer * q.partner.share / 100, 1e4) : 0, L = leased();
   const rows = [['권리금', offer, o.inst ? `${G.heir.inst.m}개월 분할 약정` : ''], ['권리금 기타소득세 원천징수 (8.8%)', -tax], ['보증금 반환', S.deposit], ['상가 매각', S.price], ['직원 퇴직금 정산 (고용은 인수자가 승계)', -sev], ['대출 전액 상환', -debt], ['개인 빚 상환', -pfDebtSum()], ['동업자 몫', -ptn]].filter(r => r[1]);
-  const final = S.cash + rows.reduce((a, r) => a + r[1], 0) + (S.branch ? S.branch.deposit : 0), cap = S.cfg.capital;
+  if(apSum31())rows.push(['매입 외상',-apSum31()]);realExitRows(rows); const final = S.cash + rows.reduce((a, r) => a + r[1], 0) + (S.branch ? S.branch.deposit : 0), cap = S.cfg.capital;
   ask({ title: `${how}: 정산`, quiet: true, body: `가게를 통째로 넘깁니다. 지금 현금 ${man(S.cash)}에서 아래 항목을 더하고 빼면 잔여 자금은 약 ${man(final)}입니다 (처음 자본 ${man(cap)}). 넘긴 뒤에는 10년 동안 같은 시·군과 인접 시·군에서 같은 업종을 할 수 없습니다.${L ? ' 임차권을 넘기려면 건물주의 동의가 필요합니다.' : ''} 되돌릴 수 없습니다.`, html: rowsHtml(rows) + pfLaw(['bizSale', 'succeed', 'goodwillTax'].concat(L ? ['lsPrem'] : [])), opts: [
     ['계약하고 가게를 넘긴다', '', () => { if (L && Math.random() > (G.buy.landP[ls().land] || .85)) { q.buyAt = S.day; return pfNote(`${how}: ${ls().landName}이 새 임차인과 계약하기를 거절해 거래가 깨졌습니다. 정당한 사유 없이 권리금 회수를 방해했다면 손해배상을 청구할 수 있습니다 (「매장」 탭의 임대차 관련 법).`, 'ev red'); }
       const got = o.inst && Math.random() > G.heir.inst.p ? pfR(offer * (1 - G.heir.inst.part), 1e4) : 0, fin = final - got; for (const e of W) { e.status = 'gone'; e.left = S.day; }
-      S.cash = fin; S.deposit = 0; S.price = 0; S.loan.balance = 0; S.loans = []; S.branch = null; for (const b of brs()) b.st = 'closed'; q.debts = []; q.partner = null; q.sold = { day: S.day, how, ind: S.cfg.ind, loc: S.cfg.loc }; recordResult(how, fin); S.over = true; save(); setSpeed(0); addLog(`${how}: 가게를 넘겼습니다. 잔여 자금 ${man(fin)}.`, 'ev red');
+      holdExit(rows,true);S.cash = fin; realClearBalances(); S.ap=[]; S.deposit = 0; S.price = 0; S.loan.balance = 0; S.loans = []; S.branch = null; for (const b of brs()) b.st = 'closed'; q.debts = []; q.partner = null; q.sold = { day: S.day, how, ind: S.cfg.ind, loc: S.cfg.loc }; recordResult(how, fin); S.over = true; save(); setSpeed(0); addLog(`${how}: 가게를 넘겼습니다. 잔여 자금 ${man(fin)}.`, 'ev red');
       ask({ title: '가게를 넘겼습니다', quiet: true, body: `${S.day}일 동안 운영했습니다. 처음 자본 ${man(cap)}, 최종 잔여 자금 ${man(fin)} (${fin >= cap ? '+' : '−'}${man(Math.abs(fin - cap))}). 사장의 생활비 인출액은 ${man(pfO().total)}입니다.${got ? ` 분할로 받기로 한 권리금 가운데 ${man(got)}은 끝내 받지 못했습니다.` : ''} 인수한 사람은 1개월 안에 구청에 영업자 지위승계를 신고합니다.`, opts: [['새 게임', '설정 화면으로 갑니다.', newGame31]] }); }],
     ['넘기지 않는다', '', () => {}]] }); }
 
@@ -5520,19 +5559,56 @@ function gxUi() { const q = pf(), U = PFX().ui; if (!q.ui) return { ok: false, w
   const M = S.months, l6 = M.slice(-U.lossMonths), loss = l6.length >= U.lossMonths && l6.every(m => m.profit < 0), avg = a => a.length ? a.reduce((x, m) => x + m.revenue, 0) / a.length : 0, r3 = avg(M.slice(-3)), prev = avg(M.slice(-15, -3)), drop = prev > 0 && M.length >= 6 && r3 <= prev * (1 - U.drop / 100), sickness = own().sick > 0;
   if (!loss && !drop && !sickness) return { ok: false, why: '6개월 연속 적자나 매출 20% 이상 감소 같은 인정 사유가 없습니다' };
   let days = 0; for (const [y, d] of U.days) if (yrs >= y) days = d; return { ok: true, amt: pfR(g[1] * U.pct / 100 * (days - 7) / 30, 1e3), days, why: loss ? '6개월 연속 적자' : drop ? '직전 3개월 매출 20% 이상 감소' : '질병으로 영업 불가' }; }
-function gxAfter() { const q = pf(), A = GXX().after, cash = S.cash, yel = pfYel(), ui = gxUi(), sold = !!q.sold, n = ((S.cfg.re && S.cfg.re.n) || 0) + 1;
-  const rows = [['잔여 자금', cash], ['노란우산 공제금 (압류할 수 없음)', yel, yel ? `${q.yelM}개월 부은 돈과 이자` : ''], ['자영업자 실업급여', ui.ok ? ui.amt : 0, ui.ok ? `${ui.why}, ${ui.days}일분` : ui.why]].filter(r => r[1]);
-  const fin = t => { S.pf.afterDone = true; save(); ask({ title: t.title, quiet: true, body: t.body, opts: [['새 게임', '설정 화면으로 갑니다.', pfNew]], v41: 1 }); };
-  ask({ title: sold ? '가게를 넘긴 뒤' : '폐업한 뒤', quiet: true, v41: 1, body: `가게는 끝났지만 삶은 이어집니다. ${ui.ok ? '' : `실업급여: ${ui.why}. `}${sold ? '가게를 넘겼기 때문에 10년 동안 같은 시·군과 인접 시·군에서 같은 업종을 할 수 없습니다.' : ''}`, html: rowsHtml(rows.length ? rows : [['잔여 자금', 0]]) + pfLaw(['restart', 'selfUi', 'yellow'].concat(sold ? ['bizSale'] : [])), opts: [
-    ['잔여 자금으로 재창업한다', sold ? '다른 업종이나 다른 상권을 골라야 합니다.' : '재창업 지원 사업에 선정되면 사업화 자금을 받습니다 (선정 여부는 가정). 재창업하면 실업급여는 받지 못합니다.', () => { const aid = !sold && Math.random() < A.reP ? rw(A.reAid[0], A.reAid[1], 1e6) : 0, cap = Math.floor((Math.max(0, cash) + yel + aid) / 1e4) * 1e4;
-      if (cap < 1e7) return fin({ title: '다시 창업하기에는 자금이 부족합니다', body: `보유 자금이 ${man(cap)}뿐이라 새 가게를 차리기 어렵습니다. 우선 일자리를 구하기로 했습니다.` });
-      lsSet(LS_CARRY, { cap, n, aid, sold: sold ? { ind: S.cfg.ind, loc: S.cfg.loc } : null, from: S.cfg.name, days: S.day }); pfNew(); }],
-    ['취업한다', '', () => { const aid = !sold && Math.random() < A.jobP ? A.jobAid : 0, tot = cash + yel + (ui.ok ? ui.amt : 0) + aid; fin({ title: '취업했습니다', body: `${S.day}일 동안 사장으로 살았고, 이제 월급을 받는 자리로 돌아갑니다. 잔여 자금 ${man(cash)}${yel ? `, 노란우산 공제금 ${man(yel)}` : ''}${ui.ok ? `, 구직 기간에 받은 실업급여 ${man(ui.amt)}` : ''}${aid ? `, 전직장려수당 ${man(aid)} (가정)` : ''}. 모두 합쳐 ${man(tot)}으로 다음 삶을 시작합니다.${cash < 0 ? ' 남은 빚은 월급으로 갚아 나갑니다.' : ''}` }); }],
-    ['여기서 마친다', '', pfNew]] }); }
+// A delayed collection is already part of net liquidation value. Do not credit it twice.
+function holdExit(rows,sold=false){
+  const deposit=Math.max(0,(rows.find(r=>r[0]==='보증금 반환')||[])[1]||0);
+  const claims=realState().receivable.map(r=>({day:Math.max(1,r.due-S.day),amount:r.amount,why:r.kind==='card'?'카드 정산':'배달 정산'}));
+  if(deposit)claims.push({day:30,amount:deposit,why:'보증금 반환'});
+  runState().exit={sold,days:0,claims,work:0,job:false,extra:0,events:[],counter:runState().total};
+}
+function recovery(){
+  const v=runState();
+  if(!v.exit)holdExit([],!!S.pf?.sold);
+  const e=v.exit;
+  if(e.base==null){
+    e.base=S.cash;e.yel=pfYel();e.sold=e.sold||!!S.pf?.sold;
+    const a=GXX().after;
+    e.grant=!e.sold&&Math.random()<a.reP?rw(a.reAid[0],a.reAid[1],1e6):0;
+    e.subsidy=!e.sold&&Math.random()<a.jobP?a.jobAid:0;
+    const ui=gxUi();e.benefit=ui.ok?ui.amt:0;
+  }
+  return e;
+}
+function bridgeCash(e){return e.base+e.yel+e.extra-e.claims.reduce((s,x)=>s+x.amount,0);}
+function afterStep(job){
+  const e=recovery();
+  if(job){
+    if(!e.job){e.extra+=e.benefit+e.subsidy;e.job=true;}
+    e.work++;e.extra+=playCfg().jobNet;
+  }else if(e.claims.length===0)return;
+  e.days=job?e.days+30:Math.min(...e.claims.map(x=>x.day));
+  e.events=e.claims.filter(x=>x.day<=e.days);e.claims=e.claims.filter(x=>x.day>e.days);save();
+}
+function gxAfter(){
+  const e=recovery(),cash=bridgeCash(e),grant=e.job?0:e.grant,n=(S.cfg.re?.n||0)+1;
+  const rows=[['청산 후 순액',e.base],['공제금',e.yel],['재취업·생활비 차감 누적',e.extra],...e.claims.map(x=>[x.why+' 대기 (D+'+x.day+')',-x.amount]),['지금 쓸 수 있는 돈',cash]].filter(r=>r[1]||r[0]==='지금 쓸 수 있는 돈');
+  const opts=[];
+  if(e.claims.length)opts.push(['다음 입금일까지 기다린다','입금 날짜만 넘깁니다. 대기 생활비는 생략해요.',()=>{afterStep(false);gxAfter();}]);
+  opts.push([e.job?'한 달 더 일한다':'재취업해서 한 달 일한다','매달 생활비를 빼고 '+man(playCfg().jobNet)+' 저축 · 가정'+(!e.job?' / 첫 달 구직급여·지원금 '+man(e.benefit+e.subsidy):''),()=>{afterStep(true);gxAfter();}]);
+  if(!e.claims.length&&cash>=0&&cash+grant>=1e7)opts.push(['이 자금으로 다시 창업한다','운영자금 '+man(cash+grant)+' (지원금 '+man(grant)+' 포함) · 경험과 도장을 이어갑니다.'+(e.sold?' 업종 또는 상권을 바꿔야 해요.':''),()=>{
+    const cap=Math.floor((cash+grant)/1e4)*1e4;
+    lsSet(LS_CARRY,{cap,n,aid:grant,sold:e.sold?{ind:S.cfg.ind,loc:S.cfg.loc}:null,from:S.cfg.name,days:S.day,exp:e.counter,pins:runState().pins.slice()});
+    if(lsGet(LS_CARRY)?.cap!==cap)return toast('저장 실패','브라우저 저장 공간을 확인해 주세요.');
+    pfNew();
+  }]);
+  opts.push(['이 이야기는 여기까지','새 자본과 새 가게로 시작합니다.',pfNew]);
+  const note=e.events.map(x=>x.why+' '+man(x.amount)+' 입금').join(' · ');
+  save();ask({title:'마지막 영업 이후 · D+'+e.days,quiet:true,v41:1,body:(note?note+'. ':'')+(cash<0?'남은 빚과 대기 자금이 있어요.':'첫 가게에서 배운 경험은 남아 있어요.')+' 재창업은 미수금 회수와 빚 정리 후 지원금을 합쳐 1,000만 원부터 가능합니다.',html:rowsHtml(rows)+'<p class="small muted">보증금은 30일 후, 카드·배달은 약속된 날 회수하는 가정입니다. 청산액에 이미 포함된 돈이에요. 취업 후 재창업 지원금은 제외합니다.</p>'+pfLaw(['restart','selfUi','yellow'].concat(e.sold?['bizSale']:[])),opts});
+}
 { const _ask = ask; ask = m => { if (ECON.v41 && S && S.over && m && !m.v41 && m.opts && m.opts.length === 1 && m.opts[0][0] === '새 게임') { m.v41 = 1; m.opts = [[S.pf && S.pf.sold ? '가게를 넘긴 뒤의 길을 정한다' : '폐업한 뒤의 길을 정한다', '재창업, 취업, 받을 수 있는 급여와 공제금을 봅니다.', () => gxAfter()]].concat(m.opts); } _ask(m); }; }
 { const _is = initSetup; initSetup = () => { _is(); const c = lsGet(LS_CARRY); if (!c || !ECON.v41) return; $('capital').value = Math.floor(c.cap / 1e4); ($('capital').closest('.form-field') || $('capital').parentElement).insertAdjacentHTML('beforeend', `<p class="field-help"><b>재창업 ${c.n}번째.</b> 「${esc(c.from)}」에서 ${c.days}일 동안 영업해 남긴 자금 ${man(c.cap)}으로 시작합니다${c.aid ? ` (재창업 사업화 자금 ${man(c.aid)} 포함, 가정)` : ''}.${c.sold ? ' 가게를 넘겼기 때문에 같은 업종을 같은 상권에서 다시 열 수 없습니다 (상법 제41조, 게임에서는 같은 상권을 같은 지역으로 봅니다).' : ''}</p>`); updateQuote(); }; }
 { const _sh = siteHunt; siteHunt = c => { const k = ECON.v41 && lsGet(LS_CARRY); if (k && k.sold && c.ind === k.sold.ind && c.loc === k.sold.loc) return toast('경업금지: 업종이나 상권을 바꿔 주세요', '가게를 넘긴 사람은 다른 약정이 없으면 10년 동안 같은 시·군과 인접 시·군에서 같은 업종을 할 수 없습니다 (상법 제41조).'); _sh(c); }; }
-{ const _sg = startGame; startGame = c => { const k = ECON.v41 && lsGet(LS_CARRY); if (k) { c.re = { n: k.n, from: k.from, days: k.days }; localStorage.removeItem(LS_CARRY); } _sg(c); if (k && S) { addLog(`재창업 ${k.n}번째: 「${k.from}」에서 남긴 자금으로 다시 시작합니다.`, 'ev'); save(); } }; }
+{ const _sg = startGame; startGame = c => { const k = ECON.v41 && lsGet(LS_CARRY); if (k) { c.re = { n: k.n, from: k.from, days: k.days }; localStorage.removeItem(LS_CARRY); } _sg(c); if (k && S) { runState().total=k.exp||0;runState().pins=k.pins||[];addLog(`재창업 ${k.n}번째: 「${k.from}」에서 남긴 자금으로 다시 시작합니다.`, 'ev'); save(); } }; }
 
 /* ----- 화면 ----- */
 const PF_LAW = ['yellow', 'selfUi', 'ownerWc', 'wcPay', 'famLoan', 'usury', 'partner', 'partnerDebt'], GX_LAW = ['frReg', 'frDeal', 'corpConv', 'bizSale', 'succeed', 'goodwillTax', 'restart'];
@@ -5778,7 +5854,7 @@ function stInit() { if (!$('stTitle') || ST.on) return; ST.on = true;
   $('stArt').innerHTML = stArt(); { const im = $('stArt').querySelector('img'); if (im) im.onerror = () => { $('stArt').innerHTML = stArtOld(); }; } $('stBasis').textContent = ECON.meta.basisDate;
   document.querySelectorAll('#stTitle [data-ic]').forEach(i => { i.innerHTML = ic2(+i.dataset.ic, 34); });
   $('stNav').innerHTML = ST.steps.map((s, i) => `<button type="button" data-st="${i}" aria-selected="${i === 0}">${stIc(s[2], s[3], 26)}<span>${s[0]}<em>${i + 1}단계</em></span></button>`).join('');
-  const res = () => { const r = $('resumeBtn'), b = $('stResume'); b.hidden = r.hidden; b.querySelector('span').innerHTML = `이어하기<small>${esc(r.textContent.replace(/^저장된 게임 이어하기\s*/, '').replace(/^\(|\)$/g, ''))}</small>`; };
+  const res = () => { const r = $('resumeBtn'), b = $('stResume'); b.hidden = r.hidden; b.querySelector(':scope > span').innerHTML = `이어하기<small>${esc(r.textContent.replace(/^저장된 게임 이어하기\s*/, '').replace(/^\(|\)$/g, ''))}</small>`; };
   res(); new MutationObserver(res).observe($('resumeBtn'), { attributes: true, childList: true, characterData: true, subtree: true });
   $('stNew').onclick = () => stShow(true); $('stBack').onclick = () => stShow(false); $('stResume').onclick = () => $('resumeBtn').click(); $('stHelp').onclick = () => $('helpBtn').click(); $('stGo').onclick = () => $('startBtn').click();
   $('stHall').onclick = () => { const b = $('stHallBox'); b.hidden = !b.hidden; if (!b.hidden) b.innerHTML = `<h3 class="section-title">지난 게임 결과</h3>${(lsGet(LS_RES) || []).length ? resultTable() : '<p class="empty">아직 끝낸 게임이 없습니다. 가게를 닫거나 넘기면 여기에 기록이 남습니다.</p>'}<p style="margin-top:10px"><button type="button" class="button" id="stHallX">닫기</button></p>`; const x = $('stHallX'); if (x) x.onclick = () => { b.hidden = true; }; };
@@ -5809,7 +5885,7 @@ function ofCard(s, o) {
 }
 orderSection = dc => {
   const main = supOf(), L = supList(), sup = L.find(s => s.id === OF.sid) || main, r = recFor(sup), dn = '일월화수목금토', O = V30().order;
-  const base = Math.max(r.need, r.est), amtOf = k => Math.round(base * k / 1e4) * 1e4, amt = amtOf(OF.k), q = quote30(sup, amt), left = Math.max(0, S.stock + transit() - r.est * (r.arrive - S.day)), after = left + amt, days = after / Math.max(r.est, 1), age = S.sAge || 0, want = r.next - r.arrive + S.ops.days, over = days > want + 1.5, under = days < want - 1;
+  const base = r.need, amtOf = k => realOrderAmount(base,k), amt = amtOf(OF.k), q = quote30(sup, amt), left = Math.max(0, S.stock + transit() - r.est * (r.arrive - S.day)), after = left + amt, days = after / Math.max(r.est, 1), age = S.sAge || 0, want = r.next - r.arrive + S.ops.days, over = days > want + 1.5, under = days < want - 1;
   const cmp = L.map(s => ({ s, r: recFor(s), q: quote30(s, amt) })), fast = Math.min(...cmp.map(c => c.r.arrive)), cheap = Math.min(...cmp.map(c => c.q.cost)), sameA = cmp.every(c => c.r.arrive === fast), sameC = cmp.every(c => c.q.cost === cheap);
   const cal = Array.from({ length: 10 }, (_, i) => S.day + i).map(d => { const open = supOpen(sup, d), hn = holidayName(d), arr = S.orders.filter(o => o.arrive === d).reduce((a, o) => a + o.amt, 0);
     return `<div class="cal-day ${open ? '' : 'closed'} ${arr ? 'arrive' : ''}" title="${hn || ''}"><small>${dateOf(d).getMonth() + 1}/${dateOf(d).getDate()} ${dn[dateOf(d).getDay()]}</small><b>${arr ? '입고 ' + man(arr) : open ? (sup.days ? '배송' : '영업') : hn ? esc(hn) : '휴무'}</b></div>`; }).join('');
@@ -6809,7 +6885,7 @@ const dutyCool = d => { const q = duty(); return q.last[d.id] != null && S.day -
 const dutyOk = d => dutyWhen(d) && !dutyCool(d);
 /* 하루 세 가지: 쉬는 기간이 지난 일 가운데 가장 오래 안 한 것부터. 부족하면 쉬는 기간이 덜 지난 일로 채운다 (어제 한 일은 맨 뒤). */
 function dutyToday() { const X = DTY(); if (!dutyOpen()) return []; const q = duty();
-  if (q.day !== S.day) { const key = d => (dutyCool(d) ? 1e6 : 0) + (q.last[d.id] == null ? -1e5 : q.last[d.id]) + Math.random() * .5, L = X.list.filter(dutyWhen).map(d => [d, key(d)]).sort((a, b) => a[1] - b[1]).slice(0, X.perDay).map(x => x[0]); q.day = S.day; q.list = L.map(d => d.id); q.done = {}; q.res = {}; }
+  if (q.day !== S.day) { const key = d => (dutyCool(d) ? 1e6 : 0) + (q.last[d.id] == null ? -1e5 : q.last[d.id]) + Math.random() * .5, L = X.list.filter(dutyWhen).map(d => [d, key(d)]).sort((a, b) => a[1] - b[1]).slice(0, X.perDay).map(x => x[0]); q.day = S.day; q.review={}; q.list = L.map(d => d.id); q.done = {}; q.res = {}; }
   return q.list.map(id => X.list.find(d => d.id === id)).filter(Boolean); }
 const dutyLeft = () => dutyOpen() ? dutyToday().filter(d => !duty().done[d.id]).length : 0;
 function dutyCtx(d) { const W = S.emps.filter(working), on = S.menu.filter(m => m.on), c = { amt: ri(2, 9) * 1000 };
@@ -6832,7 +6908,13 @@ function dutyCase(d, cs, c, lines, next) { ask({ title: `${d.icon} ${d.name}`, q
     lines.push(line); addLog(`사장 점검 업무 (${d.name}): ${line}`, o.bad ? 'red' : 'ev'); if (next) setTimeout(next, 0); else dutyEnd(d, lines); }]) }); }
 function dutyPick(d, c, n, lines, used) { const P = d.pick; ask({ title: `${d.icon} ${d.name}`, quiet: true, body: P.n > 1 ? `${P.q} (${n}곳 남음)` : P.q, opts: P.opts.filter(p => !used.includes(p.id)).map(p => [p.t, p.s, () => { const u2 = used.concat(p.id); setTimeout(() => dutyCase(d, dutyRoll(d, c, p.id), c, lines, n > 1 ? () => dutyPick(d, c, n - 1, lines, u2) : null), 0); }]) }); }
 function dutyDo(id) { const X = DTY(), d = X && X.list.find(x => x.id === id), q = duty(); if (!d || !dutyOpen() || q.done[id] || !q.list.includes(id)) return; if (!ownSpend(d.hours, d.name)) return;
-  q.done[id] = 1; q.last[id] = S.day; q.n++; const c = dutyCtx(d); if (d.pick) dutyPick(d, c, d.pick.n || 1, [], []); else dutyCase(d, dutyRoll(d, c), c, [], null); }
+  q.done[id] = 1; q.last[id] = S.day; q.n++;
+  const pending=q.review?.[id];
+  if(pending?.day===S.day){
+    const p={e:active().find(e=>e.id===pending.who),reg:(S.regulars||[]).find(r=>r.id===pending.reg),amt:pending.amt,menu:pending.menu};
+    delete q.review[id];return dutyCase(d,pending.cs,p,[],null);
+  }
+  const c = dutyCtx(d); if (d.pick) dutyPick(d, c, d.pick.n || 1, [], []); else dutyCase(d, dutyRoll(d, c), c, [], null); }
 function dutyDayEnd(d0) { const X = DTY(), q = S && S.duty; if (!X || !q || q.day !== d0) return; const traded = !!(S.yday && S.yday.rev > 0); for (const id of q.list) { const d = X.list.find(x => x.id === id); if (!d) continue; q.last[id] = d0; if (q.done[id] || !d.skip || !traded) continue;
     if (Math.random() < d.skip.p) { dutyFx(d.skip.fx, {}); q.skipN++; addLog(d.skip.log, 'red'); } } }
 { const _edD = endDay; endDay = function () { const d0 = S ? S.day : -1; if (S && dutyOpen()) dutyToday(); const r = _edD.apply(this, arguments); try { if (S) dutyDayEnd(d0); } catch (err) { console.error(err); } return r; }; }
@@ -6911,7 +6993,7 @@ function csNowList() { const a = csOn(); if (!a) return []; const N = CSN(), L =
   /* 사람 */
   const R = csCandRank(), top = R && R.L.find(x => R.by[x.e.id].verdict === 'yes' || R.by[x.e.id].verdict === 'ok'), ivToday = S.cands.filter(e => e.ivAt && !e.ivDone && e.ivAt.day <= S.day), ivDone = S.cands.filter(e => e.ivDone);
   if (ivToday.length) add(3, `오늘 면접 약속이 있습니다: ${ivToday.map(e => `${e.name} (${e.ivAt.hour}시)`).join(', ')}.`, '약속한 날 면접을 보지 않으면 지원자가 돌아가고 평판도 조금 떨어집니다.', 'hire', '채용 탭으로');
-  if (!act.length) add(prep ? 2 : 3, '채용한 직원이 없습니다.', top ? `지원자 가운데 ${top.e.name} 씨 (${roleOf(top.e).name}) 를 먼저 면접 보세요. ${top.why[0] || ''}${top.why[0] ? '.' : ''} 사장은 가게에서 직접 일하지 않으므로 직원이 없으면 손님을 받을 수 없습니다.` : '「채용」 탭에서 지원자를 보고 면접 약속부터 잡으세요.', 'hire', '채용 탭으로');
+  if (!act.length&&!ownerReserved()) add(prep ? 2 : 3, '채용한 직원이 없습니다.', top ? `지원자 가운데 ${top.e.name} 씨 (${roleOf(top.e).name}) 를 먼저 면접 보세요. ${top.why[0] || ''}${top.why[0] ? '.' : ''} 사장이 근무하지 않는 시간에는 직원이 없으면 손님을 받을 수 없습니다.` : '「채용」 탭에서 지원자를 보고 면접 약속부터 잡으세요.', 'hire', '채용 탭으로');
   else if (act.length < N.minStaff) add(2, `직원이 ${act.length}명뿐입니다.`, `한 명이 쉬는 날에는 가게를 열 수 없게 됩니다. ${top ? top.e.name + ' 씨 (' + roleOf(top.e).name + ') 를 다음으로 보세요.' : '지원자를 더 받아 보세요.'}`, 'hire', '채용 탭으로');
   for (const e of ivDone.slice(0, 2)) { const x = R && R.by[e.id], like = typeof ivLikeV === 'function' && e.ivLike != null ? e.ivLike : null; add(2, `${e.name} 씨의 면접이 끝났는데 아직 결정하지 않았습니다.`, `${e.est != null ? `면접에서 본 숙련은 ${e.est} 안팎입니다. ` : ''}${e.caught ? '경력 과장이 드러났으니 급여를 낮춰 제안하거나 채용하지 않는 편이 낫습니다. ' : x && x.verdict !== 'no' ? '조건 제안을 해 볼 만합니다. ' : '다른 지원자와 비교해 보세요. '}미루면 다른 가게에 먼저 갈 수 있습니다.`, 'hire', '채용 탭으로'); }
   /* 보험 */
@@ -7142,7 +7224,7 @@ function rgCmpDraw() { const X = RGX(), c = readCfg(), box = $('mbox'), sido = R
       <span class="rg-cf">${sido ? `상권 ${g0(L.sido)}곳 보기` : '이 입지 선택'}</span></button>`; };
   const g0 = k => RG.sido[k].sd.areas.length;
   box.innerHTML = `<p class="modal-kicker">지역 시세 비교</p><h2 class="modal-title">${sido ? '시·도별 시세와 예상 이익' : `${esc(g.sd.name)} 상권별 시세와 예상 이익`}</h2>
-    <div class="rg-mb"><p class="small rg-basis"><b>${esc(industry(c.ind).name)} · ${c.area}㎡ · ${esc(TEN[c.tenure] || '')}</b> 기준입니다. 임대 시세는 한국부동산원 ${esc(X.basis)} 소규모 상가 1층 통계, 매매가는 국토교통부 실거래가 (최근 1년) 기준입니다. 예상 이익은 개업 초기 추정치이며 가정이 포함되어 있습니다.${rgCs() ? ' 컨설턴트가 지역마다 대출 계획을 다시 수립해 계산했습니다.' : ''}</p>
+    <div class="rg-mb"><p class="small rg-basis"><b>${esc(industry(c.ind).name)} · ${c.area}㎡ · ${esc(TEN[c.tenure] || '')}</b> 기준입니다. 임대 시세는 한국부동산원 ${esc(X.basis)} 소규모 상가 1층 통계, 매매가는 국토교통부 실거래가 (최근 1년) 기준입니다. 예상 이익은 필요한 최소 인력으로 운영한 경우의 추정치입니다. 운영 수준별 1~3년 결과와 자금 고갈 위험은 설정 화면의 「창업 리허설」에서 확인합니다.${rgCs() ? ' 컨설턴트가 지역마다 대출 계획을 다시 수립해 계산했습니다.' : ''}</p>
     <div class="rg-top">${sido ? '' : '<button type="button" class="button" data-rg="up">시·도 목록</button>'}<button type="button" class="button" data-rg="close">닫기</button></div>
     <div class="rg-sort" role="group" aria-label="정렬">${Object.keys(RGSORT).map(k => `<button type="button" data-rg="sort" data-v="${k}" aria-pressed="${RGC.sort === k}">${RGSORT[k][0]}</button>`).join('')}</div>
     <div class="rg-list">${rows.map(card).join('')}</div>
@@ -7480,8 +7562,937 @@ function xpCmp() { if (S.phase === 'prep' || S.openDay == null) return ''; let c
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-c]'); if (!b || !S || S.over) return; const c = b.dataset.c, id = b.dataset.id;
   if (c === 'xpGrow') xpGrowStart(); else if (c.startsWith('xpG_')) xpGrowTask(c.slice(4)); else if (c.startsWith('brD_')) xpDeleSet(id, +c.slice(4)); else if (c === 'xpR_self') xpRulesDo(false); else if (c === 'xpR_pro') xpRulesDo(true);
   else if (c === 'xpLaw') ask({ title: '점포 확장과 법', quiet: true, body: '점포를 넓히거나 늘릴 때 달라지는 규정입니다.', html: lawLi(['bizreg', 'headcount']) + xpLaw(['areaChange', 'areaPenalty', 'multiUse', 'multiDuty', 'count', 'rules10', 'rules10fine', 'serious5', 'council30'], false), opts: [['확인', '', () => {}]] }); });
+/* ===== v43 (23): 가게 안 크게 보기 (2026-12-14 14:59 요청 "가게 안이 너무 작게 보여") =====
+   PC: 「가게 안」 제목 줄과 범례를 그림 위에 겹쳐 그림 높이를 넓힘. 「크게 보기」를 누르면 위쪽 안내 상자와 오른쪽 칸을 접고 가게 그림만 표시.
+   휴대폰: 「크게 보기」를 누르면 그림을 1.8배로 키우고 옆으로 밀어서 봄. 선택은 기기에 기억. */
+const scBigGet = () => { try { const v = localStorage.getItem('ss_scbig'); if (v != null) return v === '1'; } catch (e) {} return !!window.__scBig; };
+const scBigSet = v => { window.__scBig = v; try { localStorage.setItem('ss_scbig', v ? '1' : '0'); } catch (e) {} };
+const scBigApply = () => { const on = scBigGet(); document.body.classList.toggle('sc-big', on); const p = document.querySelector('.store-scene-panel'); if (p) p.classList.toggle('sc-edit', !!(typeof SC !== 'undefined' && SC.edit)); return on; };
+{ const _p = planBar; planBar = () => { _p(); const el = $('planBar'); if (!el || !S) return; const on = scBigApply();
+  if (SC.edit || el.querySelector('#scBig')) return; el.insertAdjacentHTML('afterbegin', `<button type="button" class="button" id="scBig" aria-pressed="${on}">${on ? '원래 크기' : '크게 보기'}</button>`); }; }
+document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('#scBig'); if (!b || !S) return; scBigSet(!scBigGet()); planBar();
+  const w = document.querySelector('.store-scene'); if (w && scBigGet() && w.scrollWidth > w.clientWidth) w.scrollLeft = (w.scrollWidth - w.clientWidth) / 2; });
+/* ===== v43 (24): 사장이 직접 연 결정 창은 닫고 돌아갈 수 있다 (2026-12-14 15:07 요청 "뒤로가기 라던지 취소 … 이 창 끌 수 있게 해") =====
+   조건: 창 밖의 버튼을 누른 바로 그 순간에 뜬 창이고, 그 사이에 날짜·시간·현금·재고·사장 시간·사람 수가 바뀌지 않았을 때만.
+   그래서 닫아도 아무 일도 일어나지 않은 상태로 돌아간다. 갑자기 생긴 사건 창, 날이 넘어가며 뜬 창, 창 안에서 이어지는 다음 단계 창은 대상이 아니다.
+   m.back === false 로 끌 수 있고 m.back === true 로 강제할 수 있다. */
+let BKS = null;
+const bkSnap = () => S ? [S.day, S.phase, S.hour, Math.round(S.cash), Math.round(S.stock), S.err ? S.err.used : 0, (S.emps || []).length, (S.cands || []).length, S.suspend || 0, S.over ? 1 : 0, Math.round((S.rep || 0) * 10), S.acc ? Math.round(S.acc.other || 0) : 0, (S.log || []).length, S.log && S.log[0] ? S.log[0].text : ''].join('|') : '';
+document.addEventListener('click', ev => { const t = ev.target; if (!S || !t || !t.closest || t.closest('#modal')) { BKS = null; return; } BKS = bkSnap(); setTimeout(() => { BKS = null; }, 0); }, true);
+const BK_NO = /^(닫기|취소|돌아가기|확인|그만둔다|나중에|조금 더 준비한다)/;
+{ const _a = ask; ask = function (m) { try { if (m && m.back == null && BKS != null && BKS === bkSnap() && m.opts && m.opts.length > 1 && !m.opts.some(o => BK_NO.test(o[0]))) m.back = true; } catch (e) {} return _a.apply(this, arguments); }; }
+{ const _n = nextModal; nextModal = function () { const m = queue[0]; _n.apply(this, arguments); if (!m || m.back !== true) return; const box = $('mbox'), h = box.querySelector('.modal-title'); if (!box || box.querySelector('#mBack')) return;
+  box.insertAdjacentHTML('beforeend', '<button type="button" class="modal-back" id="mBack">✕ 닫고 돌아가기</button>'); if (h) h.style.paddingRight = '150px';
+  box.querySelector('#mBack').onclick = () => { closeModal(); save(); }; }; }
+document.addEventListener('keydown', ev => { if (ev.key !== 'Escape') return; const b = document.getElementById('mBack'); if (b && $('modal').classList.contains('on')) b.click(); });
+/* ===== v43 (25): 아침 안내 상자 정리 (2026-12-14 15:17 사용자 화면: 「왜 이만큼 벌었나」 상자가 위아래로 잘려 보임) =====
+   아침 안내 상자에는 어제 결과를 한 줄로만 적고, 요인별 막대와 하루 손익은 「어제 결과 자세히」 창에서 보여 준다. */
+{ const _ac = analysisCard;
+  analysisCard = function () { const full = _ac.apply(this, arguments); if (!full) return ''; const R = S.report, worst = R.parts.filter(p => p.n < 0 && p.tip)[0];
+    return `<div class="v12 analysis an-sum"><span><b>어제 ${esc(R.d)}</b> · 손님 ${R.srv}명 · 매출 ${man(R.rev)}${R.pl != null ? ` · 하루 손익 (추정) <b class="${R.pl >= 0 ? 'positive' : 'negative'}">${R.pl >= 0 ? '+' : '−'}${man(Math.abs(R.pl))}</b>` : ''}${worst ? ` · 가장 큰 손해: ${esc(worst.name)}` : ''}</span><button type="button" class="button" data-c="anOpen">어제 결과 자세히</button></div>`; };
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-c="anOpen"]'); if (!b || !S || !S.report) return; const h = _ac(); if (!h) return;
+    ask({ title: `어제 ${S.report.d} 왜 이만큼 벌었나`, quiet: true, back: false, body: '손님 수를 바꾼 요인과 하루 손익 추정입니다. 막대는 요인 하나가 늘리거나 줄인 손님 수입니다.', html: `<div class="an-full">${h}</div>`, opts: [['닫기', '', () => {}]] }); }); }
+/* ===== v43 (26): 창업 리허설 (2026-12-15 요청 "1,2,3 하자" 의 1번: 자본금·지역·업종을 넣고 1~3년 뒤를 한 장으로) =====
+   계산: 월 단위 모형. 업종·운영 수준별 계수 (매출 수준, 재료비·인건비·기타 비율) 는 게임 엔진을 3년씩 자동 실행한 결과에 맞춘 값 (ECON.v53.rh).
+   개업 비용·월세·잠재 매출·필요 인력은 게임과 같은 함수 (setupQuote, indLabor) 를 쓴다. 난수는 조건에서 만든 씨앗을 써서 같은 조건이면 같은 결과. */
+const V53 = () => (typeof ECON !== 'undefined' && ECON && ECON.v53) || null, RHX = () => V53() && V53().rh, PMX = () => V53() && V53().pm;
+const RH = { yrs: 3, live: null, lv: 'sido', k: '', sort: 'sk', c: null };
+function rhRng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function rhHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const rhNorm = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307 * r()); };
+const rhPct = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y), i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+/* 조건 c에서 달라지지 않는 값 */
+function rhBase(c) { const q = setupQuote(c), ind = industry(c.ind), fr = c.shopType === 'franchise' ? ECON.biz2.franchise : null, mv = k => (q.monthly.find(x => x[0].indexOf(k) === 0) || [0, 0])[1];
+  const lp = loanPayment({ amount: c.loanAmt, balance: c.loanAmt, rate: c.loanRate, months: c.loanMonths, paid: 0, type: c.loanType });
+  const pInt = (c.picks || []).reduce((a, x) => { const p = slProd(x.id); return a + (p ? x.amt * (p.rate + p.fee) / 1200 : 0); }, 0), lab = indLabor(ind, q.potential);
+  return { c, q, ind, schedule:realLoanSchedule(c,36), rent: q.monthlyRent || 0, util: mv('공과금'), ptax: mv('재산세') / 12, debtPay: lp.interest + lp.principal + picksFirst(c), interest: lp.interest + pInt, dep: (q.fitout || 0) / 60, pot: q.potential, lab0: lab.cost, labH: lab.h, frPct: fr ? (fr.margin + fr.royalty) / 100 : 0 }; }
+const rhP = (B, lv) => { const X = RHX(); return (X.ind[B.c.ind] || X.ind.korean)[lv]; };
+/* n번 반복해 월별 자금·손익 분포를 낸다 */
+function rhRun(B, lv, yrs, live, n, seed) { const X = RHX(), P = rhP(B, lv), N = X.noise, T = yrs * 12, r = rhRng(seed);
+  const cm = Array.from({ length: T }, () => []), steady = [], steadyRev = [], fail = [], end = [], flow = [];
+  for (let i = 0; i < n; i++) { const eRun = Math.max(.5, 1 + N.run * rhNorm(r)); let cash = B.q.left, f = cash < 0 ? 1 : 0, rent = B.rent, sp = 0, sr = 0, sn = 0, sf = 0;
+    for (let t = 0; t < T; t++) { const y = Math.min(2, Math.floor(t / 12)), rf = t < 3 ? P.rf[t] : P.rf[3 + y]; if (t && t % 12 === 0) rent *= 1 + N.rentUp / 100;
+      const rev = Math.max(0, B.pot * rf * eRun * (1 + N.mon * rhNorm(r))), oth = rev * P.ot * Math.exp(N.oth * rhNorm(r) - N.oth * N.oth / 2), lab = B.lab0 * P.lm[y];
+      const debt = B.schedule[t] || {interest:0,principal:0}; const profit = rev * (1 - P.cg - P.cd - B.frPct) - lab - rent - B.util - B.ptax - oth - debt.interest - B.dep;
+      const cashFlow = profit + B.dep - debt.principal - live + rev * (P.lk || 0); cash += cashFlow; cm[t].push(cash); if (!f && cash < 0) f = t + 1;
 
-fetch('data/economy.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; initSetup(); })
+      if (t >= Math.min(6, T - 6)) { sp += profit; sr += rev; sf += cashFlow; sn++; } }
+    steady.push(sp / sn); steadyRev.push(sr / sn); fail.push(f); end.push(cash); flow.push(sf / sn); }
+  const det = []; { let rent = B.rent; for (let t = 0; t < T; t++) { const y = Math.min(2, Math.floor(t / 12)), rf = t < 3 ? P.rf[t] : P.rf[3 + y]; if (t && t % 12 === 0) rent *= 1 + N.rentUp / 100; const rev = B.pot * rf; det.push(rev * (1 - P.cg - P.cd - B.frPct - P.ot) - B.lab0 * P.lm[y] - rent - B.util - B.ptax - (B.schedule[t]?.interest||0) - B.dep); } }
+  let beM = 0; for (let t = 0; t < T && !beM; t++) { const w = det.slice(t, t + 6); if (det[t] >= 0 && w.reduce((a, v) => a + v, 0) >= 0) beM = t + 1; }
+  /* 손익분기에 닿은 뒤 인건비·임대료 인상으로 다시 적자가 되는 해 */
+  let reY = 0; if (beM) for (let yy = Math.floor((beM - 1) / 12) + 1; yy < yrs && !reY; yy++) { if (det.slice(yy * 12, yy * 12 + 12).reduce((a, v) => a + v, 0) < 0) reY = yy + 1; }
+  const failBy = m => fail.filter(f => f && f <= m).length / n, fl = fail.filter(f => f), rv = rhPct(steadyRev, .5), y = Math.min(2, yrs - 1), lab = B.lab0 * P.lm[Math.min(y, 1)];
+  return { lv, n, T, prof: [rhPct(steady, .1), rhPct(steady, .5), rhPct(steady, .9)], rev: rv, flow: rhPct(flow, .5), fail: [failBy(12), failBy(24), failBy(36)].slice(0, yrs), failAll: fl.length / n, failMed: fl.length ? Math.round(rhPct(fl, .5)) : 0,
+    beM, reY, end: rhPct(end, .5), cash: cm.map(a => [rhPct(a, .1), rhPct(a, .5), rhPct(a, .9)]),
+    sh: rv > 0 ? { cogs: (P.cg + B.frPct) * 100, labor: lab / rv * 100, rent: (B.rent + B.ptax) / rv * 100, etc: (P.cd + P.ot) * 100 + (B.util + B.schedule.slice(0,T).reduce((s,d)=>s+d.interest,0)/T + B.dep) / rv * 100 } : null }; }
+const rhKey = (c, x) => JSON.stringify([c.capital, c.loanAmt, c.loanRate, c.loanMonths, c.loanType, c.ind, c.loc, c.area, c.tenure, c.interior, c.shopType, c.picks, x]);
+function rhBoth(c, n) { const B = rhBase(c), X = RHX(), R = { B }; for (const lv of ['av', 'sk']) R[lv] = rhRun(B, lv, RH.yrs, RH.live, n || X.n, rhHash(rhKey(c, [RH.yrs, RH.live, lv]))); return R; }
+/* 화면 위에 따로 뜨는 종이 한 장 (결정 창 대기열과 무관) */
+function shOpen(html, cls) { let el = $('sheet'); if (!el) { el = document.createElement('div'); el.id = 'sheet'; el.className = 'sheet'; el.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true" tabindex="-1"></div>'; document.body.appendChild(el);
+    el.addEventListener('click', ev => { if (ev.target === el || (ev.target.closest && ev.target.closest('[data-sh="close"]'))) shClose(); }); }
+  const card = el.firstChild; card.className = 'sheet-card ' + (cls || ''); card.onclick = null; card.innerHTML = html; el.classList.add('on'); document.body.classList.add('sheet-on'); card.scrollTop = 0; el.scrollTop = 0; return card; }
+function shClose() { const el = $('sheet'); if (el) { el.classList.remove('on'); el.firstChild.onclick = null; el.firstChild.innerHTML = ''; } document.body.classList.remove('sheet-on'); }
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('sheet') && $('sheet').classList.contains('on')) { ev.stopPropagation(); shClose(); } }, true);
+const rhSign = v => (v >= 0 ? '+' : '−') + man(Math.abs(v)), rhCls = v => v >= 0 ? 'positive' : 'negative', rhPc = v => Math.round(v * 100) + '%';
+const rhMonths = m => m >= 12 ? `${Math.floor(m / 12)}년${m % 12 ? ' ' + (m % 12) + '개월' : ''}` : m + '개월';
+function rhChart(R, T) { const W = 360, H = 190, L = 44, Rr = 8, Tp = 10, Bt = 24, all = [0]; for (const lv of ['av', 'sk']) for (const p of R[lv].cash) all.push(p[0], p[2]); all.push(R.B.q.left);
+  const lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), sp = (hi - lo) || 1, x = t => L + (W - L - Rr) * t / T, y = v => Tp + (H - Tp - Bt) * (1 - (v - lo) / sp), col = { av: '#a15c2a', sk: '#2f6690' };
+  const path = (lv, k) => 'M' + [[0, R.B.q.left]].concat(R[lv].cash.map((p, i) => [i + 1, p[k]])).map(p => x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join('L');
+  const band = lv => 'M' + [[0, R.B.q.left]].concat(R[lv].cash.map((p, i) => [i + 1, p[2]])).map(p => x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join('L') + 'L' + R[lv].cash.map((p, i) => [i + 1, p[0]]).reverse().concat([[0, R.B.q.left]]).map(p => x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join('L') + 'Z';
+  const ticks = [lo, lo + sp / 2, hi].map(v => `<text x="${L - 4}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end">${esc(man(Math.round(v / 1e6) * 1e6).replace('원', ''))}</text><line x1="${L}" x2="${W - Rr}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="rh-grid"/>`).join('');
+  const xs = Array.from({ length: T / 12 + 1 }, (_, i) => `<text x="${x(i * 12).toFixed(1)}" y="${H - 8}" text-anchor="middle">${i ? i + '년' : '개업'}</text>`).join('');
+  return `<svg class="rh-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="월별 보유 자금 예상. 평균적인 운영과 능숙한 운영의 중앙값과 10~90% 범위">${ticks}${xs}
+    ${lo < 0 ? `<line x1="${L}" x2="${W - Rr}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="rh-zero"/><text x="${W - Rr}" y="${(y(0) - 3).toFixed(1)}" text-anchor="end" class="rh-zt">자금 0원</text>` : ''}
+    ${['av', 'sk'].map(lv => `<path d="${band(lv)}" fill="${col[lv]}" opacity=".13"/><path d="${path(lv, 1)}" fill="none" stroke="${col[lv]}" stroke-width="2"/>`).join('')}</svg>
+    <p class="rh-leg"><span><i style="background:${col.av}"></i>평균적인 운영</span><span><i style="background:${col.sk}"></i>능숙한 운영</span><span class="muted">선: 중앙값 · 띠: 10~90% 범위</span></p>`; }
+function rhVerdict(R) { const a = R.av, s = R.sk, one = (r, nm) => r.failAll >= .5 ? `${nm} 약 ${rhMonths(r.failMed)}째에 자금이 바닥납니다` : r.prof[1] >= 0 ? `${nm} 월 ${man(r.prof[1])} 안팎의 이익이 나고 ${RH.yrs}년 뒤 자금은 약 ${man(r.end)}입니다` : `${nm} 월 ${man(-r.prof[1])} 안팎의 손실이 이어지지만 ${RH.yrs}년 동안은 자금이 남습니다 (약 ${man(Math.max(0, r.end))})`;
+  return `${one(a, '평균적으로 운영하면')}. ${one(s, '능숙하게 운영하면')}.` + (a.failAll >= .5 && s.failAll >= .5 ? ' 이 조건으로는 버티기 어렵습니다. 자본금, 생활비 인출, 업종, 지역을 바꿔 다시 확인합니다.' : ''); }
+function rhRows(c) { const X = RGX(), out = []; if (!X || !RG) return out; const list = RH.lv === 'sido' || !RG.sido[RH.k] ? X.sidos.map(sd => RG.sido[sd.k].list[0]) : RG.sido[RH.k].list;
+  for (const L of list) { const R = rhBoth(Object.assign({}, c, { loc: L.id }), RHX().nCmp); out.push({ L, R, m: rgMarket(L, c.area) }); } return out; }
+const RHSORT = { sk: ['능숙한 운영 이익순', (a, b) => b.R.sk.prof[1] - a.R.sk.prof[1]], av: ['평균적인 운영 이익순', (a, b) => b.R.av.prof[1] - a.R.av.prof[1]], total: ['개업 비용 낮은 순', (a, b) => a.R.B.q.total - b.R.B.q.total], risk: ['자금 고갈 위험 낮은 순', (a, b) => a.R.av.failAll - b.R.av.failAll || a.R.sk.failAll - b.R.sk.failAll || b.R.av.end - a.R.av.end] };
+function rhDraw() { const X = RHX(), c = RH.c, R = rhBoth(c), B = R.B, q = B.q, loc = locById(c.loc), ind = B.ind, T = RH.yrs * 12, O = B3().owner, short = q.left < 0;
+  const monthly = B.rent + B.util + B.lab0 * rhP(B, 'av').lm[0] + B.debtPay + RH.live, run = monthly > 0 ? q.left / monthly : 0;
+  const seg = (k, vals, cur, lab) => `<div class="rh-seg" role="group" aria-label="${lab}"><span>${lab}</span>${vals.map(v => `<button type="button" data-rh="${k}" data-v="${v[0]}" aria-pressed="${v[0] === cur}">${v[1]}</button>`).join('')}</div>`;
+  const cell = (r, f) => `<td class="r">${f(r)}</td>`, row = (name, f, help) => `<tr><td class="rh-h">${name}${help ? `<small>${help}</small>` : ''}</td>${cell(R.av, f)}${cell(R.sk, f)}</tr>`;
+  const beTxt = r => r.beM ? `개업 ${rhMonths(r.beM)}째` + (r.reY ? `<small>${r.reY}년 차부터 다시 적자</small>` : '') : '기간 안에 도달하지 못함';
+  const payTxt = r => { const cf = r.prof[1] + B.dep, m = cf > 0 ? Math.max(1, Math.round(q.total / cf)) : 0; return r.prof[1] <= 0 || !m ? '회수하지 못함' : m > 180 ? '15년 넘게 걸림' : `약 ${rhMonths(m)}`; };
+  const riskTxt = r => r.fail.map((p, i) => `${i + 1}년 <b class="${p >= .5 ? 'negative' : p < .1 ? 'positive' : ''}">${rhPc(p)}</b>`).join(' · ');
+  const real = ind.real && !ind.real.assume ? ind.real : null, shRow = (name, k, sv) => `<tr><td class="rh-h">${name}</td><td class="r">${R.av.sh ? R.av.sh[k].toFixed(1) + '%' : '-'}</td><td class="r">${R.sk.sh ? R.sk.sh[k].toFixed(1) + '%' : '-'}</td><td class="r">${sv}</td></tr>`;
+  const pr = r => r.sh ? (100 - r.sh.cogs - r.sh.labor - r.sh.rent - r.sh.etc).toFixed(1) + '%' : '-';
+  const rows = rhRows(c).sort(RHSORT[RH.sort][1]), sido = RH.lv === 'sido' || !RG || !RG.sido[RH.k], S0 = X.stats;
+  const tr = x => { const L = x.L, a = x.R.av, s = x.R.sk, on = sido ? (RG.by[c.loc] && RG.by[c.loc].sido === L.sido) : L.id === c.loc, no = x.R.B.q.left < 0;
+    return `<tr class="${on ? 'on' : ''}"><td class="rh-h">${sido ? `<button type="button" class="rh-link" data-rh="open" data-v="${esc(L.sido)}">${esc(L.sidoName)}</button><small>평균</small>` : `${esc(L.avg ? L.name : L.area)}`}${on ? '<em class="rg-now">현재 선택</em>' : ''}</td>
+      <td class="r">${man(x.R.B.q.total)}</td><td class="r">${man(x.m.rent)}</td><td class="r">${man(a.rev)}</td>
+      ${no ? `<td class="r negative" colspan="3">자금 ${man(-x.R.B.q.left)} 부족</td>` : `<td class="r ${rhCls(a.prof[1])}">${rhSign(a.prof[1])}</td><td class="r ${rhCls(s.prof[1])}">${rhSign(s.prof[1])}</td><td class="r">${rhPc(a.failAll)} / ${rhPc(s.failAll)}</td>`}
+      <td>${sido ? '' : on ? '' : `<button type="button" class="button rh-pick" data-rh="pick" data-v="${esc(L.id)}">선택</button>`}</td></tr>`; };
+  const card = shOpen(`<header class="sheet-head"><div><p class="modal-kicker">창업 리허설</p><h2 class="modal-title">${esc(ind.name)} · ${esc(loc.name)} · ${c.area}㎡</h2></div><button type="button" class="button" data-sh="close">닫기</button></header>
+    <div class="sheet-body">
+    <p class="rh-cond">자본금 <b>${man(c.capital)}</b>${c.loanAmt + borrowOf(c) ? ` · 대출 <b>${man(c.loanAmt + borrowOf(c))}</b>` : ''} · 개업 비용 <b>${man(q.total)}</b> · 개업 시 남는 자금 <b class="${short ? 'negative' : ''}">${man(q.left)}</b>${short ? '' : ` (월 고정 지출과 생활비의 약 ${run.toFixed(1)}개월분)`}</p>
+    <div class="rh-ctl">${seg('yrs', [[1, '1년'], [2, '2년'], [3, '3년']], RH.yrs, '기간')}${seg('live', O.options.map(v => [v, v ? man(v).replace('원', '') : '없음']), RH.live, '월 생활비 인출')}</div>
+    ${short ? `<p class="rh-warn"><b>자금이 ${man(-q.left)} 부족합니다.</b> 이 조건으로는 개업할 수 없습니다. 자본금·대출을 늘리거나 아래 지역 비교에서 개업 비용이 낮은 지역을 확인하세요.</p>` : `
+    <p class="rh-verdict">${rhVerdict(R)}</p>
+    <div class="table-wrap"><table class="data-table rh-t"><thead><tr><th>항목</th><th class="r">평균적인 운영</th><th class="r">능숙한 운영</th></tr></thead><tbody>
+      ${row('안정기 월 매출', r => man(r.rev), '부가세 제외')}
+      ${row('월 순이익', r => `<b class="${rhCls(r.prof[1])}">${rhSign(r.prof[1])}</b><small>${rhSign(r.prof[0])} ~ ${rhSign(r.prof[2])}</small>`, '장부 기준 · 중앙값과 10~90% 범위')}
+      ${row('월 현금 흐름', r => `<b class="${rhCls(r.flow)}">${rhSign(r.flow)}</b>`, '생활비 인출·대출 원금 상환 뒤')}
+      ${row('월 손익분기 도달', beTxt, '월 손익이 0 이상으로 자리 잡는 달')}
+      ${row('개업 비용 회수', payTxt, '안정기 이익 기준')}
+      ${row('자금 고갈 위험', riskTxt, '추가 대출이 없을 때 자금이 0원 아래로 내려갈 확률')}
+      ${row(`${RH.yrs}년 뒤 자금`, r => r.end < 0 ? `<b class="negative">자금 고갈</b><small>부족액 ${man(-r.end)}</small>` : `<b class="positive">${man(r.end)}</b>`, '중앙값')}
+    </tbody></table></div>
+    <h3 class="section-title">월별 보유 자금</h3>${rhChart(R, T)}
+    <h3 class="section-title">비용 구조 <small>안정기 매출 대비</small></h3>
+    <div class="table-wrap"><table class="data-table rh-t"><thead><tr><th>항목</th><th class="r">평균적인 운영</th><th class="r">능숙한 운영</th><th class="r">실제 조사 평균</th></tr></thead><tbody>
+      ${shRow('재료비', 'cogs', real ? real.cogs + '%' : '-')}${shRow('인건비', 'labor', real ? ind.laborSurvey + '%' : '-')}${shRow('임차료', 'rent', real ? real.rentPct + '%' : '-')}${shRow('그 밖의 비용', 'etc', '-')}
+      <tr><td class="rh-h">이익</td><td class="r">${pr(R.av)}</td><td class="r">${pr(R.sk)}</td><td class="r">${real ? real.profit + '%' : '-'}</td></tr></tbody></table></div>
+    <p class="small muted rh-n">실제 조사 평균은 ${esc(X.surveyName)} 기준이며, 인건비에는 대표자와 가족이 직접 일한 몫이 포함됩니다. 기본 리허설은 직원 전담이어서 모든 근무 시간을 직원 급여로 지급합니다. 그 밖의 비용에는 카드 수수료, 공과금, 수선·소모품, 대출 이자, 감가상각이 포함됩니다.</p>`}
+    <h3 class="section-title">지역 비교 <small>${sido ? '시·도 평균 상권' : esc(RG.sido[RH.k].sd.name) + ' 상권'} · 같은 업종·면적·자금</small></h3>
+    <div class="rg-sort" role="group" aria-label="정렬">${sido ? '' : '<button type="button" data-rh="up">시·도 목록</button>'}${Object.keys(RHSORT).map(k => `<button type="button" data-rh="sort" data-v="${k}" aria-pressed="${RH.sort === k}">${RHSORT[k][0]}</button>`).join('')}</div>
+    ${rows.length ? `<div class="table-wrap"><table class="data-table rh-t rh-cmp"><thead><tr><th>지역</th><th class="r">개업 비용</th><th class="r">월세</th><th class="r">월 매출</th><th class="r">월 순이익 <br>평균 운영</th><th class="r">월 순이익 <br>능숙한 운영</th><th class="r">자금 고갈 위험 <br>평균 / 능숙</th><th></th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table></div>
+    <p class="small muted rh-n">${sido ? '시·도 이름을 누르면 그 지역의 상권별 결과가 표시됩니다. ' : '「선택」을 누르면 창업 조건의 지역이 바뀌고 결과를 다시 계산합니다. '}자금 고갈 위험은 ${RH.yrs}년 기준입니다.</p>` : '<p class="small muted rh-n">지역 자료를 불러오지 못했습니다.</p>'}
+    <details class="rh-how"><summary>계산 방법과 한계</summary><ul class="small">
+      <li>게임 엔진을 업종마다 3년씩 자동 실행한 결과 (${esc(X.basis)}) 에 맞춘 월 단위 계산입니다. ${X.n}회 반복한 중앙값과 10~90% 범위를 표시합니다. 개업 비용, 월세, 잠재 매출, 필요 인력은 게임과 같은 계산식을 사용합니다.</li>
+      <li><b>평균적인 운영</b>: ${esc(X.lv.av)}</li><li><b>능숙한 운영</b>: ${esc(X.lv.sk)}</li>
+      <li>포함하지 않은 항목: 종합소득세, 추가 대출, 폐업 때 돌려받는 보증금·권리금, 임대차 갱신 때의 보증금 인상, 지점 확장. 실제 플레이 결과는 선택과 사건에 따라 달라집니다.</li>
+      <li>실제 통계 (${esc(S0.src)}): 창업 후 생존율 1년 ${S0.all[0]}%, 3년 ${S0.all[1]}%, 5년 ${S0.all[2]}%. 3년 생존율은 ${S0.by.map(x => `${esc(x[0])} ${x[1]}%`).join(', ')}입니다. 실제 사업자의 다수는 대표자가 직접 근무합니다.</li></ul></details>
+    <div class="sheet-foot"><button type="button" class="button button-primary" data-sh="close">닫기</button></div></div>`, 'rh-sheet');
+  card.onclick = ev => { const b = ev.target.closest && ev.target.closest('[data-rh]'); if (!b) return; const a = b.dataset.rh, v = b.dataset.v;
+    if (a === 'yrs') RH.yrs = +v; else if (a === 'live') RH.live = +v; else if (a === 'sort') RH.sort = v; else if (a === 'up') RH.lv = 'sido'; else if (a === 'open') { RH.lv = 'area'; RH.k = v; }
+    else if (a === 'pick') { rgSet(v); RH.c = readCfg(); } else return; const st = card.scrollTop; rhDraw(); if (a !== 'pick') $('sheet').firstChild.scrollTop = st; }; }
+function rhOpen() { if (!RHX()) return; RH.c = readCfg(); if (RH.live == null) RH.live = B3().owner.living; const cur = typeof rgCur === 'function' ? rgCur() : null; RH.lv = 'sido'; RH.k = cur ? cur.sido : ''; rhDraw(); }
+{ const _is = initSetup; initSetup = function () { _is.apply(this, arguments); const b = $('startBtn'); if (!b || $('rhBtn') || !RHX()) return;
+    b.insertAdjacentHTML('afterend', '<button type="button" class="button rh-btn" id="rhBtn">📊 이 조건으로 창업 리허설 (1~3년 예상)</button>'); $('rhBtn').onclick = rhOpen;
+    const g = $('stGo'); if (g && !$('stRh')) { g.insertAdjacentHTML('beforebegin', '<button type="button" class="st-pill st-rh" id="stRh">📊 창업 리허설</button>'); $('stRh').onclick = rhOpen; } }; }
+/* ===== v43 (27): 폐업 원인 분석과 다음 창업으로 이어지는 경험 (2번) =====
+   가게가 끝나면 (폐업·파산·양도·정리) 장부를 업종 기준과 비교해 무엇이 손실을 키웠는지 금액 순으로 정리하고 이 기기에 기록한다.
+   다음 창업: 설정 화면에 지난 창업의 수치와 지금 조건의 비교가 표시되고, 게임 안에서 같은 신호가 나타나면 알린다. 능력치 보너스는 없다 (경험은 정보로만 이어진다). */
+const LS_EXP = 'ssim.exp.v1';
+const pmList = () => lsGet(LS_EXP) || [], pmLast = () => pmList().find(r => r.loss) || null;
+const PMF = { sales: ['매출 부족', '평판, 대기 시간, 메뉴 구성, 홍보를 점검합니다. 개업 전에 리허설의 「능숙한 운영」 매출과 비교합니다.'], rent: ['임차료 부담', '예상 매출 대비 임차료 비율을 계약 전에 확인합니다. 같은 지역의 다른 상권과 2층·이면도로 매물을 비교합니다.'], labor: ['인건비 부담', '손님이 적은 시간대의 근무를 줄이고, 숙련 직원을 유지해 같은 인원으로 더 많은 손님을 받습니다.'], cogs: ['재료비 부담', '폐기량과 발주량을 점검하고, 거래처 견적을 비교해 단가를 협상합니다. 원가율이 높은 메뉴의 가격을 조정합니다.'],
+  other: ['사건·기타 비용', '보험 가입, 설비 점검, 사건 대응 방식을 다시 확인합니다. 비용이 큰 선택지는 금액을 확인한 뒤 결정합니다.'], interest: ['대출 이자', '대출 규모를 줄이거나 금리가 낮은 정책자금을 먼저 사용합니다.'], living: ['생활비 인출', '개업 전에 생활비를 따로 확보하고, 이익이 날 때까지 인출액을 낮춥니다.'], runway: ['운영자금 부족', '개업 비용을 줄여 월 고정 지출의 6개월분 이상을 남기고 시작합니다.'], rep: ['평판 하락', '위생, 대기 시간, 후기 답글, 손님 항의 대응을 먼저 챙깁니다.'] };
+function pmCalc() { const X = PMX(), c = S.cfg, ind = industry(c.ind), loc = locById(c.loc) || { name: '' }, M = (S.months || []).filter(m => (m.revenue || 0) > 0 || (m.payroll || 0) > 0), n = Math.max(1, M.length), sum = k => M.reduce((a, m) => a + (m[k] || 0), 0);
+  const rev = sum('revenue'), cogs = sum('cogs'), labor = sum('payroll') + sum('ins') + sum('severance'), rent = sum('rent'), other = sum('other'), interest = sum('interest'), etc = sum('card') + sum('util') + sum('fac') + sum('dep'), profit = sum('profit');
+  const R = rev / n, P = RHX() ? (RHX().ind[c.ind] || RHX().ind.korean).sk : null, pot = S.potential || 0, lab0 = P ? indLabor(ind, pot).cost : 0, bRev = P ? pot * P.rf[3] : R;
+  const sh = rev > 0 ? { cogs: cogs / rev * 100, labor: labor / rev * 100, rent: rent / rev * 100, other: other / rev * 100, etc: etc / rev * 100, interest: interest / rev * 100 } : { cogs: 0, labor: 0, rent: 0, other: 0, etc: 0, interest: 0 };
+  const bench = P ? { cogs: P.cg * 100, labor: bRev > 0 ? lab0 * P.lm[0] / bRev * 100 : 0, rent: ind.real && ind.real.rentPct ? ind.real.rentPct * 1.1 : 8, other: P.ot * 100, rev: bRev } : null, F2 = [];
+  const add = (id, amt, a, b) => { if (amt > 0) F2.push({ id, amt: Math.round(amt), a: a == null ? null : Math.round(a * 10) / 10, b: b == null ? null : Math.round(b * 10) / 10 }); };
+  if (bench) { add('sales', (bench.rev - R) * (1 - P.cg - P.cd - P.ot), R / 1e4, bench.rev / 1e4); for (const k of ['rent', 'labor', 'cogs', 'other']) add(k, (sh[k] - bench[k]) / 100 * R, sh[k], bench[k]); }
+  add('interest', interest / n, sh.interest, null); const own = (S.owner && S.owner.total) || 0; add('living', own / n, null, null);
+  F2.sort((a, b) => b.amt - a.amt); const fixedM = (rent + sum('util') + sum('fac') + labor) / n, left = S.x53 && S.x53.left != null ? S.x53.left : null, runway = left != null && fixedM > 0 ? left / fixedM : null;
+  const cashes = M.filter(m => m.cashEnd != null), peak = cashes.reduce((a, m) => !a || m.cashEnd > a.cashEnd ? m : a, null), worst = M.reduce((a, m) => !a || m.profit < a.profit ? m : a, null), net = netWorth();
+  const repLow = (S.lowRepDays || 0) >= 30, why = (S.log || []).map(l => l.text || '').find(t => /^폐업|파산|폐업신고|넘겼|정리/.test(t)) || '';
+  return { v: 1, at: new Date().toISOString().slice(0, 10), name: c.name, ind: c.ind, indName: ind.name, loc: c.loc, locName: loc.name, area: c.area, days: S.day, months: M.length, cap: c.capital, net: Math.round(net), loss: net < c.capital, revM: Math.round(R), profM: Math.round(profit / n), own: Math.round(own), black: M.filter(m => m.profit >= 0).length,
+    sh, bench, f: F2.slice(0, 5), top: repLow ? 'rep' : F2.length ? F2[0].id : '', runway: runway == null ? null : Math.round(runway * 10) / 10, low: runway != null && runway < X.runMin, repLow, peak: peak ? [peak.ym, peak.cashEnd] : null, worst: worst ? [worst.ym, Math.round(worst.profit)] : null, why: why.slice(0, 80), pot: Math.round(pot) }; }
+function pmStore(r) { const L = pmList().filter(x => !(x.name === r.name && x.days === r.days && x.at === r.at)); L.unshift(r); lsSet(LS_EXP, L.slice(0, 12)); }
+const pmFName = id => (PMF[id] || [id])[0];
+function pmFDesc(r, f) { const p = v => v.toFixed(1) + '%';
+  if (f.id === 'sales') return `월 평균 매출 ${man(f.a * 1e4)}. 같은 조건에서 능숙하게 운영한 경우의 추정치 ${man(f.b * 1e4)}보다 ${man((f.b - f.a) * 1e4)} 적었습니다.`;
+  if (f.id === 'rent') return `임차료가 매출의 ${p(f.a)}였습니다. 실제 조사 평균은 약 ${p(f.b)}입니다.`;
+  if (f.id === 'labor') return `인건비가 매출의 ${p(f.a)}였습니다. 능숙하게 운영한 경우의 추정치는 ${p(f.b)}입니다.`;
+  if (f.id === 'cogs') return `재료비가 매출의 ${p(f.a)}였습니다. 같은 업종의 기준은 ${p(f.b)}입니다.`;
+  if (f.id === 'other') return `사건 대응·수선·기타 비용이 매출의 ${p(f.a)}였습니다. 기준은 ${p(f.b)}입니다.`;
+  if (f.id === 'interest') return `대출 이자가 매출의 ${p(f.a)}였습니다.`;
+  if (f.id === 'living') return `생활비로 모두 ${man(r.own)}을 인출했습니다. 가게 이익이 이 금액을 감당하지 못했습니다.`; return ''; }
+function pmShow(r) { if (!r) return; const mx = Math.max.apply(null, r.f.map(f => f.amt).concat([1])), top = r.f.slice(0, 3), d = r.net - r.cap, lessons = [];
+  if (r.repLow) lessons.push(['rep', PMF.rep[1]]); for (const f of top) lessons.push([f.id, PMF[f.id][1]]); if (r.low) lessons.push(['runway', PMF.runway[1]]);
+  const shRow = (name, k) => `<tr><td class="rh-h">${name}</td><td class="r">${r.sh[k].toFixed(1)}%</td><td class="r">${r.bench && r.bench[k] != null ? r.bench[k].toFixed(1) + '%' : '-'}</td></tr>`;
+  shOpen(`<header class="sheet-head"><div><p class="modal-kicker">${r.loss ? '폐업 원인 분석' : '운영 결과 분석'}</p><h2 class="modal-title">${esc(r.name)} · ${esc(r.indName)}</h2></div><button type="button" class="button" data-sh="close">닫기</button></header>
+    <div class="sheet-body">
+    <p class="rh-cond">${esc(r.locName)} · ${r.area}㎡ · ${r.days}일 운영 (영업 ${r.months}개월, 흑자 ${r.black}개월)</p>
+    <div class="stat-row pm-stat"><div><small class="muted">처음 자본</small><b>${man(r.cap)}</b></div><div><small class="muted">마지막 순자산</small><b class="${rhCls(d)}">${man(r.net)}</b></div><div><small class="muted">월 평균 매출</small><b>${man(r.revM)}</b></div><div><small class="muted">월 평균 손익</small><b class="${rhCls(r.profM)}">${rhSign(r.profM)}</b></div></div>
+    <h3 class="section-title">${r.loss ? '무엇이 결정타였나' : '부담이 컸던 항목'} <small>월 평균 금액 순</small></h3>
+    ${r.repLow ? `<p class="rh-warn"><b>평판 하락.</b> 평판이 10 아래인 상태가 이어져 손님이 끊겼습니다. 아래 비용 항목보다 평판 회복이 먼저였습니다.</p>` : ''}
+    ${r.f.length ? `<ol class="pm-f">${r.f.map((f, i) => `<li class="${i === 0 && !r.repLow ? 'top' : ''}"><div class="pm-fh"><b>${esc(pmFName(f.id))}</b><span>월 약 ${man(f.amt)}</span></div><div class="pm-bar"><i style="width:${Math.max(3, Math.round(f.amt / mx * 100))}%"></i></div><p class="small">${esc(pmFDesc(r, f))}</p></li>`).join('')}</ol>` : '<p class="small muted rh-n">기준보다 부담이 큰 항목이 없습니다.</p>'}
+    ${r.low ? `<p class="rh-warn"><b>운영자금 부족.</b> 개업 비용을 내고 남은 자금이 월 고정 지출의 ${r.runway}개월분이었습니다. 매출이 자리 잡기 전에 자금이 먼저 줄었습니다.</p>` : ''}
+    <h3 class="section-title">비용 구조 <small>매출 대비</small></h3>
+    <div class="table-wrap"><table class="data-table rh-t"><thead><tr><th>항목</th><th class="r">내 가게</th><th class="r">기준</th></tr></thead><tbody>${shRow('재료비', 'cogs')}${shRow('인건비', 'labor')}${shRow('임차료', 'rent')}${shRow('사건·기타 비용', 'other')}</tbody></table></div>
+    <p class="small muted rh-n">기준: 재료비·인건비·기타 비용은 같은 업종을 능숙하게 운영한 경우의 게임 추정치, 임차료는 실제 조사 평균입니다. 「매출 부족」은 그 추정 매출에 못 미친 금액에 공헌이익률을 곱한 값입니다.</p>
+    <h3 class="section-title">흐름</h3><ul class="small pm-flow">${r.peak ? `<li>자금이 가장 많았던 달: ${esc(r.peak[0])} (${man(r.peak[1])})</li>` : ''}${r.worst ? `<li>손실이 가장 컸던 달: ${esc(r.worst[0])} (${rhSign(r.worst[1])})</li>` : ''}<li>사장 생활비 인출 합계: ${man(r.own)}</li>${r.runway != null ? `<li>개업 비용을 낸 뒤 남은 자금: 월 고정 지출의 ${r.runway}개월분</li>` : ''}</ul>
+    <h3 class="section-title">다음 창업에서 확인할 것</h3><ul class="small pm-les">${lessons.map(l => `<li><b>${esc(pmFName(l[0]))}</b> ${esc(l[1])}</li>`).join('') || '<li>기준보다 부담이 큰 항목이 없습니다.</li>'}</ul>
+    <p class="small muted rh-n">${r.loss ? '이 기록은 이 기기에 저장됩니다. 다음 창업 때 설정 화면에서 지금 조건과 비교해 표시하고, 게임 안에서 같은 신호가 나타나면 알립니다.' : '이 기록은 이 기기에 저장됩니다.'}</p>
+    <div class="sheet-foot"><button type="button" class="button button-primary" data-sh="close">닫기</button></div></div>`, 'pm-sheet'); }
+/* 끝난 순간 한 번 계산해 기록하고, 끝 화면 창마다 분석 버튼을 붙인다 */
+{ const _n = nextModal; nextModal = function () { _n.apply(this, arguments); try { if (!S || !S.over || !PMX()) return; if (!S.pmRec) { S.pmRec = pmCalc(); pmStore(S.pmRec); save(); }
+    const box = $('mbox'); if (!box || !$('modal').classList.contains('on') || box.querySelector('#pmBtn')) return; const o = box.querySelector('[data-i]'), host = o ? o.parentElement : box;
+    host.insertAdjacentHTML('beforebegin', `<div class="pm-entry"><button type="button" class="button" id="pmBtn">📋 ${S.pmRec.loss ? '폐업 원인 분석' : '운영 결과 분석'} 보기</button></div>`); box.querySelector('#pmBtn').onclick = () => pmShow(S.pmRec); } catch (e) {} }; }
+{ const _sg = startGame; startGame = function (c) { const r = _sg.apply(this, arguments); try { if (S && PMX()) { S.x53 = { left: Math.round(S.cash), warn: {} }; const L = pmLast(); if (L) addLog(`지난 창업 「${L.name}」의 기록을 참고합니다. 가장 큰 부담: ${pmFName(L.top)}. 같은 신호가 나타나면 알립니다.`, 'ev'); } } catch (e) {} return r; }; }
+/* 매월: 자금·평판을 장부에 남기고, 지난 창업과 같은 신호가 보이면 알린다 */
+function pmWatch() { const X = PMX(), L = pmLast(); if (!X || !L || !S || S.over || S.months.length < 4) return; const M = S.months.slice(-3), sum = k => M.reduce((a, m) => a + (m[k] || 0), 0), rev = sum('revenue'); if (!(rev > 0)) return;
+  const cur = { rent: sum('rent') / rev * 100, labor: (sum('payroll') + sum('ins')) / rev * 100, cogs: sum('cogs') / rev * 100, other: sum('other') / rev * 100 }, w = (S.x53 = S.x53 || { warn: {} }).warn = (S.x53.warn || {});
+  for (const f of (L.f || []).slice(0, 3)) { if (!(f.id in cur) || f.a == null) continue; if (cur[f.id] < f.a * X.warnAt || (w[f.id] != null && S.day - w[f.id] < X.warnGap)) continue; w[f.id] = S.day;
+    addLog(`지난 창업과 같은 신호입니다. ${pmFName(f.id)}: 최근 3개월 매출의 ${cur[f.id].toFixed(1)}% (「${L.name}」 폐업 때 ${f.a.toFixed(1)}%).`, 'ev red'); toast('지난 창업과 같은 신호', `${pmFName(f.id)}: 최근 3개월 매출의 ${cur[f.id].toFixed(1)}%`); break; } }
+{ const _m = monthly; monthly = function () { const n0 = S && S.months ? S.months.length : 0, r = _m.apply(this, arguments); try { if (S && S.months && S.months.length > n0) { const m = S.months[S.months.length - 1]; m.cashEnd = Math.round(S.cash); m.repEnd = Math.round(S.rep); pmWatch(); } } catch (e) {} return r; }; }
+/* 설정 화면: 지난 창업의 수치와 지금 조건 비교 */
+function pmLesson() { const el = $('pmLesson'), L = pmLast(); if (!el) return; if (!L || !RHX()) { el.hidden = true; return; } let B; try { B = rhBase(readCfg()); } catch (e) { el.hidden = true; return; }
+  const P = rhP(B, 'av'), rev = B.pot * P.rf[3], rentNow = rev > 0 ? B.rent / rev * 100 : 0, fix = B.rent + B.util + B.lab0 * P.lm[0], runNow = fix > 0 ? B.q.left / fix : 0, rows = [];
+  const fr = (L.f || []).find(f => f.id === 'rent'); rows.push([`임차료: 지난번 매출의 ${L.sh.rent.toFixed(1)}%`, `지금 조건 예상 ${rentNow.toFixed(1)}%`, rentNow <= Math.max(L.sh.rent * .9, 9), !!fr]);
+  if (L.runway != null) rows.push([`개업 뒤 운영자금: 지난번 ${L.runway}개월분`, `지금 조건 ${Math.max(0, runNow).toFixed(1)}개월분`, runNow >= Math.max(PMX().runMin, L.runway), L.low]);
+  el.hidden = false; el.innerHTML = `<h3 class="section-title">지난 창업 「${esc(L.name)}」에서 배운 것</h3><p class="small">${esc(L.indName)} · ${L.days}일 운영 · 가장 큰 부담: <b>${esc(pmFName(L.top))}</b></p>
+    <ul class="pm-chk">${rows.map(x => `<li class="${x[2] ? 'ok' : 'bad'}"><span>${esc(x[0])}</span><b>${esc(x[1])}</b><em>${x[2] ? '개선' : '주의'}</em></li>`).join('')}${(L.f || []).slice(0, 3).filter(f => f.id !== 'rent').map(f => `<li><span>${esc(pmFName(f.id))}</span><b>${esc(PMF[f.id][1])}</b></li>`).join('')}</ul>
+    <button type="button" class="button" id="pmLessonOpen">지난 분석 전체 보기</button>`; $('pmLessonOpen').onclick = () => pmShow(L); }
+{ const _is = initSetup; initSetup = function () { _is.apply(this, arguments); const b = $('startBtn'); if (b && !$('pmLesson') && PMX()) b.insertAdjacentHTML('beforebegin', '<div class="pm-lesson" id="pmLesson" hidden></div>'); pmLesson(); }; }
+{ const _uq = updateQuote; updateQuote = function () { const r = _uq.apply(this, arguments); try { pmLesson(); } catch (e) {} return r; }; }
+/* 시작 화면 「지난 게임 결과」에 분석 목록 */
+document.addEventListener('click', ev => { const t = ev.target; if (!t || !t.closest) return; const pb = t.closest('[data-pm]'); if (pb) { const r = pmList()[+pb.dataset.pm]; if (r) pmShow(r); return; }
+  if (!t.closest('#stHall')) return; setTimeout(() => { const box = $('stHallBox'), L = pmList(); if (!box || box.hidden || !L.length || box.querySelector('.pm-hall')) return;
+    box.insertAdjacentHTML('beforeend', `<div class="pm-hall"><h3 class="section-title">운영 결과 분석</h3><ul>${L.map((r, i) => `<li><span>${esc(r.at)} · ${esc(r.name)} · ${esc(r.indName)} · ${r.days}일${r.top ? ` · 가장 큰 부담: ${esc(pmFName(r.top))}` : ''}</span><button type="button" class="button" data-pm="${i}">분석 보기</button></li>`).join('')}</ul></div>`); }, 0); });
+
+/* ===== Reality v1 integration =====
+   Core rules: realism-core.js. Parameters: data/economy.json#realism.
+   Persistent namespace: S.realism. Existing saves initialize without retroactive deductions.
+   This block must stay inside the app.js lexical scope. */
+const REAL = globalThis.SSIMReality;
+const realCfg = () => ECON.realism;
+function realState() {
+  if (!S.realism) S.realism = {version:1, receivable:[], bookings:[], prepaid:{}, profiles:[], weekNo:0, sequence:0, settled:0, served:0, rejected:0, marketIndex:1, marketDay:-1};
+  return S.realism;
+}
+const realAR = () => realState().receivable.reduce((a,x)=>a+x.amount,0);
+const realDepositTotal = () => realState().bookings.reduce((a,b)=>a+(b.deposit||0),0) + Object.values(realState().prepaid).reduce((a,v)=>a+v,0) + ((S.rp && S.rp.cases)||[]).filter(c=>c.k==='resv').reduce((a,c)=>a+(c.dep||0),0);
+function realClearBalances() { const R=realState(); R.receivable=[];R.bookings=[];R.prepaid={}; if(S.rp) S.rp.cases=S.rp.cases.filter(c=>c.k!=='resv'); }
+function realExitRows(rows) { const ar=realAR(), dep=realDepositTotal(); if(ar) rows.push(['정산 예정 카드·배달대금 회수',ar,'청산 시 전액 회수 가정']); if(dep) rows.push(['미이행 예약·선수금 반환',-dep,'미이행 금액 전액 반환 가정']); }
+function realCredit(revenue, fee, channel) {
+  const R=realState(), share=pct('op.cardShare'), C=realCfg().settlement, split=REAL.paymentSplit(revenue,fee,share,channel==='delivery');
+  const delay=channel==='delivery'?C.deliveryBusinessDays:C.cardBusinessDays;
+  S.cash += split.immediate - Math.max(0,fee-revenue); // fee may exceed small delivery ticket
+  if (delay<=0) S.cash+=split.pending;
+  else REAL.addReceivable(R.receivable,channel,REAL.dueBusinessDay(S.day,delay,d=>{ const w=dateOf(d).getDay();return w!==0&&w!==6&&!holidayName(d); }),split.pending);
+  return split;
+}
+function realSettle() { const R=realState(), r=REAL.settle(R.receivable,S.day); R.receivable=r.remaining; S.cash+=r.total;R.settled+=r.total; if(r.total>0)addLog('카드·배달 정산대금 '+man(r.total)+' 입금.'); }
+function realLoanSchedule(c,n) { const loans=[{amount:c.loanAmt,rate:c.loanRate,months:c.loanMonths,type:c.loanType}];for(const x of c.picks||[]){const p=slProd(x.id);if(p)loans.push({amount:x.amt,rate:p.rate+p.fee,months:p.months,grace:p.grace,type:x.type});}return REAL.loanSchedule(loans,n); }
+function plannedGroups(){
+  return realState().bookings.concat((S.rp?.cases||[]).filter(c=>c.k==='resv')
+    .map(c=>({day:c.end,hour:realEvening(),label:'단체 예약 · 방문 전',n:c.n,deposit:c.dep})));
+}
+function realOrderNeed(cover,est,sp=1){const extra=plannedGroups().filter(b=>b.day>=S.day&&b.day<=S.day+cover).reduce((a,b)=>a+b.n*realPerCost(menuStats()),0);return Math.max(0,cover*est*sp+extra-S.stock-transit());}
+function realOrderAmount(need,k){return need>0?Math.max(10000,Math.round(need*k/10000)*10000):0;}
+function realPerCost(ms) { return ms.on.reduce((s,m)=>s+wt(m)*mcost(m),0)/ms.P*ms.k; }
+function realEvening(){return Math.max(S.hours.open,Math.min(18,S.hours.close-1));}
+function realQueue(n,o={}) {
+  const R=realState(), day=o.day==null?S.day:o.day, hour=o.hour==null?Math.max(S.hours.open,S.hour):o.hour, deposit=Math.max(0,o.deposit||0);
+  n=Math.max(0,Math.floor(n));
+  if(!n||S.over||hour>=S.hours.close||hour<S.hours.open||day<S.day||(day===S.day&&hour<S.hour)){
+    if(deposit)S.cash-=deposit; addLog((o.label||'주문')+': 영업 가능 시간 밖이어서 접수를 취소했습니다.','ev red');return false;
+  }
+  R.bookings.push({id:++R.sequence,n,day,hour,label:o.label||'추가 주문',quote:o.quote||0,deposit,takeout:!!o.takeout,customerId:o.customerId||null});
+  addLog((o.label||'추가 주문')+' '+n+'명 접수 ('+fmtDate(dateOf(day))+' '+hour+'시). 매출은 실제 이행 시 기록.','ev');
+  return true;
+}
+function realCancel(b,why,h=null) {
+  const R=realState();R.rejected+=b.n;
+  if(b.deposit)S.cash-=b.deposit;
+  if(h!=null && S.ds){S.ds.arr[h]+=b.n;S.ds.lost[h]+=b.n;S.ds.dem+=b.n;S.ds.sat+=15*b.n*.4;S.ds.satN+=b.n*.4;}
+  repAdd(-Math.min(2,b.n/10));addLog(b.label+' '+b.n+'명 미이행: '+why+(b.deposit?' · 예약금 반환':''),'ev red');
+  if(b.customerId){const c=cxFind(b.customerId);if(c)bondAdd(c,-3);}
+}
+function realExpireBookings() {
+  const R=realState(), past=R.bookings.filter(b=>b.day<=S.day);
+  R.bookings=R.bookings.filter(b=>b.day>S.day);
+  for(const b of past)realCancel(b,'영업 종료 또는 휴무');
+}
+function realServeBookings(h,ms,cap,seatCap,staff) {
+  const R=realState(), due=R.bookings.filter(b=>b.day<=S.day&&b.hour<=h), per=realPerCost(ms);
+  let n=0, seatsUsed=0;
+  R.bookings=R.bookings.filter(b=>!due.includes(b));
+  for(const b of due){
+    const q=Math.max(0,Math.min(seatCap-seatsUsed,seats()-seatsUsed));
+    if(!REAL.groupFit(b.n,cap-n,q,S.stock,per,ms.on.length,b.takeout)||!staff.length){
+      realCancel(b,!ms.on.length?'판매 메뉴 없음':!staff.length||cap-n<b.n?'근무 인력 부족':(!b.takeout&&q<b.n?'좌석 부족':'재고 부족'),h);continue;
+    }
+    const rev=b.quote>0?b.quote:b.n*ms.ticket*(focus().tk||1), cogs=b.n*per, paid=Math.min(rev,b.deposit||0), duePay=rev-paid, ex=rpEx();
+    const card=duePay*pct('op.cardShare')*cardRate(S.potential*12);
+    realCredit(duePay,card,'card'); if(b.deposit>rev)S.cash-=b.deposit-rev;
+    S.stock=Math.max(0,S.stock-cogs);S.dayCogs=(S.dayCogs||0)+cogs;S.acc.revenue+=rev*ex;S.acc.cogs+=cogs*ex;S.acc.card+=card;
+    if(S.cfg.biz==='simple'){S.simpleSales+=rev;S.simplePurch+=cogs;}else{S.vatOut+=rev-rev*ex;S.vatIn+=cogs-cogs*ex;}
+    for(const m of ms.on){const k=b.n*wt(m)/ms.P*ms.k;m.soldD+=k;m.soldM+=k;m.soldW=(m.soldW||0)+k;}
+    const D=S.ds;D.arr[h]+=b.n;D.srv[h]+=b.n;D.dem+=b.n;D.rev+=rev;D.realCogs=(D.realCogs||0)+cogs;D.realCard=(D.realCard||0)+card;D.realGroup=(D.realGroup||0)+b.n;D.sat+=60*b.n;D.satN+=b.n;
+    n+=b.n;if(!b.takeout)seatsUsed+=b.n;R.served+=b.n;
+    for(const e of staff)e.fatigue=clamp(e.fatigue+b.n/staff.length*.15,0,100);
+    if(b.customerId){const c=cxFind(b.customerId);if(c){bondAdd(c,3);cxTrustAdd(c,CTX().held);}}
+    addLog(b.label+' '+b.n+'명 이행 · 매출 '+man(rev)+' · 재료 사용 '+man(cogs)+'.','ev');
+  }
+  return {n,seats:seatsUsed};
+}
+function realProfile(w) {
+  const R=realState(), C=realCfg().customer;let p=R.profiles.find(x=>x.id===w.id);if(p)return p;
+  if(R.profiles.length>=C.sampleMax){const candidates=R.profiles.filter(x=>!R.prepaid[x.id]&&!cxFind(x.id));if(!candidates.length)return null; const old=candidates.slice().sort((a,b)=>a.lastDay-b.lastDay)[0];R.profiles=R.profiles.filter(x=>x!==old);}
+  const h= w.job==='직장인' ? pick([8,12,18]) : pick([10,12,14,17,19]);
+  p={id:w.id,name:w.name,job:w.job,age:w.age,hour:h,budgetRatio:rnd(.85,1.25),sensitivity:rnd(.5,1.2),patience:ri(5,20),loyalty:50,lastDay:-1,visits:0,lost:0,history:[]};R.profiles.push(p);return p;
+}
+function realDemand(){return REAL.demandFactor(realState().profiles,realCfg().customer)*realState().marketIndex;}
+function realVisitSelect(h,srv,lost) {
+  const R=realState(), C=realCfg().customer, picked=[], used=new Set();
+  const choose=served=>{
+    const known=cxAll().filter(c=>!used.has(c.id)&&!R.profiles.some(p=>p.id===c.id&&p.lastDay===S.day));
+    const pool=R.profiles.filter(p=>!used.has(p.id)&&p.lastDay!==S.day&&Math.abs(p.hour-h)<=4);
+    let p=null;
+    // Honor previously known relationships; this is a sample of actual demand, not additional visitors.
+    if(known.length&&Math.random()<.35)p=realProfile(pick(known));
+    if(!p&&pool.length&&Math.random()<.8){let sum=pool.reduce((a,x)=>a+(20+x.loyalty),0),u=Math.random()*sum;p=pool.find(x=>(u-=20+x.loyalty)<=0)||pool[0];}
+    if(!p)p=realProfile(makeCust());if(!p||used.has(p.id))return;
+    used.add(p.id);picked.push({p,served});
+  };
+  const n=Math.min(C.perHour,srv+lost);
+  for(let i=0;i<n;i++){
+    const served=Math.random()*(srv+lost)<srv;
+    choose(served); if(served)srv--;else lost--;
+  }
+  return picked;
+}
+function realUsePrepaid(visits,ticket,gross) {
+  const r=realState();let used=0;
+  for(const {p,served} of visits)if(served&&r.prepaid[p.id]>0){const amt=Math.min(r.prepaid[p.id],ticket,gross-used);r.prepaid[p.id]-=amt;if(r.prepaid[p.id]<=.01)delete r.prepaid[p.id];used+=amt;}
+  return used;
+}
+function realWorkHour(staff,cap,served){if(!staff.length||!(cap>0))return;const load=served/cap;for(const e of staff){if(load>.9){e.fatigue=clamp(e.fatigue+(load-.9)*2,0,100);e.stress=clamp(e.stress+(load-.9)*1.2,0,100);}else if(load<.35){e.fatigue=clamp(e.fatigue-.15,0,100);}}}
+function realTrackHour(h,x,visits) {
+  for(const {p,served} of visits||realVisitSelect(h,x.srv,x.lost)){
+    const sat=REAL.customerExperience(p,{served,sat:x.sat,price:x.price,wait:x.wait,stock:x.stock},S.day,realCfg().customer);
+    const c=cxFind(p.id);if(c&&cxIsReg(c)){if(served)c.visits=(c.visits||0)+1;c.aff=clamp((c.aff||50)+(sat-60)*.12,0,100);}
+  }
+}
+function realRivalWeek(){
+  const C=realCfg().market,R=realState(),shops=rivals(),o=ourAttr();
+  if(!shops.length)return;
+  // Same local market pool, partitioned by observed attractiveness. Competitors retain their own cash and strategy.
+  const weights=shops.map(s=>Math.max(1,attract(s.a,shopRating(s))));
+  const weight=weights.reduce((a,b)=>a+b,0)+Math.max(1,attract(o,rating()));
+  const marketSales=S.potential*7/30*(shops.length+1)*R.marketIndex;
+  for(let i=0;i<shops.length;i++){
+    const s=shops[i]; if(!s.fin){const fixed=marketSales/(shops.length+1)*C.fixedShare*rnd(.85,1.15);s.fin={cash:fixed*C.startWeeks*rnd(.75,1.25),fixed,bad:0,weeks:0,lastSales:0,lastProfit:0};}
+    const res=REAL.rivalWeek(s.fin,{marketSales,share:weights[i]/weight,sale:s.sale>S.day,cogsRate:industry(S.cfg.ind).cogsRate/100},C);s.fin=res.state;
+    if(res.action==='discount'&&(!s.sale||s.sale<=S.day)){s.sale=S.day+7;addLog('상권 소식: '+s.name+'이 손님 유치를 위한 1주 할인 행사를 시작했습니다.','ev');}
+    else if(res.action==='quality'){s.a.taste=clamp(s.a.taste+1,20,95);s.a.clean=clamp(s.a.clean+1,20,95);}
+  }
+}
+function realMarketMonth(){
+  const r=realState(),C=realCfg().market;if(r.marketDay===S.day)return;r.marketDay=S.day;
+  // Bounded local demand drift; macro events already handled by the original engine.
+  advanceStreet();
+  const trend=street()[2], old=r.marketIndex;
+  r.marketIndex=clamp(trend+(old-trend)*.42+rnd(-.02,.02),trend-C.marketTrendMax,trend+C.marketTrendMax);
+}
+function realFlowBox(){
+  const R=realState(), ar=realAR(), ap=(S.ap||[]).reduce((a,b)=>a+(b.cost||0),0), deposit=realDepositTotal(), rows=R.receivable.slice().sort((a,b)=>a.due-b.due);
+  const next=rows.slice(0,10).map(x=>'<li>'+fmtDate(dateOf(x.due))+' · '+(x.kind==='card'?'카드':'배달')+' '+man(x.amount)+'</li>').join('');
+  const upcoming=(S.ap||[]).slice(0,5).map(x=>'<li>거래처 지급 예정 '+man(x.cost)+'</li>').join('');
+  return `<section class="real-card"><h3 class="section-title">실제 가용 현금과 정산</h3><div class="stat-row">
+  <div><small>현재 현금</small><b class="${S.cash<0?'negative':''}">${man(S.cash)}</b></div><div><small>입금 예정</small><b>${man(ar)}</b></div><div><small>매입 외상</small><b>${man(ap)}</b></div><div><small>예약금·선수금</small><b>${man(deposit)}</b></div>
+  <div><small>외상·선수금 차감 후 현금</small><b class="${S.cash-ap-deposit<0?'negative':''}">${man(S.cash-ap-deposit)}</b></div></div>
+  <details><summary>정산 예정 내역</summary><ul class="small">${next||'<li>입금 예정 없음</li>'}${upcoming}</ul></details>${budgetTable(realCashForecast())}</section>`;
+}
+function realCustomersBox(){
+  const R=realState(),P=R.profiles.filter(p=>p.history.length),L=P.slice().sort((a,b)=>b.lastDay-a.lastDay).slice(0,8);
+  return `<section class="real-card"><h3 class="section-title">고객 재방문 기록</h3><div class="stat-row"><div><small>추적 표본</small><b>${P.length}명</b></div><div><small>관찰한 재방문</small><b>${P.reduce((a,p)=>a+Math.max(0,p.visits-1),0)}회</b></div><div><small>충성도가 수요에 주는 효과</small><b>${((REAL.demandFactor(R.profiles,realCfg().customer)-1)*100).toFixed(1)}%</b></div></div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>손님</th><th>방문</th><th>미응대</th><th>${visibleNumbers()?"호감도":"최근 3회"}</th><th>최근 경험</th></tr></thead><tbody>${L.map(p=>`<tr><td>${esc(p.name[0]+'**')} · ${esc(p.job)}</td><td>${p.visits}회</td><td>${p.lost}회</td><td>${visibleNumbers()?Math.round(p.loyalty):p.history.slice(0,3).map(x=>x.served?'방문':'발길 돌림').join(' · ')}</td><td>${esc(p.history[0].reason)} (${fmtDate(dateOf(p.lastDay))})</td></tr>`).join('')||'<tr><td colspan="5">영업을 시작하면 기록됩니다.</td></tr>'}</tbody></table></div><p class="small muted">전체 손님 중 시간대별로 추적하는 표본이며, 실제 응대·대기·가격 경험에 따라 재방문 성향이 달라집니다. 개인 성향은 게임 가정입니다.</p></section>`;
+}
+function realOpsBox(){
+  const R=realState(), B=plannedGroups().sort((a,b)=>a.day-b.day||a.hour-b.hour), y=S.yday, n=y?y.srv.reduce((a,b)=>a+b,0):0, lost=y?y.lost.reduce((a,b)=>a+b,0):0;
+  const targets=recFor(supList().find(s=>s.id===OF.sid)||supOf()),need=realOrderAmount(targets.need,OF.k), staff=active().filter(e=>e.fatigue>75||e.stress>75);
+  return `<section class="real-card"><h3 class="section-title">예약·운영 리스크</h3><div class="stat-row"><div><small>예약 이행</small><b>${R.served}명</b></div><div><small>미이행</small><b>${R.rejected}명</b></div><div><small>오늘 권장 발주</small><b>${man(need)}</b></div><div><small>어제 놓친 고객</small><b>${NPercent(lost,n+lost)}</b></div><div><small>과로 위험 직원</small><b>${staff.length}명</b></div><div><small>발주 위임</small><b>${delegate('order')?esc(delegate('order').name):'미지정'}</b></div><div><small>사장 피로</small><b>${Math.round(own().fat||0)}/100</b></div></div>
+  ${B.length?'<ul class="small">'+B.map(b=>'<li>'+fmtDate(dateOf(b.day))+' '+b.hour+'시 · '+esc(b.label)+' '+b.n+'명 · 예상 재료 '+man(b.n*realPerCost(menuStats()))+'</li>').join('')+'</ul>':'<p class="small muted">대기 중인 예약 없음</p>'}
+  ${groupWarning(B,targets)}<p class="small muted">예약은 시간대별 조리 능력·좌석·재고를 일반 손님과 공유합니다. 이행하지 못하면 예약금을 반환하며 매출을 인식하지 않습니다.</p></section>`;
+}
+function NPercent(x,total){return total?Math.round(x/total*100)+'%':'—';}
+function realMarketBox(){return streetCard()+`<section class="real-card"><h3 class="section-title">상권 흐름</h3><p class="small">지역 수요 지수 <b>${Math.round(realState().marketIndex*100)}</b> (기준 100) · 동종 매장 ${rivals().length}곳</p><p class="small muted">라이벌은 매주 예상 매출·고정비·운영자금에 따라 할인, 품질 투자, 자금 악화에 따른 폐업 판단을 합니다. 상대 매장의 실제 장부는 공개되지 않습니다. 수요 지수와 라이벌 장부는 시뮬레이션 가정입니다.</p></section>`;}
+{const base=netWorth;netWorth=()=>base()+realAR()-realDepositTotal();}
+{const base=monthly;monthly=d=>{const n0=S.months.length, ret=base(d);if(S.months.length>n0)stampLabor(S.months.at(-1));realMarketMonth();return ret;};}
+{const base=renderBooks;renderBooks=p=>{base(p);p.insertAdjacentHTML('afterbegin',realFlowBox()+laborCard());};}
+{const base=renderCust;renderCust=p=>{base(p);p.insertAdjacentHTML('afterbegin',realCustomersBox());};}
+{const base=renderOps;renderOps=p=>{base(p);p.insertAdjacentHTML('afterbegin',realOpsBox());};}
+{const base=renderTown;renderTown=p=>{base(p);p.insertAdjacentHTML('afterbegin',realMarketBox());};}
+
+
+/* ===== Reality v2 — simulation integration ===== */
+const playCfg=()=>realCfg().play;
+function runState(){
+  return realState().play ||= {day:-1,plan:[],served:[],labor:0,floor:0,total:0,history:[],phase:0,months:0,roster:[],pins:[],mission:null,repeat:null};
+}
+const visibleNumbers=()=>!S||S.cfg.diff!=='real'||!!runState().analysis;
+const street=()=>playCfg().street[runState().phase];
+function groupWarning(list,target){
+  let used=0;
+  for(const b of list){
+    used+=b.n*realPerCost(menuStats());
+    const available=S.stock+(S.orders||[]).filter(x=>x.arrive<=b.day).reduce((sum,x)=>sum+x.amt,0);
+    if(used>available)return '<p class="v2-warn">'+fmtDate(dateOf(b.day))+' 예약까지 재료 '+won(Math.ceil(used-available))+' 부족 · '+(target.arrive>b.day?'정기 납품이 늦어요. 운영 탭에서 마트로 보충하세요.':'예약분을 포함해 미리 발주하세요.')+' 일반 손님 몫은 별도예요.</p>';
+  }return '';
+}
+function dueBudget(day,cash){
+  const date=dateOf(day), dd=date.getDate(), mm=date.getMonth()+1, items=[], add=(name,v)=>{if(v)items.push([name,v])};
+  if(dd===1){
+    const q=operating(date,day), p=loanPayment(S.loan);
+    const loans=(S.loans||[]).filter(l=>l.balance>0).reduce((sum,l)=>{const d=nextExtraLoan(l);return sum+d.it+d.pr;},0);
+    const insurance=Object.entries(INS().items).reduce((v,[k,t])=>v+(S.ins[k]?t.annual/12:0),0);
+    add('급여·보험',q.payroll+q.ins+insurance);
+    add('월세·공과금·시설',q.rent+q.rentVat+q.util+q.fac);
+    add('원금·이자',p.principal+p.interest+loans);
+    const draw=S.owner?.draw||0;
+    if(cash-loans-insurance>=draw)add('생활비',draw);
+    if(S.phase!=='prep'){
+      if(S.tx?.mode==='pro')add('기장료',TXX().pro.fee);
+      if(S.dl?.rider?.on)add('배달 인력',dlRiderCost());
+      if(S.sf?.pest)add('방역',SFX().pest.fee);
+      if(S.sf?.sec)add('보안',SFX().sec.fee);
+      for(const l of S.pf?.debts||[])add('개인 차입',Math.round(l.bal*l.rate/1200)+Math.min(l.bal,l.pay));
+    }
+  }
+  for(const b of S.tx?.bills||[])if(Math.max(S.day+1,b.due)===day)add('고지 '+b.name,b.amt+(b.pen||0)+txLateOf(b));
+  if((mm===1||mm===7)&&dd===25&&(mm===1||S.cfg.biz!=='simple')){
+    const vat=S.cfg.biz==='simple'?(S.simpleSales*365/Math.max(day,1)<48e6?0:Math.max(0,S.simpleSales*pct('tax.simplifiedValueAdded')*pct('tax.vat')-S.simplePurch*.005)):S.vatOut-S.vatIn;
+    add('부가세 예상',vat-(S.tx?.preVat||0));
+  }
+  if(dd===31&&mm===(S.cfg.biz==='corp'?3:5)&&S.prevYear)add('소득·법인세 예상',incomeDue(S.prevYear).t-(S.tx?.preInc||0));
+  if(dd===31&&mm===7&&S.price)add('재산세',propertyTax(S.price));
+  return items;
+}
+function realCashForecast(days=7){
+  const R=realState(), out=[];let confirmed=S.cash, cash=S.cash;
+  for(let d=S.day+1;d<=S.day+Math.min(days,28);d++){
+    const inAmt=R.receivable.filter(x=>x.due===d).reduce((a,x)=>a+x.amount,0);
+    const outAmt=(S.ap||[]).filter(x=>x.due===d).reduce((a,x)=>a+(x.cost||0),0);
+    confirmed+=inAmt-outAmt; cash+=inAmt-outAmt;
+    const items=dueBudget(d,cash), fixed=items.reduce((s,x)=>s+x[1],0);
+    cash-=fixed; out.push({day:d,inAmt,outAmt,confirmed,items,fixed,cash});
+  }
+  return out;
+}
+function budgetTable(f){
+  const risk=f.find(x=>x.cash<0), low=Math.min(...f.map(x=>x.cash));
+  const note=risk?'첫 부족일 '+fmtDate(dateOf(risk.day))+' · '+won(-risk.cash)+' 부족 / 최대 부족액 '+won(-low):'7일 뒤 예상 잔액 '+won(f.at(-1).cash);
+  return `<div class="${risk?'v2-warn':'v2-note'}">${note}</div><details><summary>7일 현금 달력 · 정산과 예상 지출</summary><div class="table-wrap"><table class="data-table"><thead><tr><th>날짜</th><th>입금</th><th>외상 지급</th><th>정산만 반영</th><th>추가 지출</th><th>예상 잔액</th></tr></thead><tbody>
+  ${f.map(x=>`<tr><td>${fmtDate(dateOf(x.day))}</td><td>${man(x.inAmt)}</td><td>${man(x.outAmt)}</td><td>${man(x.confirmed)}</td><td>${man(x.fixed)}</td><td class="${x.cash<0?'negative':''}">${man(x.cash)}</td></tr>${x.items.length?'<tr><td colspan="6" class="small" style="white-space:normal">'+x.items.map(([k,v])=>esc(k)+' '+won(v)).join(' · ')+'</td></tr>':''}`).join('')}
+  </tbody></table></div><p class="small muted">신규 매출이 없는 경우를 가정해요. 현재 계약·인원·세금 장부 기준이며 새 발주, 지점 변동, 미확정 수당이나 사건은 제외합니다.</p></details>`;
+}
+function hourNow(){return S.phase==='open'?Math.max(S.hour,S.hours.open):S.hours.open;}
+function shiftIncludes(h){
+  const p=runState();
+  return p.day===S.day && (p.plan.includes(h)||p.served.includes(h));
+}
+function ownerReserved(){
+  const p=runState();
+  return p.day===S.day?p.plan.filter(x=>x>=hourNow()&&x<S.hours.close).length:0;
+}
+function busyOwner(h=S.hour){return S.phase==='open'&&shiftIncludes(h)&&!S.suspend&&!own().sick;}
+function ownerClash(n){
+  if(S.phase==='open')for(let i=0;i<Math.ceil(n);i++)if(busyOwner(S.hour+i)){
+    toast('매장 근무와 겹쳐요','근무표에서 남은 근무를 취소하거나 교대 후 다시 시도하세요.');return true;
+  }
+  return false;
+}
+function prepareShift(){
+  const p=runState();if(p.day===S.day)return;
+  p.day=S.day;p.plan=[];p.served=[];
+  if(p.repeat&&!S.suspend&&!own().sick&&S.phase!=='prep'){
+    const result=planShift(p.repeat.n,p.repeat.peak,false);
+    if(result)addLog('오늘은 자동 근무를 쉬어요. '+result,'ev');
+  }
+}
+function planShift(n,peak,repeat=false){
+  prepareShift();
+  const p=runState();
+  if(n===0){p.plan=[];p.repeat=null;return '';}
+  if(!Number.isInteger(n)||n<1||p.served.length+n>playCfg().maxShift)return '직접 근무는 하루 최대 8시간이에요.';
+  if(own().sick||S.suspend||S.over)return '지금은 근무할 수 없어요.';
+  const start=hourNow(), last=S.hours.close;
+  if(errLeft()+ownerReserved()<n||last-start<n)return '근무할 시간이 부족해요. 짧은 교대를 골라 보세요.';
+  const w=ECON.hourCurves[S.cfg.ind],res=plannedGroups().filter(b=>b.day===S.day);
+  let from=start,best=-1;
+  for(let i=start;i+n<=last;i++){
+    const hours=Array.from({length:n},(_,j)=>i+j);
+    if(S.cands.some(e=>e.ivAt&&e.ivAt.day===S.day&&!e.ivDone&&hours.some(h=>h>=e.ivAt.hour&&h<e.ivAt.hour+OWN().ivHours)))continue;
+    const dow=dateOf(S.day).getDay();
+    const score=hours.reduce((a,h)=>a+(w[h]||0)/(1+S.emps.filter(e=>onDuty(e,h,dow)).length)+res.filter(b=>b.hour===h).reduce((t,b)=>t+b.n,0),0);
+    if(score>best){best=score;from=i;}
+    if(!peak)break;
+  }
+  if(best<0||(!peak&&from!==start))return '예정된 면접과 겹쳐요. 면접 후 다시 잡아 주세요.';
+  p.plan=Array.from({length:n},(_,j)=>from+j);
+  if(repeat)p.repeat={n,peak};
+  return '';
+}
+function takeOwnerHour(h){
+  prepareShift(); const p=runState();
+  if(!p.plan.includes(h)||p.served.includes(h)||!busyOwner(h))return null;
+  errLeft();p.plan=p.plan.filter(x=>x!==h);
+  if(S.err.used+1>ownCap()){addLog('사장 일정이 밀려 매장 근무를 한 시간 쉬었습니다.','ev red');return null;}
+  ownUse(1);p.served.push(h);
+  return {id:'v2-owner',role:'staff',duty:'all',skill:Math.min(85,playCfg().skill+Math.floor(p.total/60))-(own().fat>=OWN().tiredAt?13:0),mood:70,stress:0,fatigue:own().fat};
+}
+{const base=openInterview;openInterview=function(e){
+  if(ownerClash(OWN().ivHours))return;
+  if(!e.ivCharged&&errLeft()<OWN().ivHours)return toast('면접 시간 부족','예약한 근무를 조정하세요.');
+  return base.apply(this,arguments);
+};}
+
+const promises=[
+  ['약속을 지키는 집','20명 이상을 받고 손님을 한 명도 놓치지 않은 날',2],
+  ['한숨 돌리는 가게','손님을 맞고 재료가 남은 채로 이탈률 10% 미만',4],
+  ['사장도 퇴근해요','사장 업무 6시간 안에 30명 이상 응대',3]
+];
+function choosePromise(id){
+  const p=runState();
+  if(p.mission&&!p.mission.done||!promises[id]||S.phase==='prep')return false;
+  p.mission={id,n:0,start:S.day,done:false};return true;
+}
+function finishShift(D,sat){
+  const p=runState(), paid=S.err?.day===S.day?S.err.used:0, floor=p.day===S.day?p.served.length:0;
+  p.labor+=paid;p.floor+=floor;p.total+=floor;
+  if(floor>0)own().fat=clamp(own().fat+floor*1.5,0,100);
+  const sum=l=>l.reduce((a,b)=>a+b,0), count=sum(D.srv), lost=sum(D.lost);
+  p.roster.unshift({day:S.day,count,lost,rev:D.rev,paid,floor,sat:Math.round(sat)});p.roster.length=Math.min(14,p.roster.length);
+  const m=p.mission;
+  if(!m||m.done)return;
+  if([count>=20&&!lost,count>0&&S.stock>0&&!D.so&&lost/(count+lost)<.1,paid<=6&&count>=30][m.id]&&!S.closedToday)m.n++;
+  const win=m.n>=promises[m.id][2];
+  if(win||S.day-m.start>=6){
+    m.done=true;m.win=win;
+    if(win&&!p.pins.includes(m.id))p.pins.push(m.id);
+    addLog((win?'기념 도장 획득 · ':'이번 주 도전 종료 · ')+promises[m.id][0]+' ('+m.n+'/'+promises[m.id][2]+')','ev');
+    toast(win?'도장을 받았어요':'한 주가 끝났어요',promises[m.id][0]+' · 다음 약속을 골라 보세요.');
+  }
+}
+function stampLabor(m){
+  const p=runState();
+  m.ownerHours=p.labor;m.counterHours=p.floor;m.laborValue=m.ownerHours*playCfg().wage;m.afterLabor=m.profit-m.laborValue;p.labor=0;p.floor=0;
+}
+function laborCard(){
+  const p=runState(), m=S.months.at(-1), hrs=p.labor+(S.err?.day===S.day?S.err.used:0);
+  const line=x=>`<tr><td>${esc(x.ym)}</td><td>${x.ownerHours}h</td><td>${x.counterHours}h</td><td>${man(x.profit)}</td><td>${man(x.afterLabor)}</td></tr>`;
+  return `<section class="real-card"><h3 class="section-title">사장도 월급을 받는다면</h3><p>이번 달 ${hrs}시간 · 노동비 ${won(hrs*playCfg().wage)} 환산</p>
+  ${m&&m.afterLabor!=null?`<p>지난달 손익 ${man(m.profit)} − 노동비 ${man(m.laborValue)} = <b>${man(m.afterLabor)}</b></p><details><summary>월별 비교</summary><div class="table-wrap"><table class="data-table"><thead><tr><th>월</th><th>총 업무</th><th>매장</th><th>장부 손익</th><th>노동비 차감 후</th></tr></thead><tbody>${S.months.filter(x=>x.ownerHours!=null).slice(-12).map(line).join('')}</tbody></table></div></details>`:''}
+  <p class="small muted">매장·경영 시간 × ${won(playCfg().wage)} 가정. 생활비와 별개이며 현금에서 다시 빼지 않아요.</p></section>`;
+}
+function advanceStreet(){
+  if(S.phase==='prep'||S.openDay==null)return;
+  const p=runState(),t=playCfg(),n=rivals().length;
+  p.months++;
+  if(p.months>=t.cycleLength+(n<=1?1:0)||(p.phase===2&&n>=4&&p.months>=2)){
+    p.months=0;p.phase=(p.phase+1)%t.street.length||1;addLog('골목 소식 · '+street()[0]+' — '+street()[1],'ev');
+  }
+  p.history.push({day:S.day,stage:p.phase,shops:n,idx:realState().marketIndex,rent:S.rent});
+  if(p.history.length>18)p.history.shift();
+}
+function streetCard(){
+  const p=runState(),t=street(),trend=t[3]>1?'상승 압력':t[3]<.7?'약해짐':'완만';
+  return `<section class="real-card"><h3 class="section-title">우리 골목 · ${t[0]}</h3><p>${t[1]}</p><div class="v2-trend">${p.history.map(x=>`<i title="${fmtDate(dateOf(x.day))} · ${playCfg().street[x.stage][0]}" style="height:${Math.max(4,Math.min(100,(x.idx-.55)*112))}%"></i>`).join('')}</div><small>최근 ${p.history.length}개월 수요 · 재계약 ${trend} · 권리금 여건 ${t[4]>1?'우호적':t[4]<.8?'불리함':'보통'}</small><p>지금 양도하면 정리 후 약 ${man(exitCalc(true).final)} 예상</p></section>`;
+}
+const teamStories=[
+  ['자격시험','쉬는 시간마다 단어장을 펼쳐요.','이틀 뒤 시험이 있어요. 하루만 쉴 수 있을까요?','유급으로 하루 쉰다','합격 후 새 직장에 도전합니다.'],
+  ['추가 수입','구인 게시판에서 저녁 일자리를 찾아봐요.','생활비가 모자라요. 홍보를 맡겨 주실래요?','홍보 수당 5만 원을 준다','근무 시간을 더 주는 곳으로 옮겨요.'],
+  ['돌봄','마감마다 집에서 전화가 와요.','가족을 돌봐야 해요. 일주일만 마감을 빼 주세요.','7일간 17시 이후 근무를 뺀다','생활 시간에 맞는 일자리를 찾습니다.'],
+  ['독립 준비','원가 계산에 부쩍 관심을 보여요.','작은 가게를 열고 싶어요. 시제품을 봐주실래요?','두 시간 동안 같이 개발한다','자기 가게를 열기로 했습니다.'],
+  ['책임과 보상','교육과 마감까지 도맡고 있어요.','맡은 일이 늘었어요. 급여를 조정할 수 있을까요?','기본급을 5% 올린다','다른 매장의 책임자 제안을 받아들였습니다.'],
+  ['동료의 빈자리','떠난 동료의 자리를 돌아봐요.','일이 너무 버거워요. 인수인계를 도와주세요.','두 시간 동안 같이 정리한다','먼저 떠난 동료의 소개로 이직합니다.']
+];
+function thread(e){
+  return e.side||={k:rankIdx(e)>=2?4:hsh(e.name+e.age+e.t.O)%4,askAt:e.hired+6+hsh(e.name)%9,stage:0};
+}
+function teamDay(){
+  for(const e of S.emps.filter(e=>e.status==='work')){
+    const q=thread(e), def=teamStories[q.k];
+    if(q.stage===0&&S.day>=q.askAt){q.stage=1;q.until=S.day+6;addLog(e.name+' 씨가 따로 이야기하고 싶대요. 직원 탭에서 확인하세요.','ev');}
+    if(q.stage===1&&S.day>q.until){q.stage=2;q.help=false;q.then=S.day+4;}
+    if(q.stage===2&&S.day>=q.then){
+      const chance=clamp((q.k===3?.34:.21)+(q.help?-.20:.18)+(45-e.loyalty)/160,.02,.83);
+      q.stage=3;
+      if(Math.random()<chance){
+        e.status='notice';e.notice=14;q.ending=def[4];remember(e,q.ending);addLog(e.name+' · '+q.ending+' 14일 뒤 마지막 근무입니다.','ev red');
+      }else{
+        q.ending=q.help?'사정을 들어줘서 고맙다고 했어요.':'일단 계속 일하기로 했어요.';
+        e.loyalty=clamp(e.loyalty+(q.help?6:-5),0,100);addLog(e.name+' · '+q.ending,'ev');
+      }
+    }
+  }
+}
+function teamChoice(e,help){
+  if(!e||e.status!=='work')return false;
+  const q=thread(e); if(q.stage!==1||S.day>q.until)return false;
+  if(help){
+    if((q.k===3||q.k===5)&&!ownSpend(2,'직원과 함께 일하기'))return false;
+    if(q.k===0)q.exam=S.day+2;
+    if(q.k===1){
+      if(S.cash<50000){toast('현금 부족','수당 5만 원이 필요합니다.');return false;}
+      ownPay(50000);S.mkt.push({id:'v2-flyer',name:e.name+'의 홍보',demand:4,left:3});
+    }
+    if(q.k===2)q.care=S.day+6;
+    if(q.k===3)e.skill=Math.min(99,e.skill+3);
+    if(q.k===4)e.pay=Math.round(e.pay*1.05);
+    e.mood=Math.min(100,e.mood+4);
+  }else e.stress=clamp(e.stress+5,0,100);
+  q.stage=2;q.help=help;q.then=S.day+7;
+  remember(e,help?'사장님이 사정을 들어 줬다':'일정을 맞추지 못했다');addLog(e.name+' · '+teamStories[q.k][0]+' · '+(help?teamStories[q.k][3]:'이번에는 어렵다고 답했어요.'),'ev');return true;
+}
+function teamCard(e){
+  if(e.status!=='work')return '';
+  const q=thread(e),def=teamStories[q.k];
+  if(q.stage===0)return '<p class="small">'+def[1]+'</p>';
+  return `<div class="v2-note"><b>${def[0]}</b>${q.stage===1?`<p>“${def[2]}”</p><small>${fmtDate(dateOf(q.until))}까지 답변</small><div class="button-row">${vButton('help',def[3],e.id)+vButton('refuse','이번에는 어렵다',e.id)}</div>`:'<p>'+(q.ending||(q.help?def[3]+' · 함께 지켜보는 중':'이번에는 어렵다고 답했어요.'))+'</p>'}</div>`;
+}
+function departure(e){
+  for(const f of active())if(f!==e&&f.status==='work'&&((f.rel?.[e.id]||0)>45||f.partner===e.id)){
+    const q=thread(f); if(q.stage===1||q.stage===2||q.k===5)continue;
+    f.side={k:5,stage:1,until:S.day+5};addLog(f.name+' 씨가 '+e.name+' 씨의 퇴사로 동요합니다.','ev');
+  }
+}
+function batchDuty(){
+  if(!dutyOpen())return 0;
+  const q=duty(),dow=dateOf(S.day).getDay();
+  const lead=active().find(e=>working(e)&&rankIdx(e)>=1&&shiftOn(e,dow)!=='off'&&e.absDay!==S.day);
+  if(!lead){toast('위임할 사람이 없어요','출근하는 주임급 이상 직원이 필요해요.');return 0;}
+  let n=0;
+  for(const d of dutyToday()){
+    if(q.done[d.id]||d.pick||q.review?.[d.id]?.day===S.day)continue;
+    const c=dutyCtx(d),cs=dutyRoll(d,c);
+    lead.stress=Math.min(100,lead.stress+2);n++;
+    if(cs.opts.length!==1||cs.opts[0].bad||cs.opts[0].risk){
+      q.review||={}; q.review[d.id]={day:S.day,cs,who:c.e?.id,reg:c.reg?.id,amt:c.amt,menu:c.menu};
+      addLog(lead.name+'의 보고 · '+d.name+'은 사장 판단이 필요해요.','ev');continue;
+    }
+    const o=cs.opts[0];dutyFx(o.fx,c,o.why);
+    q.n++;q.done[d.id]=1;q.last[d.id]=S.day;q.res[d.id]=lead.name+' · '+dutyFill(o.log,c);
+  }
+  if(n)addLog(lead.name+'에게 '+n+'건 위임 · 남은 직접 점검 '+dutyLeft()+'건','ev');
+  toast(n?'일괄 점검을 마쳤어요':'위임할 점검이 더 없어요','선택이 필요한 일은 사장 탭에 남겨 뒀어요.');return n;
+}
+
+/* ===== v2 | evening stories and dashboard ===== */
+const vButton=(k,t,arg='',hot=false)=>`<button type="button" class="v2-btn${hot?' hot':''}" data-v2="${k}" data-arg="${esc(arg)}">${esc(t)}</button>`;
+const vFace=(x,z=68,male=false)=>sprite('owner',6,2,224,232,x+(male?6:0),z,'v2-portrait','사장 표정');
+const vTeam=x=>sprite('sfx',6,12,120,120,6+x,64,'v2-portrait','직원 표정');
+const vRow=(name,value)=>`<div><small>${name}</small><b>${value}</b></div>`;
+const vTally='ssim.v2.stamps';
+function vShell(tag,title,body,cls=''){
+  const card=shOpen(`<div class="v2-heading"><div><small>${tag}</small><h2>${title}</h2></div><button type="button" class="v2-x" data-sh="close" aria-label="닫기">×</button></div><div class="v2-paper">${body}</div>`,'v2-dialog '+cls);
+  card.focus({preventScroll:true});
+}
+{const prev=tick;tick=function(){if($('sheet')?.classList.contains('on'))return;return prev.apply(this,arguments);};}
+const labelStars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+let vignette=null;
+function showPostcard(){
+  const saved=lsGet(vTally)||{}, board=REAL.boards, el=$('v2Post');
+  if(!el)return;
+  const who=board.findIndex((b,i)=>saved[i]?.score!==3);
+  const i=who===-1?0:who;
+  el.innerHTML=`<button class="v2-postcard" type="button" data-v2="${who<0?'album':'story'}" data-arg="${i}">
+    <span class="v2-tape">${who<0?'별 아홉 개　·　단골과의 사진':'90초 체험　·　'+(i+1)+' / 3'}</span>
+    <span class="v2-call">${who<0?illus('story',2,86,'v2-portrait'):vFace(2,86,i===1)}<span><strong>${who<0?'세 번의 저녁, 한 장의 사진':board[i].name}</strong><small>${who<0?'“다음에도 여기서 만나요.”': ['“사장님, 열두 명 자리 돼요?”','“공연이 끝나면 다들 이리 온대요!”','“눈이 와도 오늘 모임은 할게요.”'][i]}</small></span></span>
+    <span class="v2-start"><b>${who<0?'내 기록 다시 보기':'오늘 저녁 맡아보기'}　→</b><span>★ ${board.reduce((s,b,i)=>s+(saved[i]?.score||0),0)} / 9</span></span></button>`;
+}
+function albumMarkup(saved){
+  const best=REAL.boards.map((b,i)=>saved[i]?.path);
+  if(!best.every(p=>Array.isArray(p)&&p.length===3))return '';
+  const rows=best.map((p,i)=>REAL.shiftStory(i,p));
+  if(!rows.every(r=>r.score===3))return '';
+  const total=key=>rows.reduce((a,r)=>a+r[key],0);
+  return `<section class="v2-album"><div class="v2-flex">${illus('story',2,100,'v2-portrait')}<div>
+    <small>인천　·　세 번의 저녁　★ 9 / 9</small><h3>다음에도 여기서 만나요</h3>
+    <p>마지막 손님이 사진 한 장을 두고 갔어요. 세 저녁에 모두 ${total('served')}명을 맞았고, 사장님은 ${total('hours')}시간 앞치마를 둘렀어요.</p></div></div>
+    <div class="v2-tail">${rows.map((r,i)=>vButton('replay',(i+1)+'화 기록 보기',i)).join('')}</div></section>`;
+}
+function storyChoices(i,path){
+  const b=REAL.boards[i], amt=q=>REAL.shiftStory(i,[path[0],q]).supply;
+  return [
+    [['예약을 받는다','예약금 '+won(REAL.shiftStory(i,[0]).deposit)+' 즉시 입금 · 못 받으면 전액 반환'],['동네 손님 자리를 남긴다','단체는 다른 매장에 소개해요. 예약금은 없어요.']],
+    [['있는 재료로 버틴다','추가 지출 없음 · '+b.stock+'인분'],['마트에서 8인분을 산다',won(amt(1))+' 지출 · 필요한 만큼만'],['이웃 가게와 18인분을 공동 구매한다',won(amt(2))+' 지출 · 오늘 남으면 전량 폐기']],
+    [['남은 직원에게 맡긴다','처리 한도 '+b.cap+'명 · 추가 비용 없음'],['내가 앞치마를 두른다','처리 한도 '+(b.cap+13)+'명 · 직접 근무 4시간'],['경력 대타를 부른다','처리 한도 '+(b.cap+21)+'명 · 현금 48,000원 지출']]
+  ];
+}
+function drawStory(){
+  const {i,path}=vignette,b=REAL.boards[i], n=path.length,r=REAL.shiftStory(i,path), saved=lsGet(vTally)||{};
+  const choices=storyChoices(i,path),goal=(i===2?'동네 손님 ':'')+b.goal+'명 이상 응대';
+  const chapters=()=>`<div class="v2-chapters">${REAL.boards.map((x,j)=>`<button type="button" data-v2="story" data-arg="${j}" aria-pressed="${j===i}">${j+1}화 <span>${labelStars(saved[j]?.score||0)}</span></button>`).join('')}</div>`;
+  if(n<3){
+    const calls=[
+      ['갑자기 걸려 온 전화','빗속에 멈춘 납품차','병원에서 온 전화','정기 납품이 내일로 밀렸어요.','사장님, 병원에 왔어요. 오늘 마감 좀 부탁드려도 될까요?'],
+      ['공연팀의 부탁','재료가 동났다','막차까지 한 시간','옆 가게도 줄이 길어요. 도매상에 남은 물량이 얼마 없대요.','퇴근 버스가 일찍 끊긴대요. 제가 먼저 나가도 될까요?'],
+      ['눈 오는 날의 독서 모임','눈길에 막힌 골목','급한 돌봄 요청','단골들이 눈을 털고 한 명씩 들어와요. 배송은 벌써 끝났대요.','폭설로 어린이집이 닫혔어요. 지금 아이를 데리러 가야 해요.']
+    ][i];
+    const arr=[b.hint,(r.group?'예약을 잡았어요. ':'단체는 건너편에 소개했어요. ')+calls[3]+' 동네 손님은 '+b.walk+'명쯤 예상해요.',
+      calls[4]+' 남은 인원으로는 '+b.cap+'명까지 받을 수 있어요.'];
+    const names=calls;
+    const face=n===2?vTeam(3):vFace(n===0?0:2,64,i===1);
+    const [file,cell]=[[['ev1',0],['story',0],['story',1]],[['story',2],['ev5',0],['story',4]],[['ev1',0],['story',0],['ev6',1]]][i][n];
+    const art=illus(file,cell,216,'v2-art');
+    const rows=choices[n].map(([t,s],j)=>`<button type="button" class="v2-choice" data-v2="choose" data-arg="${j}"><i>${j+1}</i><span><b>${t}</b><small>${s}</small></span></button>`).join('');
+    vShell('골목 카페　/　'+b.weather,b.name,chapters()+`<div class="v2-scene"><div class="v2-art-wrap">${art}</div><div><small class="v2-time">${['15:40','16:30','17:50'][n]}　·　${n+1}/3</small>
+      <h3>${names[n]}</h3><div class="v2-say">${face}<p>${arr[n]}</p></div></div></div>
+      <div class="v2-figures">${vRow('지금 현금',won(b.cash+r.deposit-r.supply))}${vRow('식재료',r.stock+'인분')}${vRow(n?'예상 손님':'오늘 월세',n?r.group+b.walk+'명':won(b.rent))}</div>
+      <p class="v2-goal">오늘의 별　·　월세 납부　/　${goal}　/　폐기 3인분 이하로 영업 흑자</p>
+      <div class="v2-answers">${rows}</div>
+      <details><summary>매장 규칙과 비용</summary><p>월세 ${won(b.rent)}은 밤 9시에 나가요. 1인 ${won(b.price)}, 기존 재료는 1인분 ${won(b.material)}입니다. 잔금의 72%는 카드로 결제되어 나중에 들어옵니다. 수수료는 잔금의 1.2%예요. 예약을 받았다면 단체를 모두 응대해야 인원 목표가 인정돼요. 남은 식재료는 오늘 모두 폐기해요. 직접 근무는 시간당 12,000원으로 평가해요. 영업 흑자는 월세 차감 전 저녁 손익 기준입니다.</p></details>
+      <div class="v2-tail">${n?vButton('undo','← 앞 선택 바꾸기'):'<small>시간 제한 없이 즐겨요. 본편 저장과 분리됩니다.</small>'}</div>`,'v2-story');
+    return;
+  }
+  const prev=saved[i];
+  if(!prev||r.score>prev.score||r.score===prev.score&&r.margin>prev.margin){
+    saved[i]={score:r.score,path:path.slice(),margin:r.margin};lsSet(vTally,saved);showPostcard();
+  }
+  const marks=['월세 납부',goal,'폐기 관리와 흑자'];
+  const alts=choices.flatMap((list,j)=>list.map(([t],k)=>{
+    if(k===path[j])return '';
+    const other=path.slice();other[j]=k;const a=REAL.shiftStory(i,other);
+    return `<button type="button" class="v2-alt" data-v2="branch" data-arg="${j},${k}"><b>${t}</b><span>${a.served}명 · 잔액 ${won(a.cash)} · ★${a.score}</span></button>`;
+  })).join('');
+  const thanks=['송별회가 끝나고 한 분이 그러셨어요. “우리 다음 회식도 여기서 할까요?”','막차를 타러 가던 공연팀이 문틈으로 손을 흔들었어요. 한 장 남은 공연 포스터는 가게 벽에 붙였습니다.','눈을 털고 들어온 단골이 늘 앉던 자리에 앉았어요. “오늘도 이 자리 비워 두셨네요.”'];
+  const feedback=r.group&&!r.ok?'단체를 한 번에 받을 수 없어 예약금을 돌려줬어요.':r.cash<0?'카드 대금이 아직 안 들어와 월세가 모자라요.':r.score===3?thanks[i]:r.waste>3?'냉장고에 내일까지 둘 수 없는 재료가 남았어요.':!r.seals[1]?(r.stock<r.capacity?'재료가 먼저 떨어졌어요.':r.served===r.capacity?'손이 모자라 몇 분을 돌려보냈어요.':'목표 인원에 닿지 못했어요.'):'손님은 왔지만 비용을 감당하기 어려웠어요.';
+  vShell('21:00　/　'+b.name,'오늘의 마감 영수증',chapters()+`<div class="v2-say v2-final">${vFace(r.score===3?1:r.cash<0?4:3,88,i===1)}<div><strong>${labelStars(r.score)}</strong><p>${feedback}</p></div></div>
+    <div class="v2-check">${marks.map((t,j)=>'<span class="'+(r.seals[j]?'won':'')+'">'+(r.seals[j]?'✓ ':'○ ')+t+'</span>').join('')}</div>
+    <div class="v2-figures">${vRow('응대 / 방문',r.served+' / '+(r.group+b.walk)+'명')+vRow('폐기',r.waste+'인분')+vRow('월세 낸 뒤',won(r.cash))}</div>
+    <div class="v2-receipt">동네 손님 ${r.regular}명 · 매출 ${won(r.gross)}　·　정산 대기 ${won(r.pending)}　·　저녁 손익 ${won(r.margin)}<br><small>기존 재료, 추가 구매, 결제 수수료와 대타비 또는 사장 노동비 반영. 월세는 잔액에서만 차감.</small></div>
+    <div class="v2-tail">${vButton('story','다시 하기',i)}${vButton('story','다음 이야기',(i+1)%3,true)}${vButton('full','내 가게 창업')}</div>
+    ${r.score===3?albumMarkup(saved):''}
+    <details open><summary>하나만 바꿨다면? 선택하면 그 결과로 이동해요.</summary>${alts}</details>`,'v2-story');
+}
+
+function labInput(c,level='av'){
+  const B=rhBase(c),p=rhP(B,level);
+  return {level,industry:c.ind,location:c.loc,area:c.area,capital:c.capital,start:B.q.left,invested:B.q.total,
+    rent:B.rent,lab:B.lab0,dailyH:Math.max(1,B.labH),wage:playCfg().wage,draw:B3().owner.living,
+    demand:B.pot,card:pct('op.cardShare'),elasticity:F('rule.priceElasticity'),util:B.util+B.ptax,
+    debt:B.schedule.slice(0,12),dep:B.dep,royalty:B.frPct,p,noise:RHX().noise};
+}
+let experiment=null;
+function showLab(count=100,seed=20261216,level='av'){
+  const c=S&&!S.over?S.cfg:readCfg(),b=labInput(c,level);
+  experiment=REAL.paired(b,count,seed>>>0);
+  const stats=experiment.stats, mx=Math.max(1,...stats.map(x=>Math.abs(x.net)));
+  const labor=b.lab*b.p.lm[0], margin=1-b.p.cg-b.p.cd-b.p.ot-b.royalty;
+  const fixed=labor+b.rent+b.util+b.dep+(b.debt[0]?.interest||0);
+  const threshold=margin>0?man(fixed/margin):'도달 불가';
+  const bars=stats.map(x=>`<div class="v2-compare"><b>${x.name}</b><div><i style="left:${x.net>=0?50:50+49*x.net/mx}%;width:${Math.abs(49*x.net/mx)}%;background:${x.net>=0?'#20775c':'#bf5538'}"></i></div><b>${man(x.net)}</b></div>`).join('');
+  const grid=stats.map(x=>`<tr><td>${x.name}</td><td>${man(x.profit)}</td><td>${man(x.p10)} ~ ${man(x.p90)}</td><td>${x.hours}h</td><td>${rhPc(x.risk)} · ${x.first?x.first+'일':'—'}</td><td>${rhPc(x.closure)}</td><td>${rhPc(x.recovered)} · ${x.paidBack?x.paidBack+'개월':'—'}</td></tr>`).join('');
+  vShell('운영 실험　/　같은 날씨와 사건','이 가게를 네 번 열어 본다면',`<p><b>${esc(industry(c.ind).name)} · ${esc(locById(c.loc)?.name||c.loc)} · ${c.area}㎡</b><br>창업비 ${man(b.invested)} · 시작 잔액 ${man(b.start)} · 월 생활비 ${man(b.draw)}</p>
+    ${b.start<0?'<p class="v2-warn">창업비가 모자라는 설정입니다. 가상 적자로 출발합니다.</p>':''}
+    <div class="v2-tail">${vButton('level','평균 운영','av',level==='av')+vButton('level','숙련 운영','sk',level==='sk')}<small>기존 리허설의 수요·비용 가정</small></div>
+    <div class="v2-tail"><label>시드 <input type="number" min="0" max="4294967295" id="v2Seed" value="${experiment.seed}"></label>${[100,1000].map(n=>vButton('run',n+'회 비교',n,count===n)).join('')}</div>
+    <h3>사장 노동비 차감 후 누적 손익</h3><small>전략별 ${count}개 결과의 중앙값 · 왼쪽은 손실, 오른쪽은 이익</small>
+    <div class="v2-bars">${bars}</div>
+    <div class="${stats.every(x=>x.net<0)?'v2-warn':'v2-note'}">
+      ${stats.every(x=>x.net<0)?'<b>네 전략 모두 손익 중앙값이 적자예요.</b><br>':''}
+      직원 전담 기준 월 인건비 ${man(labor)} · 월 손익분기 매출 약 ${threshold}<br>
+      <small>개업 첫 달의 고정비를 매출에서 변동비를 뺀 비율로 나눈 값이에요. 감가상각과 이자 포함, 생활비·대출 원금·돌발 지출 제외.</small>
+    </div>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>전략</th><th>노동비 차감 전</th><th>차감 후 10~90%</th><th>직접 근무</th><th>부족률 · 첫날</th><th>모의 폐업률</th><th>회수율 · 기간</th></tr></thead><tbody>${grid}</tbody></table></div>
+    <p class="small">창업 시점의 기본 수요와 ${level==='sk'?'숙련':'평균'} 운영을 가정한 30일 × 12개월 축약 실험입니다. 실제 영업 기록은 바뀌지 않아요. 30일 연속 현금 적자면 모의 폐업으로 종료합니다. 일찍 폐업하면 손실이 작게 보일 수 있어 폐업률도 함께 살펴보세요. 결과는 현실 예측치가 아닙니다.</p>
+    <details><summary>어떤 조건이 달라지나요?</summary><p>시드별 날씨·경쟁 할인·공급 차질·돌발 비용은 네 전략에 동일합니다. 직접 근무는 주 5일 하루 최대 6시간 동안 직원을 한 명 대신하며, 처리 한도는 해당일 5% 낮습니다. 사장 노동은 시간당 ${won(b.wage)}으로 환산합니다. 저가는 가격 10%와 단위 원가 4%를 내리고 프리미엄은 각각 15%, 16% 올려요. 나머지 세 전략은 직원 전담입니다.</p><p>카드 입금은 이틀 뒤, 대출과 인건비는 월말에 냅니다. 세금 정밀 계산, 채용 지연, 본편의 개별 사건은 생략합니다. 회수는 생활비와 사장 노동비 차감 전 누적 영업 현금에서 원리금을 빼고 창업비에 도달하는 시점입니다. 부족일과 회수기간은 해당 사건이 있는 경우의 중앙값이에요. 조기 종료는 종료일까지 합산합니다.</p></details>
+    <div class="v2-tail">${vButton('csv','전체 '+count*4+'건 CSV')+vButton('json','설정과 결과 JSON')}</div>`);
+}
+function labExport(type){
+  const r=experiment;
+  if(type==='json')return JSON.stringify({version:2,policies:REAL.policies,...r});
+  return '\ufeff실험,시드,전략,누적손익,노동비차감후,근무시간,첫부족일,폐업일,회수월,최저현금,종료현금,미수금\r\n'+r.rows.map(x=>[x.run,x.seed,REAL.policies[x.k],x.profit,x.net,x.hours,x.first||'',x.closed||'',x.paidBack||'',x.worst,x.cash,x.pending].join(',')).join('\r\n');
+}
+function downloadTrial(t){
+  const u=URL.createObjectURL(new Blob([labExport(t)],{type:t==='csv'?'text/csv;charset=utf-8':'application/json'}));
+  const a=document.createElement('a');a.href=u;a.download='shop-'+experiment.seed+'-'+experiment.base.level+'-'+experiment.count+'.'+t;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+}
+function shiftLabel(){
+  const p=runState(),plan=p.plan.filter(h=>h>=hourNow());
+  return plan.length?(busyOwner()?'근무 중 ':'근무 예정 ')+plan[0]+'~'+(plan.at(-1)+1)+'시':'경영 전담';
+}
+function paintShift(){
+  const el=$('v2Bar');if(!el||!S||S.over)return;
+  prepareShift();
+  const p=runState(),m=p.mission, ask=active().find(e=>e.side?.stage===1), y=p.roster[0], b=plannedGroups()[0];
+  const warning=realCashForecast().find(x=>x.cash<0);
+  const key=[S.day,S.hour,S.phase,shiftLabel(),p.pins.length,m?.start,ask?.id,b?.n,!!warning,S.stock<=0,own().fat,active().map(e=>e.status+e.absDay).join(',')].join('|');
+  if(el.dataset.key===key)return;el.dataset.key=key;
+  const free=S.phase==='open'&&!busyOwner()&&!active().some(e=>onDuty(e,S.hour,dateOf(S.day).getDay()));
+  const plan=shiftLabel(), risk=warning?' · '+fmtDate(dateOf(warning.day))+' 자금 부족 예상':'';
+  const msg=free?'지금 매장이 비었어요. 교대할까요?':S.phase!=='prep'&&S.stock<=0?'재료가 떨어졌어요. 마트로 갈까요?':ask?ask.name+' 씨가 이야기하고 싶대요.':b?b.n+'명 예약 · '+fmtDate(dateOf(b.day))+' '+b.hour+'시':S.phase==='prep'?'첫날은 제가 직접 나갈까요?':m&&!m.done?promises[m.id][0]+' · '+m.n+'/'+promises[m.id][2]+'일':y?'어제 '+y.count+'명 응대 · '+y.lost+'명 놓침':'오늘 가게의 목표를 정해 볼까요?';
+  el.innerHTML=`<div class="v2-flex">${vFace(own().sick?5:own().fat>=75?4:free||warning?2:busyOwner()?3:y?.count?1:0,56,!!own().av)}<div><small>${plan}${risk}</small><b>${esc(msg)}</b></div></div>
+    <div class="v2-tail">${vButton('shift','근무표','',true)+vButton('mission','도장 '+p.pins.length+'/3')+vButton('inbox','소식')+vButton('lab','전략 비교')}</div>`;
+}
+function shiftScreen(note=''){
+  const p=runState(),dow=dateOf(S.day).getDay(), from=hourNow();
+  const cells=Array.from({length:S.hours.close-S.hours.open},(_,i)=>{
+    const h=i+S.hours.open,n=active().filter(e=>onDuty(e,h,dow)).length;
+    return `<div class="${h<from?'past':shiftIncludes(h)?'filled':n?'':'gap'}"><small>${h}시</small><b>${shiftIncludes(h)?'사장'+(n?'+'+n:''):n?n+'명':'공석'}</b></div>`;
+  }).join('');
+  vShell('오늘의 근무표　/　'+fmtDate(dateOf(S.day)),shiftLabel(),`<div class="v2-say">${vFace(own().fat>70?4:3,70,!!own().av)}<p>오늘 남은 자유 시간 <b>${Math.max(0,errLeft())}시간</b> · 매장 근무 완료 ${p.served.length}시간<br>피로 상태 ${ownFatWord(own().fat)} · ${p.repeat?'매일 피크 4시간 자동 배치':'오늘만 배치'}</p></div>
+    <div class="v2-hours">${cells}</div><p class="small">선택하면 남은 근무표를 교체해요. 피크 근무는 손님이 몰리고 일손이 부족한 시간대를 찾습니다. 근무와 겹치는 은행 방문·면접은 할 수 없어요. 무리하면 다음 날에도 피로가 남아요.</p>
+    ${note?'<p class="v2-warn">'+esc(note)+'</p>':''}
+    <div class="v2-tail">${[1,2,4,6,8].map(n=>vButton('plan',n+'시간',n)).join('')}</div>
+    <div class="v2-tail">${vButton('plan','피크 4시간','peak',true)+vButton('plan','매일 피크 4시간','auto')+vButton('plan','남은 근무 해제',0)}</div>
+    <p class="small">업무와 직접 근무는 같은 사장 시간을 사용합니다. 근무 해제 시 이미 일한 시간은 유지되고 자동 배치가 꺼집니다.</p>
+    ${S.phase!=='prep'?vButton('batch','주임 이상에게 일괄 점검 위임')+'<p class="small">단순 확인은 맡기고, 선택이 필요한 건은 사장 탭에서 검토해요. 건마다 담당자의 스트레스가 쌓여요.</p>':''}
+    <div class="v2-tail">${vButton('back','매장으로 돌아가기','',true)}</div>`);
+}
+function missionScreen(){
+  const p=runState(),m=p.mission;
+  vShell('일주일 가게 일지','이번 주의 약속',`<p>도장은 창업을 다시 해도 이어져요. 성과는 운영으로 만들고, 도장은 기념으로 남겨요.</p>
+    ${m&&!m.done?'<p class="v2-note">'+promises[m.id][0]+' · 오늘 포함 '+Math.max(0,7-S.day+m.start)+'일 남음 · '+m.n+'일 성공</p>':S.phase==='prep'?'<p class="v2-note">개업하는 날부터 도전할 수 있어요.</p>':''}
+    ${promises.map(([title,desc,days],i)=>`<div class="v2-alt"><span><b>${p.pins.includes(i)?'★ ':''}${title}</b><small>${desc} · 7일 중 ${days}일</small></span>${(!m||m.done)&&S.phase!=='prep'?vButton('pick','도전',i):''}</div>`).join('')}
+    <h3>최근 마감 일지</h3>${p.roster.slice(0,7).map(y=>`<div class="v2-alt"><b>${fmtDate(dateOf(y.day))}</b><span>${y.count}명 응대 · ${y.lost}명 놓침 · 매장 ${y.floor}h · ${man(y.rev)}</span></div>`).join('')||'<p>첫 영업을 마치면 기록이 남아요.</p>'}`);
+}
+
+function inboxList(){
+  const critical=S.log.filter(l=>l.cls?.includes('red')),other=S.log.filter(l=>!l.cls?.includes('red'));
+  const group=items=>{
+    const map=new Map();
+    for(const x of items){
+      const key=x.text.replace(/[\d,.]+(?=만?원)/g,'#');
+      if(map.has(key))map.get(key).n++;else map.set(key,{x,n:1});
+    }
+    return [...map.values()].slice(0,16).map(({x,n})=>`<li><small>${esc(x.d)} ${n>1?'· 비슷한 알림 '+n+'건':''}</small><div>${esc(x.text)}</div></li>`).join('')||'<li>아직 없어요.</li>';
+  };
+  return `<div class="v2-news"><details open><summary>주의할 일 · 최근 기록 ${critical.length}건</summary><ul>${group(critical)}</ul></details><details><summary>가게 소식 · 최근 기록 ${other.length}건</summary><ul>${group(other)}</ul></details></div>`;
+}
+function inboxScreen(){
+  const staff=active().filter(e=>e.side?.stage===1);
+  vShell('매장 소식　/　'+fmtDate(dateOf(S.day)),'오늘 확인할 일',`${budgetTable(realCashForecast())}
+  ${plannedGroups().length?realOpsBox():''}
+  ${staff.map(e=>'<h3>'+esc(e.name)+'의 이야기</h3>'+teamCard(e)).join('')}
+  ${inboxList()}<div class="v2-tail">${vButton('log','전체 기록 보기')}${S.cfg.diff==='real'?vButton('numbers',visibleNumbers()?'관찰 표현으로 돌아가기':'분석용 상세 수치 켜기'):''}</div>`);
+}
+function vAction(k,arg){
+  if(k==='album'||k==='replay'){
+    const saved=lsGet(vTally)||{}, album=albumMarkup(saved);
+    if(!album)return showPostcard();
+    if(k==='album')return vShell('골목 카페　/　기념사진','세 번의 저녁',album+'<div class="v2-tail">'+vButton('full','내 가게 창업','',true)+vButton('story','다시 도전',0)+'</div>','v2-story');
+    vignette={i:+arg,path:saved[+arg].path.slice()};return drawStory();
+  }
+  if(k==='story'){vignette={i:Number(arg),path:[]};return drawStory();}
+  if(k==='choose'){if(vignette.path.length<3)vignette.path.push(+arg);return drawStory();}
+  if(k==='branch'){const [j,q]=arg.split(',').map(Number);vignette.path[j]=q;return drawStory();}
+  if(k==='undo'){vignette.path.pop();return drawStory();}
+  if(k==='full'){shClose();return stShow(true);}
+  if(k==='lab')return showLab();
+  if(k==='run'||k==='level')return showLab(k==='run'?+arg:experiment.count,Number($('v2Seed').value)>>>0,k==='level'?arg:experiment.base.level);
+  if(k==='csv'||k==='json')return downloadTrial(k);
+  if(!S||S.over)return;
+  if(k==='back'){shClose();return;}
+  if(k==='log'){shClose();return document.querySelector('#tabs [data-t="log"]')?.click();}
+  if(k==='shift')return shiftScreen();
+  if(k==='mission')return missionScreen();
+  if(k==='inbox')return inboxScreen();
+  if(k==='numbers'){runState().analysis=!runState().analysis;save();render(true);return inboxScreen();}
+  if(k==='pick')choosePromise(+arg);
+  if(k==='batch')batchDuty();
+  if(k==='plan'){
+    const peak=arg==='auto'||arg==='peak';
+    const msg=planShift(peak?4:+arg,peak,arg==='auto');
+    if(msg)return shiftScreen(msg);
+    if(arg!=='auto')runState().repeat=null;
+    addLog('사장 일정 · '+shiftLabel(),'ev');
+  }
+  const talking=k==='help'||k==='refuse';
+  if(talking&&!teamChoice(active().find(e=>e.id===arg),k==='help'))return;
+  phaseKey='';save();render(true);
+  if(k==='plan')return shiftScreen();
+  if(k==='pick')return missionScreen();
+  if(talking&&$('sheet')?.classList.contains('on'))return inboxScreen();
+  if(k==='batch')shClose();
+}
+document.addEventListener('click',ev=>{
+  const el=ev.target.closest?.('[data-v2]');
+  if(!el||!ECON)return;
+  ev.preventDefault();ev.stopPropagation();vAction(el.dataset.v2,el.dataset.arg||'');
+},true);
+function positionCounter(){
+  const bar=$('v2Bar'),side=document.querySelector('#game .side-col');
+  if(!bar||!side)return;
+  if(matchMedia('(max-width:700px) and (orientation:portrait)').matches)$('phaseBar').before(bar);
+  else side.prepend(bar);
+}
+window.addEventListener('resize',positionCounter);
+const baseSetupV2=initSetup;
+initSetup=function(){baseSetupV2.apply(this,arguments);showPostcard();positionCounter();};
+
+
+// Bundled inside the engine's lexical scope. Keep player state out of window.
+function webReady() {
+  if (!window.ssimInstallUpdate) return;
+  const oldSave = save;
+  let frozen = false;
+  // visibilitychange and delayed callbacks may save again during navigation.
+  save = function () {
+    if (!frozen) return oldSave.apply(this, arguments);
+  };
+  window.ssimInstallUpdate({
+    playing: () => !!S && !S.over && !$('game').hidden,
+    safe: () => !document.hidden && !modalOpen && !queue.length && !SC.edit &&
+      !$('sheet')?.classList.contains('on') && !$('modal')?.classList.contains('on') &&
+      (S ? !S.over && !$('game').hidden : $('stWork').hidden),
+    freeze: value => { frozen = value; },
+    pause: () => { if (S) setSpeed(0); },
+    snapshot() {
+      setSpeed(0);
+      save();
+      if (lsFail) throw Error('save failed');
+      return JSON.stringify(S);
+    },
+    resume(raw) {
+      S = JSON.parse(raw);
+      loadedAt = S.savedAt || 1;
+      try {
+        showGame(); // existing migrations, including ensureV3 and realState
+        setSpeed(0);
+        runState(); // initialize missing v2 play data without resetting existing progress
+        saveInfo();
+        return JSON.stringify(S);
+      } catch (error) {
+        setSpeed(0);
+        S = null;
+        throw error;
+      }
+    },
+    abandon() {
+      setSpeed(0);
+      S = null;
+      $('game').hidden = true;
+      $('setup').hidden = false;
+      document.body.classList.remove('in-game');
+    }
+  });
+  delete window.ssimInstallUpdate;
+}
+
+fetch('data/economy.json?v=675e29b3eef510c9fd69', {integrity:'sha256-BB17uI+Z/jlaSWlAKJv1An7NdFNQYd/C68a4jL04Lis='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
