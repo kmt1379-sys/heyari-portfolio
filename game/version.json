@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "build": "675e29b3eef510c9fd69",
+  "version": "2.0.0",
+  "files": {
+    "app.js": "sha256-WAB9d1pElf6kQRIVNOHkMRijCDdt/SPISeMwT8vnaZQ=",
+    "realism-core.js": "sha256-TyVK/S9HTAusTGENQ+/2OTjXHg3sjH6XmqJ065URZzs=",
+    "data/economy.json": "sha256-BB17uI+Z/jlaSWlAKJv1An7NdFNQYd/C68a4jL04Lis=",
+    "index.html": "sha256-Gbsm9IzdJl+4BwFXn6QAncw+oo/Xwf+huPfeutaONp8="
+  }
+}
