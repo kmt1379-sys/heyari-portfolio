@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="game-build" content="7545ba6ef716c6b172fe">
+<meta name="game-build" content="2b7ea5dc436c2e546044">
 <title>창업 시뮬레이터</title>
 <meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점 10개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1428,22 +1428,48 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
       } finally { engine.freeze(stale); }
     };
   }
+  // A GitHub link carries only intent. Never accept a save or a destination from the URL.
+  function openShop(local, engine, build) {
+    const raw = local.getItem(SAVE);
+    if (!raw || JSON.parse(raw)?.over) return false;
+    const before = progress(raw);
+    engine.freeze(true);
+    try {
+      const state = engine.resume(raw); // applies migrations and pauses before the next tick
+      if (progress(state) !== before || !engine.playing() || local.getItem(SAVE) !== raw)
+        throw Error('save changed during resume');
+      if (local.getItem(STAMP) !== build) {
+        if (!local.getItem(BACKUP)) put(local, BACKUP, raw);
+        try { local.setItem(STAMP, build); } catch (_) {}
+      }
+      return true;
+    } catch (error) {
+      engine.abandon();
+      throw error;
+    } finally { engine.freeze(false); }
+  }
   function cleanURL() {
     const url = new URL(location.href);
-    if (url.searchParams.has('revision')) {
+    const direct = url.searchParams.get('resume') === '1';
+    if (direct || url.searchParams.has('revision')) {
+      if (direct) url.searchParams.delete('resume');
       url.searchParams.delete('revision');
       history.replaceState(history.state, '', url.href);
     }
+    return direct;
   }
   window.ssimInstallUpdate = api => {
     engine = api;
     wireBackup();
     try {
-      if (resume(localStorage, sessionStorage, build, path, engine, Date.now())) {
-        show('업데이트 완료', '저장한 가게로 돌아왔습니다. 영업 속도를 선택하면 계속 진행됩니다.', false, false);
-        setTimeout(() => { if (!offered) ui.hidden = true; }, 6500);
-      } else protectManualResume();
-      cleanURL();
+      const direct = cleanURL();
+      const updated = resume(localStorage, sessionStorage, build, path, engine, Date.now());
+      if (!updated) protectManualResume();
+      if (updated || (direct && openShop(localStorage, engine, build))) {
+        show(updated ? '업데이트 완료' : '저장한 가게를 열었습니다',
+          '현재 일시정지 중입니다. 영업 속도를 선택하면 이어서 진행됩니다.', false, false);
+        setTimeout(() => { if (!offered && !stale) ui.hidden = true; }, 6500);
+      }
     } catch (_) { failure(); }
     window.addEventListener('storage', ev => {
       if ((ev.key !== SAVE && ev.key !== null) || stale) return;
@@ -1469,7 +1495,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 })();
 
 </script>
-<script src="realism-core.js?v=7545ba6ef716c6b172fe" integrity="sha256-TyVK/S9HTAusTGENQ+/2OTjXHg3sjH6XmqJ065URZzs="></script>
-<script src="app.js?v=7545ba6ef716c6b172fe" integrity="sha256-K0BhnTWy0hRZEa8grhaNO715EA4pu51bm+Zfmm/f7l4="></script>
+<script src="realism-core.js?v=2b7ea5dc436c2e546044" integrity="sha256-TyVK/S9HTAusTGENQ+/2OTjXHg3sjH6XmqJ065URZzs="></script>
+<script src="app.js?v=2b7ea5dc436c2e546044" integrity="sha256-5Adw+SdKC6Cxh4tPsUh67PcpbdTmHDfcdeipCPJPsBM="></script>
 </body>
 </html>
