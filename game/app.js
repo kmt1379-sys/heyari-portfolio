@@ -8771,7 +8771,7 @@ function webReady() {
   delete window.ssimInstallUpdate;
 }
 
-fetch('data/economy.json?v=7545ba6ef716c6b172fe', {integrity:'sha256-BB17uI+Z/jlaSWlAKJv1An7NdFNQYd/C68a4jL04Lis='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; initSetup(); webReady(); })
+fetch('data/economy.json?v=2b7ea5dc436c2e546044', {integrity:'sha256-BB17uI+Z/jlaSWlAKJv1An7NdFNQYd/C68a4jL04Lis='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
