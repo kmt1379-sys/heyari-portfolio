@@ -222,5 +222,158 @@
   }
 
 
-  return { shiftStory, paired, calendar, calendarLevel, trialLevels, trial, policies, loanSchedule, dueBusinessDay, paymentSplit, addReceivable, settle, groupFit, groupStayHours, groupShare, portionMultiple, meanOverWait, customerExperience, demandFactor, rivalWeek };
+  // All cash amounts in the contract are VAT-inclusive won. A bond is a receivable.
+  // The engine posts sales at fulfilment, separately from the card settlement queue.
+  function franchiseLedger() {
+    // Freeze the applicable charges at signing. Incomplete examples are read-only.
+    function terms(r, options = {}) {
+      if (!r || !r.reg || !r.date || r.viewOnly) return null;
+      const bond = r.bondRange ? (r.bondRange.includes(options.bond) ? options.bond : r.bondRange[0]) : r.bond;
+      const money = x => Number.isSafeInteger(x) && x >= 0;
+      if (![r.entry, r.training, bond, r.fixed ?? 0, r.extra ?? 0].every(money)) return null;
+      const share = ['net', 'gross', 'other'].includes(r.basis);
+      const rate = options.direct && r.altRate != null ? r.altRate : r.rate;
+      if (share ? !Number.isFinite(rate) || rate < 0 || rate > 100 :
+          !['none', 'flat'].includes(r.basis) || !money(r.amount)) return null;
+      const basis = r.basis === 'other' ? (options.net ? 'net' : 'gross') : r.basis;
+      const timing = share ? 'next' : r.timing === 'unknown' ? 'end' : r.timing;
+      if (timing !== 'end' && !r.due) return null;
+      const vat = basis === 'net' ? options.vat : 0;
+      if (!Number.isFinite(vat) || vat < 0) return null;
+      const useExample = options.useInterior && r.interiorComparable === true && money(r.interior) &&
+        Number.isFinite(r.interiorSqm) && r.interiorSqm > 0;
+      return {
+        vat, caseId: r.id, revision: r.date, kind: share ? 'share' : 'flat', basis, timing,
+        entry: r.entry, training: r.training, bond, extra: r.extra ?? 0,
+        rate: share ? rate : 0, amount: share ? 0 : r.amount, due: r.due,
+        fixed: r.fixed ?? 0, fixedDue: r.fixedDue ?? null, fixedNext: !!r.fixedNext,
+        waive: r.waive ?? 0, days: r.days,
+        interior: useExample ? r.interior : null, interiorSqm: useExample ? r.interiorSqm : null,
+        interiorMinimum: !!(useExample && r.interiorMinimum),
+        initial: r.stockOnly && money(r.initial) ? r.initial : 0
+      };
+    }
+    const total = t => t.entry + t.training + t.bond + t.extra + t.initial;
+    const percent = t => (t.rate || 0) / (t.basis === 'net' ? 1 + t.vat / 100 : 1);
+    const fee = (t, gross) => t.kind === 'flat' ? t.amount :
+      Math.round(gross * Math.round(t.rate * 10000) / (t.basis === 'net' ? (100 + t.vat) * 10000 : 1000000));
+    const lastDay = month => new Date(Math.floor(month/12), month%12+1, 0).getDate();
+    const dueDay = (t,month) => t.timing==='end' ? lastDay(month) : t.due;
+    const fixedDay = (t,month) => t.fixedDue==null || t.fixedDue===30 ? lastDay(month) : t.fixedDue;
+    const deferred = t => t.kind==='share'||t.timing==='next';
+    const create = t => ({
+      terms: { ...t }, bond: t.bond, prepaid: t.initial, period: null, sales: 0, accrued: 0, bills: [],
+      paid: 0, lastFlat: null, closed: false, log: [],
+      fixedPaid: 0, fixedPeriod: null, fixedAccrued: 0, supply: 0, waived: 0
+    });
+    const note = (a, item) => {
+      a.log.unshift(item);
+      if (a.log.length > 12) a.log.pop();
+    };
+    function roll(a, month) {
+      if (a.period === month) return;
+      if (a.period !== null && a.accrued > 0)
+        a.bills.push({ period: a.period, gross: a.sales, amount: a.accrued, due: a.period + 1 });
+      if(a.period!==null && a.fixedAccrued>0) {
+        a.bills.push({period:a.period,gross:0,amount:a.fixedAccrued,due:a.period+1,fixed:true});
+        a.fixedAccrued=0;
+      }
+      a.period = month;
+      a.sales = 0;
+      a.accrued = 0;
+      a.supply = 0;
+    }
+    // Count settled deliveries only. A threshold removes the liability once and
+    // reverses the original expense, without creating a second cash receipt.
+    function delivery(a, month, amount) {
+      if (a.closed || !a.terms.waive || !(amount > 0)) return 0;
+      roll(a,month);
+      a.supply += amount;
+      if (a.supply < a.terms.waive || !a.accrued) return 0;
+      const refund = a.accrued;
+      a.accrued = 0;
+      a.waived += refund;
+      return -refund;
+    }
+    // Difference of cumulative rounded amounts avoids rounding every individual sale.
+    function sale(a, month, gross) {
+      if (a.closed || !(gross > 0) || !Number.isFinite(gross)) return 0;
+      roll(a, month);
+      a.sales += gross;
+      if (a.terms.kind !== 'share') return 0;
+      const prev = a.accrued;
+      a.accrued = fee(a.terms, a.sales);
+      return a.accrued - prev;
+    }
+    function pay(a, month, day, opened) {
+      const out = { cash: 0, expense: 0, items: [] };
+      if (a.closed) return out;
+      roll(a, month);
+      const t = a.terms;
+      if (opened && t.fixed && a.fixedPeriod !== month) {
+        a.fixedPeriod=month;
+        a.fixedAccrued=t.fixed;
+        out.expense+=t.fixed;
+      }
+      if (a.fixedAccrued && !t.fixedNext && day>=fixedDay(t,month)) {
+        out.items.push({period:month,amount:a.fixedAccrued,fixed:true});
+        a.fixedAccrued=0;
+      }
+      if (t.kind==='flat' && opened && a.lastFlat!==month) {
+        a.lastFlat=month;
+        if (t.waive && a.supply>=t.waive) a.waived+=t.amount;
+        else {
+          a.accrued=t.amount;
+          out.expense+=a.accrued;
+        }
+      }
+      if (t.kind==='flat' && !deferred(t) && a.accrued && day>=dueDay(t,month)) {
+        out.items.push({period:month,amount:a.accrued});
+        a.accrued=0;
+      }
+      a.bills = a.bills.filter(b => {
+        if (month < b.due || (month === b.due && day < (b.fixed?fixedDay(t,month):dueDay(t,month)))) return true;
+        out.items.push(b);
+        return false;
+      });
+      for (const row of out.items) {
+        out.cash += row.amount;
+        if(row.fixed)a.fixedPaid+=row.amount;
+        else a.paid+=row.amount;
+        note(a, { ...row, month, day });
+      }
+      return out;
+    }
+    // Use the same due dates as pay(), without changing the ledger.
+    // Forward simulation never adds future sales or supplies.
+    function forecast(a, month, day) {
+      if (a.closed || a.period == null) return 0;
+      const upcoming = (amount, next, due, period, accrued) => {
+        if (day !== due) return 0;
+        if (!next) return period === month ? accrued : amount;
+        if (month === a.period + 1) return accrued;
+        return month > a.period + 1 ? amount : 0;
+      };
+      const t = a.terms;
+      const due = dueDay(t,month), fixed = fixedDay(t,month);
+      const bills = a.bills.reduce((n,b) => n + (b.due === month && day === (b.fixed ? fixed : due) ? b.amount : 0), 0);
+      return bills + upcoming(t.amount, deferred(t), due, a.lastFlat, a.accrued)
+        + upcoming(t.fixed, t.fixedNext, fixed, a.fixedPeriod, a.fixedAccrued);
+    }
+    const outstanding = a => a.closed ? 0 : a.bills.reduce((s,b) => s + b.amount, a.accrued+(a.fixedAccrued||0));
+    const value = a => a.closed ? 0 : a.bond + (a.prepaid || 0) - outstanding(a);
+    function close(a) {
+      if (a.closed) return;
+      a.exitBalance = value(a);
+      a.bond = 0;
+      a.prepaid = 0;
+      a.bills = [];
+      a.accrued = 0;
+      a.fixedAccrued=0;
+      a.closed = true;
+    }
+    return { terms, total, fee, percent, dueDay, fixedDay, deferred, create, sale, delivery, pay, forecast, outstanding, value, close };
+  }
+
+  return { franchise: franchiseLedger(), shiftStory, paired, calendar, calendarLevel, trialLevels, trial, policies, loanSchedule, dueBusinessDay, paymentSplit, addReceivable, settle, groupFit, groupStayHours, groupShare, portionMultiple, meanOverWait, customerExperience, demandFactor, rivalWeek };
 });

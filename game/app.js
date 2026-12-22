@@ -61,18 +61,29 @@ function setupQuote(c) {
   if (c.tenure === 'monthly') { deposit = rent * loc.depositMonths * (st.depX || 1); monthlyRent = rent; premium = loc.premiumPerSqm * c.area * premX; broker = (deposit + rent * 100) * pct('lease.brokerageCap'); }
   else if (c.tenure === 'jeonse') { deposit = rent * loc.depositMonths + rent * 12 / convRate(); premium = loc.premiumPerSqm * c.area * premX; broker = deposit * pct('lease.brokerageCap'); }
   else { price = rent * 12 / (loc.capRate / 100); acq = price * pct('tax.acquisitionCommercial'); broker = price * pct('lease.brokerageCap'); }
-  const fitout = F('op.fitoutPerSqm') * indFitX(ind) * c.area * ECON.biz2.interior.grades[c.interior || 'mid'].mult * (st.fitoutX || 1), fr = c.shopType === 'franchise' ? ECON.biz2.franchise : null;
+  const contract = hqTerm(c);
+  const grade = ECON.biz2.interior.grades[c.interior || 'mid'];
+  // 공개 예시는 중급의 기준 공사비로 본다. 업종별 단가는 중복 적용하지 않는다.
+  const useExample = contract?.interior != null && contract.interiorSqm > 0;
+  const fitout = useExample
+    ? Math.max(contract.interiorMinimum ? contract.interior : 0,
+      Math.round(contract.interior * c.area / contract.interiorSqm * grade.mult * (st.fitoutX || 1)))
+    : F('op.fitoutPerSqm') * indFitX(ind) * c.area * grade.mult * (st.fitoutX || 1);
+  const fr = c.shopType === 'franchise' ? ECON.biz2.franchise : null;
   if (price) q.items.push(['상가 매매가', price], ['취득세 (' + F('tax.acquisitionCommercial') + '%)', acq]);
   if (deposit) q.items.push([c.tenure === 'jeonse' ? '전세 보증금' : '임대 보증금', deposit]);
   if (premium) q.items.push(['권리금', premium]);
-  q.items.push(['중개보수 (상한 ' + F('lease.brokerageCap') + '%)', broker], ['시설·인테리어 (' + ECON.biz2.interior.grades[c.interior || 'mid'].name + ')', fitout]); if (fr) q.items.push(['가맹비·교육비 (가정)', fr.joinFee]); if (st.cost) q.items.push(['건물 보수·증설 (가정)', st.cost]); if (st.living) q.items.push([`매물 찾는 ${st.days}일 동안 생활비 (가정)`, st.living]);
+  q.items.push(['중개보수 (상한 ' + F('lease.brokerageCap') + '%)', broker], ['시설·인테리어 (' + (useExample ? '면적 환산 · ' : '') + grade.name + ')', fitout]);
+  if (contract) hqQuote(q, contract);
+  else if (fr) q.items.push(['가맹비·교육비 (가정)', fr.joinFee]);
+  if (st.cost) q.items.push(['건물 보수·증설 (가정)', st.cost]); if (st.living) q.items.push([`매물 찾는 ${st.days}일 동안 생활비 (가정)`, st.living]);
   q.total = q.items.reduce((s, x) => s + x[1], 0); q.left = c.capital + c.loanAmt + borrowOf(c) - q.total;
   const util = (F('op.utilitiesMonthly') + F('op.mgmtMonthly')) * c.area / F('op.utilitiesRefArea');
   const lp = loanPayment({ amount: c.loanAmt, balance: c.loanAmt, rate: c.loanRate, months: c.loanMonths, paid: 0, type: c.loanType });
   if (monthlyRent) q.monthly.push(['월세 (부가세 별도)', monthlyRent]);
   q.monthly.push(['공과금·관리비', util], ['대출 첫 달 상환', lp.interest + lp.principal + picksFirst(c)]);
   if (price) q.monthly.push(['재산세 (연 1회, 7월)', propertyTax(price)]);
-  q.potential = c.area * loc.rentPerSqm / (loc.rentShare / 100) * indDens(ind) * (fr ? fr.salesX : 1) * (st.demX || 1);
+  q.potential = c.area * loc.rentPerSqm / (loc.rentShare / 100) * indDens(ind) * (fr && !contract ? fr.salesX : 1) * (st.demX || 1);
   Object.assign(q, { deposit, premium, broker, price, acq, monthlyRent, fitout });
   return q;
 }
@@ -159,6 +170,10 @@ function startGame(c) {
   S.stock = 0; S.phase = 'prep'; S.autoOpen = false;
   ensureV3();
   addLog(c.site ? `${c.name} 계약 완료. ${locById(c.loc).name.replace(/ 1층$/, '')} ${c.site.name} ${c.site.fl} (${c.site.sp}) ${c.area}㎡, 초기 투자 ${man(q.total)}. 매물을 ${c.site.days + 1}일 동안 보러 다녔습니다.${c.site.iss.length ? ' 이 자리의 특징: ' + c.site.iss.join(', ') + '.' : ''}` : `${c.name} 계약 완료. ${locById(c.loc).name} ${c.area}㎡, 초기 투자 ${man(q.total)}.`, 'ev');
+  if (hqTerm(c)) {
+    S.hq = HQ.create(c.chain);
+    addLog('가맹 조건 적용 · ' + hqSchedule(c.chain) + ' · 매장과 사건은 가상입니다.', 'ev');
+  }
   startLoansApply(c);
   if (c.loanAmt) addLog(`은행 대출 ${man(c.loanAmt)} (연 ${c.loanRate}%, ${c.loanMonths}개월).`);
   addLog('지금은 개업 준비 기간입니다. 「채용」 탭에서 면접 약속을 잡고, 준비가 끝나면 「그랜드 오픈」을 누르세요.', 'ev');
@@ -232,7 +247,7 @@ function tick() {
   const visits = realVisitSelect(h,srv,lost), prepaid = realUsePrepaid(visits,ms.ticket*(focus().tk||1),rev); const card = (rev-prepaid) * pct('op.cardShare') * cardRate(annual);
   realCredit(rev-prepaid, card, 'card'); S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs;
   const exVat = c.biz === 'simple' ? 1 : 1 / (1 + pct('tax.vat'));
-  S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.card += card;
+  hqSale(rev); S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.card += card;
   if (c.biz === 'simple') { S.simpleSales += rev; S.simplePurch += cogs; } else { S.vatOut += rev - rev * exVat; S.vatIn += cogs - cogs * exVat; }
   { const kept = Math.min(S.stock, extra.stock); S.stock -= kept; deliveryHour(lam, cap, srv, ms, exVat); S.stock += kept; } // 배달도 예약 몫의 재료는 쓰지 못한다
   petHour(srv, exVat);
@@ -271,6 +286,7 @@ function endDay() {
   const d = dateOf(S.day);
   if (d.getDate() === 1) monthly(d);
   const facilityChanged = shopFacilities.advance();
+  hqPay();
   if (d.getMonth() === 0 && d.getDate() === 25) settleVat('jan');
   if (d.getMonth() === 6 && d.getDate() === 25) settleVat('jul');
   if (d.getMonth() === 4 && d.getDate() === 31 && c.biz !== 'corp') incomeTax();
@@ -287,7 +303,7 @@ function endDay() {
   if (tab === 'store') renderPanel();
   if (tab === 'books' || tab === 'menu' || tab === 'rules' || tab === 'ops' || tab === 'cust') renderPanel();
 }
-function netWorth() { return S.cash + S.deposit + S.price - S.loan.balance - (S.loans || []).reduce((a, L) => a + L.balance, 0) + (S.branch ? S.branch.deposit : 0); }
+function netWorth() { return (hqAccount() ? HQ.value(S.hq) : 0) + S.cash + S.deposit + S.price - S.loan.balance - (S.loans || []).reduce((a, L) => a + L.balance, 0) + (S.branch ? S.branch.deposit : 0); }
 function finalReport() {
   S.goalDone = true;
   const nw = netWorth(), target = S.cfg.capital * F('rule.goalNetWorthX'), paid = S.loan.balance <= 0;
@@ -538,7 +554,7 @@ function ensureV3() {
   if (!S.owner) S.owner = { draw: ECON.biz3.owner.living, total: 0, stress: 30 };
   S.fig = S.fig || {}; S.dl = S.dl || { on: false, hist: [], rev30: 0 }; S.loans = S.loans || []; if (S.credit == null) S.credit = 750; S.ins = S.ins || {};
   if (!S.permits) { S.permits = {}; if (S.phase !== 'prep' || S.day > 0) S.cfg.noPermit = true; }
-  if (isFr() && !S.frInit) { S.frInit = true; const b = B2().franchise.priceBand / 100; for (const m of S.menu) { m.min = Math.round(m.ref * (1 - b) / 100) * 100; m.max = Math.round(m.ref * (1 + b) / 100) * 100; } }
+  if (legacyFrMenu() && !S.frInit) { S.frInit = true; const b = B2().franchise.priceBand / 100; for (const m of S.menu) { m.min = Math.round(m.ref * (1 - b) / 100) * 100; m.max = Math.round(m.ref * (1 + b) / 100) * 100; } }
   S.reviews = S.reviews || []; if (!S.equip) S.equip = eqList().filter(d => !d.opt).map(d => ({ id: d.id, cond: 100, down: false, fixDay: null })); if (!S.wx) nextWx(); if (!S.town) genTown();
   if (!S.phase) { S.phase = 'open'; S.autoOpen = true; S.openDay = 0; }
   if (!S.ops) S.ops = { svc: 'normal', clean: 'normal', order: 'auto', days: 2 };
@@ -584,8 +600,8 @@ function opsIssues() {
   const G = gapInfo(dow), gaps = { length: G.n };
   if (!active().length&&!ownerReserved()&&!busyOwner()) L.push(['bad', '직원이 없습니다. 「채용」 탭에서 이력서를 검토하고 면접을 진행하세요.']);
   else if (gaps.length) L.push(['bad', `오늘 ${G.txt} 사이에 근무자가 없습니다.${G.why ? ' ' + G.why + '.' : ' 「근무표」에서 그 시간에 걸치는 근무조를 넣으세요.'}`]);
-  if (S.stock < dc * .8) L.push(['bad', `재고가 ${(S.stock / Math.max(dc, 1)).toFixed(1)}일 치뿐입니다.${transit() ? ' ' + dayLabel(Math.min(...S.orders.map(o => o.arrive))) + '에 ' + man(transit()) + ' 입고 예정.' : ' 오는 재료도 없습니다.'}`]);
-  { const t = orderTarget(), sup = supOf(); if (t.next - S.day > sup.lead + 1 && S.stock + transit() < (t.next - S.day) * dc) L.push(['warn', `거래처(${sup.name}) 휴무가 다가옵니다. 내일 주문하면 ${dayLabel(t.next)}에야 옵니다. 오늘 넉넉히 주문하세요.`]); }
+  if (S.stock + hqIncoming() < dc * .8) L.push(['bad', `재고가 ${(S.stock / Math.max(dc, 1)).toFixed(1)}일 치뿐입니다.${transit() ? ' ' + dayLabel(Math.min(...S.orders.map(o => o.arrive))) + '에 ' + man(transit()) + ' 입고 예정.' : hqIncoming() ? ' 개점 시 초도 상품 ' + man(hqIncoming()) + ' 입고 예정.' : ' 오는 재료도 없습니다.'}`]);
+  { const t = orderTarget(), sup = supOf(); if (t.next - S.day > sup.lead + 1 && S.stock + transit() + hqIncoming() < (t.next - S.day) * dc) L.push(['warn', `거래처(${sup.name}) 휴무가 다가옵니다. 내일 주문하면 ${dayLabel(t.next)}에야 옵니다. 오늘 넉넉히 주문하세요.`]); }
   if (S.clean < 50) L.push(['bad', `청결도 ${Math.round(S.clean)}. 위생점검 위험.`]);
   if (menuStats().idx > 1.15) L.push(['warn', '가격이 시장 평균보다 15% 넘게 비쌉니다.']);
   if (!hasManager()) L.push(['warn', '매니저나 점장이 없습니다. 근무표와 보고를 위임할 직원이 없습니다.']);
@@ -826,9 +842,11 @@ function ivPrompt(h) {
 }
 /* 영업 단계: prep(개업 준비) → morning(영업 전 준비) ↔ open(영업 중) */
 function closedDay() { if (!S.ds?.realTakeout) S.ds = newDay(); S.closedToday = true; endDay(); S.closedToday = false; save(); render(true); }
-function openShop() { S.phase = 'open'; if ((S.ops.order === 'auto' || delegate('order')) && S.stock + transit() < estDailyCogs()) morningOrder(); save(); render(true); const cur = +($('speed').querySelector('[aria-pressed=true]') || { dataset: { s: 1 } }).dataset.s; setSpeed(cur || 1); }
+function openShop() { S.phase = 'open'; if (S.openDay === S.day) hqPay(); if ((S.ops.order === 'auto' || delegate('order')) && S.stock + transit() < estDailyCogs()) morningOrder(); save(); render(true); const cur = +($('speed').querySelector('[aria-pressed=true]') || { dataset: { s: 1 } }).dataset.s; setSpeed(cur || 1); }
 function grandOpen() {
-  const warn = []; if (!S.emps.some(e => e.status === 'work') && !ownerReserved()) warn.push('출근하는 직원이 없습니다'); if (S.stock < estDailyCogs() * .5) warn.push('재료가 거의 없습니다 (지금 주문해도 납품까지 시간이 걸립니다)');
+  const training = hqAccount()?.terms.days;
+  if (training && S.day < training) return toast('가맹 교육 진행 중', '교육 종료까지 ' + (training - S.day) + '일 남았습니다.');
+  const warn = []; if (!S.emps.some(e => e.status === 'work') && !ownerReserved()) warn.push('출근하는 직원이 없습니다'); if (S.stock + (hqAccount()?.prepaid || 0) < estDailyCogs() * .5) warn.push('재료가 거의 없습니다 (지금 주문해도 납품까지 시간이 걸립니다)');
   const go = () => { S.hour = S.hours.open; S.openDay = S.day; addLog(`${S.cfg.name} 그랜드 오픈! 준비 기간 ${S.day}일.`, 'ev'); openShop(); };
   if (warn.length) ask({ title: '이대로 열까요?', body: warn.join(', ') + '. 이 상태로 열면 손님을 받지 못합니다.', opts: [['조금 더 준비한다', '', () => {}], ['그래도 연다', '', go]] }); else go();
 }
@@ -1454,6 +1472,8 @@ function renderTown(p) { const T = S.town, R = rivals(), oa = ourAttr(), sel = T
 const B2 = () => ECON.biz2;
 const intG = () => { const g = B2().interior.grades[S.cfg.interior || 'mid'], x = S.pre && S.pre.intAdd; return x ? Object.assign({}, g, { days: g.days + x }) : g; };
 const isFr = () => S.cfg.shopType === 'franchise';
+// 계약 자료가 없던 기존 가맹점 저장에만 종전 메뉴 규칙을 적용한다.
+const legacyFrMenu = () => isFr() && !hqTerm(S.cfg);
 /* 배달 */
 function dlTier() { const m = S.dl.rev30 || 0, T = B2().delivery; return m >= T.topSales ? T.tiers[0] : m >= T.midSales ? T.tiers[1] : T.tiers[2]; }
 function deliveryHour(lam, cap, srv, ms, exVat) {
@@ -1461,7 +1481,7 @@ function deliveryHour(lam, cap, srv, ms, exVat) {
   if (!n) return; const per = ms.on.reduce((s, m) => s + wt(m) * mcost(m), 0) / ms.P * ms.k * T.ticketMult, sD = Math.max(0, Math.min(n, Math.floor(cap - srv), per > 0 ? Math.floor(S.stock / per) : n)), D = S.ds;
   D.dlLost = (D.dlLost || 0) + n - sD; if (!sD) return;
   const tier = dlTier(), rev = sD * ms.ticket * T.ticketMult, fee = rev * (tier.fee + T.pg) / 100 + sD * tier.rider, cogs = sD * per;
-  realCredit(rev, fee, 'delivery'); S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs; S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.other += fee;
+  realCredit(rev, fee, 'delivery'); S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs; hqSale(rev); S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.other += fee;
   if (S.cfg.biz === 'simple') { S.simpleSales += rev; S.simplePurch += cogs; } else { S.vatOut += rev - rev * exVat; S.vatIn += cogs - cogs * exVat; }
   D.dl = (D.dl || 0) + sD; D.dlRev = (D.dlRev || 0) + rev; D.dlFee = (D.dlFee || 0) + fee; D.rev += rev; D.realCogs=(D.realCogs||0)+cogs;
 }
@@ -1528,7 +1548,7 @@ function frFee(rev) { if (!isFr()) return 0; const f = rev * (B2().franchise.mar
   renderStore = p => { _so(p); p.insertAdjacentHTML('beforeend', insSection()); };
   grandOpen = () => { const left = intG().days - S.day, miss = B2().permits.filter(x => !permDone(x.id)).map(x => x.name); if (!S.cfg.noPermit && (left > 0 || miss.length)) { ask({ title: '아직 열 수 없습니다', body: `${left > 0 ? `인테리어 공사가 ${left}일 남았습니다. ` : ''}${miss.length ? `끝나지 않은 인허가: ${miss.join(', ')}. ` : ''}「운영」 탭 맨 위에서 신청하고 「다음 날로」로 날짜를 넘기세요. 영업신고 없이 영업하면 형사 처벌 대상입니다(식품위생법 제97조).`, opts: [['확인', '', () => { tab = 'ops'; document.querySelectorAll('#tabs [role=tab]').forEach(x => x.setAttribute('aria-selected', x.dataset.t === 'ops')); }]] }); return; } _go(); };
   leave = (e, why, paid) => { if (e.status !== 'gone' && (e.lv || 0) > 0) { const pay = e.lv * monthlyWage(e) / 30; S.cash -= pay; S.acc.severance += pay; why += ` 미사용 연차 ${e.lv}일 수당 ${man(pay)} 지급.`; e.lv = 0; } _lv(e, why, paid); }; }
-function dailyV10(D) { creditDay(); fireCheck(); leaveAsk(); if (D.rev) frFee(D.rev); S.dl.hist.push(D.dlRev || 0); if (S.dl.hist.length > 30) S.dl.hist.shift(); S.dl.rev30 = S.dl.hist.reduce((a, b) => a + b, 0);
+function dailyV10(D) { creditDay(); fireCheck(); leaveAsk(); if (D.rev && !hqAccount()) frFee(D.rev); S.dl.hist.push(D.dlRev || 0); if (S.dl.hist.length > 30) S.dl.hist.shift(); S.dl.rev30 = S.dl.hist.reduce((a, b) => a + b, 0);
   const d = dateOf(S.day + 1); if (d.getMonth() === 0 && d.getDate() === 1) newYear(d.getFullYear()); if ((S.day + 1) % 365 === 0) leaseRenew(); }
 
 /* ===== v11 (3차): 시나리오·유행·2호점·매각/폐업·건물 매입·사장 생활·저장 슬롯·수치 점검 ===== */
@@ -1672,12 +1692,12 @@ function goalChip() { const n = nextGoal(), done = Object.keys(S.ach).length; re
 function goalSection() { return `<h3 class="section-title">${S.cfg.diff==='real'?'가게의 첫 기록 · 달성 기념':'목표와 보상'}</h3><div class="goal-list">${GOALS.map(g => { const d = S.ach[g.id] != null, p = d ? 1 : clamp(g.v() / g.t, 0, 1); return `<div class="goal ${d ? 'done' : ''}"><span>${d ? '✅' : '⬜'} <b>${esc(g.name)}</b></span><div class="meter"><i class="m-mood" style="width:${p * 100}%"></i></div><small>${d ? dayLabel(S.ach[g.id]) + ' 달성' : Math.round(p * 100) + '%'}${S.cfg.diff==='real'?'':' · '+esc(g.rt)}</small></div>`; }).join('')}</div>`; }
 /* 개업 준비 한 번에 */
 function prepSkip() { let n = 0; while (S.phase === 'prep' && !modalOpen && n++ < 45) { for (const p of B2().permits) if (S.permits[p.id] == null && (p.need || []).every(permDone) && !S.cfg.noPermit) { S.cash -= p.cost; S.acc.other += p.cost; S.permits[p.id] = S.day + p.days; addLog(`${p.name} 신청. ${dayLabel(S.day + p.days)} 완료 예정.`); }
-    if (S.cfg.noPermit || (S.day >= intG().days && permReady())) break; closedDay(); }
-  addLog(S.cfg.noPermit || (S.day >= intG().days && permReady()) ? '공사와 인허가가 모두 끝났습니다. 직원과 재료가 준비되면 그랜드 오픈을 누르세요.' : '결정할 일이 생겨 날짜 넘기기를 멈췄습니다.', 'ev'); save(); render(true); }
+    if (hqReady() && (S.cfg.noPermit || (S.day >= intG().days && permReady()))) break; closedDay(); }
+  addLog(hqReady() && (S.cfg.noPermit || (S.day >= intG().days && permReady())) ? '공사와 인허가가 모두 끝났습니다. 직원과 재료가 준비되면 그랜드 오픈을 누르세요.' : '결정할 일이 생겨 날짜 넘기기를 멈췄습니다.', 'ev'); save(); render(true); }
 /* 화면·흐름 */
 { const _ph = renderPhase, _ru = renderRules;
   renderPhase = () => { _ph(); const el = $('phaseBar'); if (el.querySelector('.v12')) return;
-    if (S.phase === 'prep') { const left = Math.max(0, intG().days - S.day), need = !S.cfg.noPermit && (left > 0 || !permReady()); el.insertAdjacentHTML('beforeend', `<div class="v12 prepbar"><span class="small">${need ? `공사 ${left}일 남음 · 인허가 ${B2().permits.filter(p => permDone(p.id)).length}/${B2().permits.length} 완료. 기다리는 동안 「채용」에서 면접 약속을 잡아 두세요.` : '공사와 인허가 완료. 직원과 재료만 준비되면 열 수 있습니다.'}</span>${need ? '<button class="button" data-a="prepSkip">인허가 신청하고 공사 끝날 때까지 넘기기</button>' : ''}</div>` + goalChip()); }
+    if (S.phase === 'prep') { const left = Math.max(0, intG().days - S.day), need = !hqReady() || (!S.cfg.noPermit && (left > 0 || !permReady())); el.insertAdjacentHTML('beforeend', `<div class="v12 prepbar"><span class="small">${need ? `${hqReady() ? '' : '가맹 교육 ' + (S.hq.terms.days - S.day) + '일 남음 · '}공사 ${left}일 남음 · 인허가 ${B2().permits.filter(p => permDone(p.id)).length}/${B2().permits.length} 완료. 기다리는 동안 「채용」에서 면접 약속을 잡아 두세요.` : '공사와 인허가 완료. 직원과 재료만 준비되면 열 수 있습니다.'}</span>${need ? '<button class="button" data-a="prepSkip">인허가 신청하고 공사 끝날 때까지 넘기기</button>' : ''}</div>` + goalChip()); }
     else if (S.phase === 'morning') el.insertAdjacentHTML('beforeend', analysisCard() + focusCards() + goalChip());
     else el.insertAdjacentHTML('beforeend', `<div class="v12 goalchip"><span>오늘의 방침: <b>${esc(focus().name)}</b></span><span class="small muted">${fxTxt(focus())}</span></div>` + goalChip()); };
   renderRules = p => { _ru(p); p.insertAdjacentHTML('afterbegin', goalSection()); }; }
@@ -1770,7 +1790,7 @@ function petHour(srv, exVat) { // 매시간: 청결, 상주견 스트레스, 용
   dogStressHour(srv); dogJoyHour(srv);
   if (S.pet.retail.on) { const n = poisson(srv * P.retail.attach / 100); if (n) { const rev = n * P.retail.basket * rnd(.7, 1.3), cogs = rev * (1 - P.retail.margin / 100); petMoney(rev, cogs, exVat); D.rev += rev; D.petRetail = (D.petRetail || 0) + rev; S.pet.tot.retail += rev; } }
 }
-function petMoney(rev, cogs, exVat) { const card = rev * pct('op.cardShare') * cardRate(S.potential * 12); realCredit(rev, card, 'card'); S.cash -= cogs; S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.card += card;
+function petMoney(rev, cogs, exVat) { const card = rev * pct('op.cardShare') * cardRate(S.potential * 12); realCredit(rev, card, 'card'); S.cash -= cogs; hqSale(rev); S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.card += card;
   if (S.cfg.biz === 'simple') { S.simpleSales += rev; S.simplePurch += cogs; } else { S.vatOut += rev - rev * exVat; S.vatIn += cogs - cogs * exVat; } }
 function petCost(amt) { S.cash -= amt; S.acc.other += amt; }
 function petPay(cost, what) { // 사고 배상: 영업배상책임보험이 있으면 자기부담 10%
@@ -2335,7 +2355,7 @@ function renderStore(p) {
 let cashRO = null;
 function renderBooks(p) {
   const rows = S.months.slice().reverse(), L = S.loan;
-  p.innerHTML = `<h3 class="section-title">현금 흐름</h3><div class="chart-box"><svg id="cashChart"></svg></div>
+  p.innerHTML = `${hqBooks()}<h3 class="section-title">현금 흐름</h3><div class="chart-box"><svg id="cashChart"></svg></div>
     <p class="small">대출 잔액 ${man(L.balance)} · 연 ${L.rate}% · ${L.paid}/${L.months}회 · 보증금 ${man(S.deposit)}${S.price ? ' · 보유 상가 ' + man(S.price) : ''} · 월세 ${man(S.rent)} · 순자산 <b>${man(netWorth())}</b></p>
     <p class="small muted">미정산 부가세 ${S.cfg.biz === 'simple' ? '(간이) 누적 매출 ' + man(S.simpleSales) : man(S.vatOut - S.vatIn)} · 이번 달 매출 ${man(S.acc.revenue)}</p>
     <div class="table-wrap"><table class="data-table"><thead><tr><th>월</th><th class="r">매출(공급가)</th><th class="r">재료비</th><th class="r">카드</th><th class="r">임대료</th><th class="r">공과금</th><th class="r">편의시설</th><th class="r">급여</th><th class="r">4대보험</th><th class="r">이자</th><th class="r">기타·퇴직</th><th class="r">감가상각</th><th class="r">영업이익</th><th>인기 메뉴</th></tr></thead><tbody>
@@ -2484,16 +2504,29 @@ let hcRO = null;
 const segVal = id => $(id).querySelector('[aria-pressed=true]').dataset.v;
 function readCfg() {
   return { capital: (+$('capital').value || 0) * 1e4, loanAmt: (+$('loanAmt').value || 0) * 1e4, loanRate: +$('loanRate').value || 0, loanMonths: Math.max(1, +$('loanMonths').value || 60),
-    loanType: segVal('loanType'), name: $('storeName').value.trim() || '내 가게', ind: $('industry').value, biz: segVal('bizType'), interior: segVal('interior'), diff: segVal('diff'), evMode: segVal('evMode'), ownerWork: segVal('ownerWork') === 'shift' ? 'shift' : 'manage', numMode: segVal('numMode') === 'observe' ? 'observe' : 'show', scenario: $('scenario').value, shopType: segVal('shopType'), picks: readPicks(), credit: segVal('creditTier') || 'mid', home: segVal('hasHome') === 'yes', loc: $('location').value, area: clamp(+$('area').value || 50, 10, 500), tenure: segVal('tenure') };
+    loanType: segVal('loanType'), name: $('storeName').value.trim() || '내 가게', ind: $('industry').value, biz: segVal('bizType'), interior: segVal('interior'), diff: segVal('diff'), evMode: segVal('evMode'), ownerWork: segVal('ownerWork') === 'shift' ? 'shift' : 'manage', numMode: segVal('numMode') === 'observe' ? 'observe' : 'show', scenario: $('scenario').value, shopType: segVal('shopType'),
+    ...(segVal('shopType') === 'franchise' ? {chain: hqSelection($('industry').value)} : {}), picks: readPicks(), credit: segVal('creditTier') || 'mid', home: segVal('hasHome') === 'yes', loc: $('location').value, area: clamp(+$('area').value || 50, 10, 500), tenure: segVal('tenure') };
 }
 function updateQuote() {
-  const c = readCfg(), q = setupQuote(c), loc = locById(c.loc), rr = rhSetupRange(c);
+  const c = readCfg(), q = setupQuote(c), loc = locById(c.loc), pending = hqPending(c);
+  const rr = pending ? null : rhSetupRange(c);
   $('billList').innerHTML = q.items.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${man(v)}</dd>`).join('') + `<dt class="total">합계</dt><dd class="total">${man(q.total)}</dd><dt>보유 현금 + 대출</dt><dd>${man(c.capital + c.loanAmt + borrowOf(c))}</dd>`;
   loanSumUpdate(c, q); $('leftCash').textContent = man(q.left); $('leftCash').classList.toggle('negative', q.left < 0);
   $('monthList').innerHTML = q.monthly.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${man(v)}</dd>`).join('') + (rr ? `<dt>안정기 월매출 범위<br><small>창업 리허설 · 평균적인 운영의 10~90%</small></dt><dd>${man(rr[0])} ~ ${man(rr[1])}</dd>` : '');
-  const ann = q.potential * 12;
+  const ann = pending ? 0 : q.potential * 12;
   $('billWarn').textContent = q.left < 0 ? '평균적인 1층 자리 기준으로는 자금이 부족합니다. 대출을 더 고르거나, 2층·지하·골목 안쪽의 싼 매물을 찾아야 합니다.' : q.left < minMonthly() * 3 ? '운영자금이 직원 한 명 석 달 치 월급보다 적습니다. 위험합니다.' : '';
-  $('startBtn').disabled = false;
+  hqRender(c, q);
+  // 열람 전용·미선택 상태가 구형 가맹점의 평균 비용으로 계산되지 않도록 막는다.
+  for (const id of ['startBtn','stRh','rhBtn','loanAuto','rgCmp']) {
+    const button = $(id);
+    if (button) button.disabled = pending;
+  }
+  if (pending) {
+    $('billWarn').textContent = $('hqReadOnly').textContent;
+    if ($('loanSum')) $('loanSum').textContent = $('hqReadOnly').textContent;
+    $('billList').innerHTML = $('monthList').innerHTML = '';
+    $('leftCash').textContent = '—';
+  }
   $('bizHint').textContent = c.biz === 'simple' && ann > F('tax.simplifiedThreshold') ? `예상 연매출 ${man(ann)}이 간이과세 기준 ${man(F('tax.simplifiedThreshold'))}을 넘습니다. 실제로는 일반과세로 전환됩니다.` : c.biz === 'corp' ? '법인세율 적용 (대표 급여·배당은 이번 버전에서 다루지 않음).' : '';
   $('locHint').textContent = `${loc.name}: ㎡당 월세 ${won(loc.rentPerSqm)}, 공실률 ${loc.vacancy}%. 이 면적 월세 ${man(q.rent)}.` + (c.tenure === 'jeonse' ? ` 전세 환산 전환율 ${(convRate() * 100).toFixed(2)}%.` : c.tenure === 'buy' ? ` 매매가 = 연 임대료 ÷ 수익률 ${loc.capRate}%.` : '');
   $('indInfo').innerHTML = indInfo(c.ind);
@@ -2501,6 +2534,7 @@ function updateQuote() {
 }
 function initSetup() {
   shopFacilities.figures();
+  hqInit();
   $('basisDate').textContent = ECON.meta.basisDate;
   $('industry').innerHTML = ECON.industries.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('');
   $('location').innerHTML = ECON.locations.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
@@ -3318,7 +3352,7 @@ function quote30(sup, amt) {
 placeOrder = (amt, why, sid) => {
   amt = Math.round(amt); if (amt <= 0) return false; const sup = (sid && supList().find(s => s.id === sid)) || supOf();
   const late = S.phase === 'open' && sup.cutoff != null && S.hour >= sup.cutoff, from = S.day + (late ? 1 : 0), arrive = arrivalDay(sup, from), q = quote30(sup, amt), credit = sup.credit || 0;
-  const o = { amt: amt + credit, cost: q.cost, arrive, sup: sup.name, sid: sup.id };
+  const o = { amt: amt + credit, cost: q.cost, shipping: q.fee || 0, arrive, sup: sup.name, sid: sup.id };
   if (sup.pay === 'pre') { S.cash -= o.cost; o.paid = true; }
   S.orders.push(o); if (sup.reg === false) sup.reg = true; if (credit) sup.credit = 0;
   addLog(`${why} 발주: ${sup.name}에 재료 ${man(amt)}어치${credit ? ` (지난번에 못 받은 ${man(credit)}어치 포함해 받기로 함)` : ''}, 결제 ${man(q.cost)}${q.txt ? ' (' + q.txt + ')' : ''}${sup.pay === 'pre' ? ' 선결제' : ''}. ${dayLabel(arrive)} 도착 예정${late ? ' (주문 마감 시각이 지나 내일 접수)' : ''}${!supOpen(sup, from) && !sup.days ? ' (거래처 휴무라 다음 영업일 접수)' : ''}.`);
@@ -3341,6 +3375,7 @@ function dockSettle(d, found, act, who) {
     if (is.k === 'bad') { if (found && act === 'cut') { stock -= is.amt; cost -= Math.round(is.amt * unit); msg = `상태가 나쁜 ${man(is.amt)}어치를 돌려보내고 그만큼 뺐습니다.`; } else if (found && act === 'credit') { stock -= is.amt; promise(); msg = '상태가 나쁜 재료는 돌려보내고 다음에 새것으로 받기로 했습니다.'; } else { S.sBad = (S.sBad || 0) + is.amt; msg = found ? '상태가 나쁜 재료를 그냥 받았습니다.' : ''; } }
     if (is.k === 'bill') { if (found && act !== 'take') msg = `주문보다 ${man(is.amt)} 많이 청구된 것을 바로잡았습니다.`; else { cost += is.amt; msg = found ? '청구 금액을 그대로 냈습니다.' : ''; } }
     if (!found) S.missLog = `${o.sup} 납품을 다시 따져 보니 ${is.k === 'short' ? `재료가 ${man(is.amt)}어치 모자랐습니다` : is.k === 'bad' ? `상태가 나쁜 재료가 ${man(is.amt)}어치 섞여 있었습니다` : `주문보다 ${man(is.amt)} 많이 청구됐습니다`}. 납품 때 검수에서 놓쳤습니다.`; }
+  hqDelivery(cost, o.shipping);
   stockIn(Math.max(0, stock), sup);
   if (o.paid) S.cash -= cost - o.cost; else if (sup && sup.pay === 'net') { if (!S.ap) S.ap = []; S.ap.push({ due: S.day + sup.netDays, cost, sup: o.sup }); } else S.cash -= cost;
   S.acc.cogs += (cost - stock) / vatDiv();
@@ -3741,7 +3776,7 @@ function closeCalc(now) { const X = B3().exit, C = CLX(), cl = S.cl || {}, W = a
   if (vatNow) rows.push(['이번 과세기간 부가가치세', -vatNow]); if (vatLeft > 1000) rows.push(['남은 재고·설비에 대한 부가가치세', -vatLeft, `설비·인테리어는 6개월마다 25%씩 줄여 계산 (${law31('closeVat').art})`]);
   for (const b of brs().filter(b => b.st !== 'closed')) { const v = brLiq(b); rows.push([`${b.name} 정리`, v, '보증금 반환 − 원상복구 − 퇴직금·해고예고수당 (간이 계산)']); }
   if (ap) rows.push(['거래처 외상 대금', -ap]); if (debt) rows.push(['대출 전액 상환', -debt]); if (S.rh) rows.push(['개인회생 남은 변제금', -S.rh.pay * S.rh.left]); if (S.famLoan) rows.push(['가족 차입금', -S.famLoan]);
-  const liab = { wage: notice + sev, tax: vatNow + (vatLeft > 1000 ? vatLeft : 0), gen: debt + ap + realDepositTotal() + (S.famLoan || 0) + (S.rh ? S.rh.pay * S.rh.left : 0) + (ten === 'monthly' ? S.rent * leaseM : 0) + restore };
+  const liab = { wage: notice + sev, tax: vatNow + (vatLeft > 1000 ? vatLeft : 0), gen: debt + ap + realDepositTotal() + (hqAccount() ? HQ.outstanding(S.hq) : 0) + (S.famLoan || 0) + (S.rh ? S.rh.pay * S.rh.left : 0) + (ten === 'monthly' ? S.rent * leaseM : 0) + restore };
   return { rows, final: S.cash + rows.reduce((a, r) => a + r[1], 0), liab, assets: Math.max(0, S.cash) + rows.filter(r => r[1] > 0).reduce((a, r) => a + r[1], 0), over: Math.max(0, -S.cash) }; }
 function closeStart() { if (S.over) return; if (S.cl) return closeFinalAsk(); const C = CLX(), W = active().filter(e => S.day - e.hired >= 90), nPay = W.reduce((a, e) => a + monthlyWage(e) * F('labor.dismissalNoticeDays') / 30, 0), est = closeCalc(true);
   ask({ title: '폐업을 결정할까요?', quiet: true, body: `폐업은 버튼 하나로 끝나지 않습니다. 할 일은 여섯 가지입니다. 직원에게 알리기, 임대인과 정리하기, 설비와 재료 처분하기, 가게 원상복구, 세무서 신고, 세금 정산입니다. 지금 바로 정리하면 잔여 자금은 약 ${man(est.final)}입니다.`, html: lawLi(['notice', 'closeReport', 'closeVat', 'hope']),
@@ -4751,7 +4786,7 @@ function preHuntAct(sel, k) { if (k === 'bld') sel.bldSeen = true; else if (k ==
 function pre() { if (!S.pre) S.pre = { use: 'ok', useSp: false, useSt: null, useUntil: 0, intAdd: 0, ctr: null, fake: null, fr: null }; return S.pre; }
 function preInit() { const st = S.cfg.site || {}, q = setupQuote(S.cfg), P = PRX(), p = pre(); p.use = st.use || 'ok'; p.useSp = !!st.useSp; p.bldSeen = !!st.bldSeen;
   if (st.fake) { const prem = (q.items.find(x => x[0] === '권리금') || [0, 0])[1]; p.fake = { over: Math.round(prem * (1 - 1 / st.fake) / 1e4) * 1e4, st: 'hidden', at: ri(P.fake.at[0], P.fake.at[1]), ev: Math.random() < P.fake.evP }; }
-  if (isFr()) preFrAsk(); preCtrAsk(); }
+  if (isFr() && !hqTerm(S.cfg)) preFrAsk(); preCtrAsk(); }
 { const _sg = startGame; startGame = c => { _sg(c); if (ECON.v37 && S && !S.over) preInit(); }; }
 
 /* ----- 인테리어 업체 ----- */
@@ -5048,7 +5083,7 @@ const dlRiderCost = () => { const R = DLX().rider, r = dl().rider; return R.wage
   if (!n) return; const per = ms.on.reduce((s, m) => s + wt(m) * mcost(m), 0) / ms.P * ms.k * T.ticketMult, D = S.ds; let sD = Math.max(0, Math.min(n, Math.floor(cap - srv), per > 0 ? Math.floor(S.stock / per) : n)); if (own) sD = Math.min(sD, DLX().rider.cap);
   D.dlLost = (D.dlLost || 0) + n - sD; if (!sD) return;
   const tier = dlTier(), rev = sD * ms.ticket * T.ticketMult * (1 + q.px / 100), fee = rev * Math.max(0, tier.fee + q.feeAdd + T.pg) / 100 + (own ? 0 : sD * (tier.rider + q.riderAdd)), cogs = sD * per;
-  realCredit(rev, fee, 'delivery'); S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs; S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.other += fee;
+  realCredit(rev, fee, 'delivery'); S.stock = Math.max(0, S.stock - cogs); S.dayCogs = (S.dayCogs || 0) + cogs; hqSale(rev); S.acc.revenue += rev * exVat; S.acc.cogs += cogs * exVat; S.acc.other += fee;
   if (S.cfg.biz === 'simple') { S.simpleSales += rev; S.simplePurch += cogs; } else { S.vatOut += rev - rev * exVat; S.vatIn += cogs - cogs * exVat; }
   D.dl = (D.dl || 0) + sD; D.dlRev = (D.dlRev || 0) + rev; D.dlFee = (D.dlFee || 0) + fee; D.rev += rev; D.realCogs=(D.realCogs||0)+cogs; }; }
 function dlBad(force) { const X = DLX().bad, q = dl(), kind = force || rpW(X.kinds), own = dlOwn(), amt = Math.round(rpTk() * B2().delivery.ticketMult * 2 / 1e2) * 1e2, shop = kind === 'miss' || (kind === 'late' && Math.random() < X.lateShopP);
@@ -6166,7 +6201,7 @@ function kitState() { const K = KIT(); if (!K || !S || !S.equip || !S.menu) retu
 const kitSync = () => { KS.key = ''; return kitState(); };
 const kitF = k => { const st = kitState(); if (!st) return 1; if (k === 'cap') return st.sellable ? Math.max(.3, 1 + st.fx.cap / 100) : 0; return Math.max(.3, 1 + st.fx[k] / 100); };
 const kitV = k => { const st = kitState(); return st ? st.fx[k] : 0; };
-function kitMenuAdd(quiet) { if (!KIT() || isFr()) return; const I = kitInd(S.cfg.ind), f = locById(S.cfg.loc).seoul ? F('rule.seoulPriceFactor') : 1;
+function kitMenuAdd(quiet) { if (!KIT() || legacyFrMenu()) return; const I = kitInd(S.cfg.ind), f = locById(S.cfg.loc).seoul ? F('rule.seoulPriceFactor') : 1;
   for (const def of I.menus) { if (S.menu.some(m => m.id === def.id) || !def.need.every(id => S.equip.some(q => q.id === id))) continue; const ref = Math.round(def.ref * f / 100) * 100;
     S.menu.push({ id: def.id, name: def.name, ref, min: def.min, max: def.max, price: ref, cost: Math.round(ref * industry(S.cfg.ind).cogsRate / 100), assume: true, prep: def.prep, pop: def.pop, on: true, src: def.src, soldD: 0, soldM: 0, kit: true });
     if (!quiet) addLog(`새 메뉴: ${def.name} ${won(ref)}. 「메뉴」 탭에서 값을 바꿀 수 있습니다 (기준가는 가정).`, 'ev'); } }
@@ -6213,7 +6248,7 @@ function kitScene(obj, P, sel) { const st = kitState(); if (!st) return; const R
     obj.push([a[1] + (it.d.hood ? 4 : 0), `<g data-k="q${i}"${sel('q' + i)} transform="translate(${a[0]},${a[1]})"${it.q.due != null ? ' opacity=".55"' : ''}><title>${esc(it.d.name)}${it.why ? ': ' + esc(it.why) : ''}</title>${kitGlyph(it.d, D)}${lbl}</g>`]); }); }
 /* 「매장」 탭의 설비 상자 */
 equipSection = function () { const K = KIT(), st = K && kitState(); if (!st) return '';
-  const ind = S.cfg.ind, fr = isFr(), pm = (v, u) => v ? `<b class="${v > 0 ? 'positive' : 'negative'}">${v > 0 ? '+' : '−'}${Math.abs(Math.round(v * 10) / 10)}${u}</b>` : '<b>0</b>', own = new Set(S.equip.map(q => q.id));
+  const ind = S.cfg.ind, fr = legacyFrMenu(), pm = (v, u) => v ? `<b class="${v > 0 ? 'positive' : 'negative'}">${v > 0 ? '+' : '−'}${Math.abs(Math.round(v * 10) / 10)}${u}</b>` : '<b>0</b>', own = new Set(S.equip.map(q => q.id));
   const rows = st.items.map(it => { const q = it.q, d = it.d, G = kitGr(q.g, q.id);
     return `<tr><td><b>${esc(d.name)}</b> <span class="tag">${esc(G.name)}</span> ${mkRTag(G.r)}<br><small class="muted">새 값 ${man(kitPr(d, q.g))} · ${mkAsTxt(q)} · 고장 ${mkBrkTxt(G.brk || 1).split(' (')[0]}</small></td>
       <td style="min-width:90px">${q.due != null ? '<span class="tag">내일 설치</span>' : q.down ? `<span class="tag tag-red">${q.fixDay != null ? '수리 중 · ' + dayLabel(q.fixDay) + ' 완료' : '고장'}</span>` : `<div class="meter"><i class="${q.cond < 45 ? 'm-stress' : q.cond < 65 ? 'm-fatigue' : 'm-mood'}" style="width:${q.cond}%"></i></div><small>${Math.round(q.cond)}/100</small>`}</td>
@@ -6250,16 +6285,16 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-pl
 { const _go = grandOpen; grandOpen = () => { const st = KIT() && kitSync(); if (st && (!st.cold || !st.sellable)) return ask({ title: '아직 문을 열 수 없습니다', quiet: true, body: !st.cold ? '냉장·냉동 설비가 하나도 없어 조리장 시설기준에 맞지 않습니다. 「매장」 탭에서 설비를 도입하세요.' : '지금 있는 설비로는 팔 수 있는 메뉴가 없습니다. 「매장」 탭에서 필요한 설비를 들이거나 자리를 바로잡으세요.', html: lawLi2(['facStd'], true), opts: [['확인', '', () => {}]] }); _go(); }; }
 { const _rm = renderMenu; renderMenu = p => { if (KIT() && S) kitState(); _rm(p); if (!KIT()) return;
     p.querySelectorAll('[data-mon]').forEach(i => { const m = S.menu[+i.dataset.mon]; if (!m || !m.lock) return; i.disabled = true; i.checked = false; const td = i.closest('tr').children[1]; if (td) td.insertAdjacentHTML('beforeend', ` <span class="tag tag-red">설비 필요: ${esc(m.lock)}</span>`); });
-    const h = p.querySelector('h3.section-title'); if (h && S.menu.some(m => kitNeedOf(S.cfg.ind, m))) p.insertAdjacentHTML('beforeend', `<p class="small muted">메뉴마다 필요한 설비가 있습니다. 설비가 없거나 자리가 잘못되면 그 메뉴는 팔 수 없고, 「매장」 탭에서 설비를 추가로 도입하면 새 메뉴가 생깁니다${isFr() ? ' (가맹점은 본사 메뉴만 팝니다)' : ''}. 필요한 설비: ${S.menu.filter(m => (kitNeedOf(S.cfg.ind, m) || []).length).map(m => `${esc(m.name)} = ${kitNeedOf(S.cfg.ind, m).map(id => esc((kitD(id) || {}).name || id)).join(' + ')}`).join(' / ')}.</p>`); }; }
+    const h = p.querySelector('h3.section-title'); if (h && S.menu.some(m => kitNeedOf(S.cfg.ind, m))) p.insertAdjacentHTML('beforeend', `<p class="small muted">메뉴마다 필요한 설비가 있습니다. 설비가 없거나 자리가 잘못되면 그 메뉴는 팔 수 없고, 「매장」 탭에서 설비를 추가로 도입하면 새 메뉴가 생깁니다${legacyFrMenu() ? ' (가맹점은 본사 메뉴만 팝니다)' : ''}. 필요한 설비: ${S.menu.filter(m => (kitNeedOf(S.cfg.ind, m) || []).length).map(m => `${esc(m.name)} = ${kitNeedOf(S.cfg.ind, m).map(id => esc((kitD(id) || {}).name || id)).join(' + ')}`).join(' / ')}.</p>`); }; }
 /* 시작 화면에서 설비 고르기 */
 const KSEL = { ind: '', g: {} };
 function kitSel() { if (!KIT() || !$('industry')) return null; const ind = $('industry').value, cat = kitCat(ind); if (KSEL.ind !== ind) { KSEL.ind = ind; KSEL.g = {}; for (const d of cat) if (!d.opt) KSEL.g[d.id] = 'std'; }
   const def = cat.every(d => d.opt ? !KSEL.g[d.id] : KSEL.g[d.id] === 'std'); return def ? null : Object.assign({}, KSEL.g); }
 const kitDiff = (ind, sel) => kitCat(ind).reduce((a, d) => a + (sel[d.id] ? kitPr(d, sel[d.id]) : 0) - (d.opt ? 0 : d.price), 0);
-function kitSetupRender() { const el = $('kitPick'); if (!el || !KIT()) return; kitSel(); const K = KIT(), ind = KSEL.ind, cat = kitCat(ind), I = kitInd(ind), sel = KSEL.g, area = clamp(+$('area').value || 50, 10, 500), slots = kitSlots(ind, area), n = Object.keys(sel).length, fr = segVal('shopType') === 'franchise';
-  const okM = m => (I.need[m.id] || m.need || []).every(id => sel[id]), base = ECON.menus[ind], can = base.filter(okM), cant = base.filter(m => !okM(m)), extra = fr ? [] : I.menus.filter(okM), cold = cat.some(d => sel[d.id] && (d.kind === 'cold' || d.cold)), diff = kitDiff(ind, sel);
+function kitSetupRender() { const el = $('kitPick'); if (!el || !KIT()) return; kitSel(); const K = KIT(), ind = KSEL.ind, cat = kitCat(ind), I = kitInd(ind), sel = KSEL.g, area = clamp(+$('area').value || 50, 10, 500), slots = kitSlots(ind, area), n = Object.keys(sel).length;
+  const okM = m => (I.need[m.id] || m.need || []).every(id => sel[id]), base = ECON.menus[ind], can = base.filter(okM), cant = base.filter(m => !okM(m)), extra = I.menus.filter(okM), cold = cat.some(d => sel[d.id] && (d.kind === 'cold' || d.cold)), diff = kitDiff(ind, sel);
   const card = d => { const g = sel[d.id] || 'none'; return `<article class="kit-item ${g === 'none' ? 'off' : ''}"><div class="kit-ico"><svg viewBox="-26 -50 52 62" aria-hidden="true">${kitGlyph(d, (dx, dy) => [dx * -.45 + dy * .93, dx * .2 + dy * .44])}</svg></div><div class="kit-body"><b>${esc(d.name)}</b> ${d.opt ? '' : '<span class="tag">기본 세트</span>'} <span class="tag">${KIT_ZONE[d.zone || 'work']}</span>
-      <p class="small muted">${kitWhat(ind, d, fr).map(esc).join('<br>') || '기본 설비'}</p>
+      <p class="small muted">${kitWhat(ind, d).map(esc).join('<br>') || '기본 설비'}</p>
       <div class="segmented kit-seg">${[['none', '안 들임', 0], ...Object.keys(K.grades).map(k => [k, { used: '중고', std: '표준', pro: '고급' }[k] || K.grades[k].name, kitPr(d, k)])].map(([k, t, p]) => `<button type="button" data-kit="grade" data-v="${d.id}:${k}" aria-pressed="${g === k}">${t}${p ? `<small>${man(p)}</small>` : ''}</button>`).join('')}</div></div></article>`; };
   el.innerHTML = `<div class="loan-sum kit-sum"><div><small>고른 설비</small><b class="${n > slots ? 'negative' : ''}">${n}가지 / 자리 ${slots}칸</b></div><div><small>표준 세트와의 차액</small><b class="${diff > 0 ? 'negative' : diff < 0 ? 'positive' : ''}">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${man(Math.abs(diff))}</b></div><div><small>팔 수 있는 메뉴</small><b class="${can.length + extra.length ? '' : 'negative'}">${can.length + extra.length}가지</b></div></div>
     ${!cold ? '<p class="budget-warning show">냉장·냉동 설비가 하나도 없으면 조리장 시설기준에 맞지 않아 문을 열 수 없습니다.</p>' : ''}${cant.length ? `<p class="small negative">지금 고른 설비로는 못 파는 메뉴: ${cant.map(m => esc(m.name)).join(', ')}</p>` : ''}${extra.length ? `<p class="small positive">추가 설비로 새로 파는 메뉴: ${extra.map(m => esc(m.name)).join(', ')}</p>` : ''}${n > slots ? `<p class="small negative">자리가 ${n - slots}칸 부족해 좌석이 ${(n - slots) * K.space.seatPer}석 줄어듭니다.</p>` : ''}
@@ -6284,7 +6319,10 @@ function stArtOld() { const B = [0, 3, 1, 5, 6, 4, 0, 2, 7, 8, 9, 11, 1, 10, 13,
   return `<svg viewBox="0 0 1536 1024" preserveAspectRatio="xMidYMid slice"><image href="assets/map.webp" width="1536" height="1024" preserveAspectRatio="none"/>${LOTS.map((_, i) => [LOTS[i][1], lot(i)]).sort((a, b) => a[0] - b[0]).map(x => x[1]).join('')}</svg>`; }
 function stSync() { if (!$('stCost') || !ECON) return; const c = readCfg(), q = setupQuote(c), have = c.capital + c.loanAmt + borrowOf(c), mon = q.monthly.filter(x => !/잠재력|매출/.test(x[0])).reduce((a, x) => a + x[1], 0);
   $('stHave').textContent = man(have); $('stCost').textContent = man(q.total); $('stLeft').textContent = man(q.left); $('stLeft').classList.toggle('negative', q.left < 0); $('stMonth').textContent = man(mon);
-  $('stGo').disabled = $('startBtn').disabled; }
+  $('stGo').disabled = $('startBtn').disabled;
+  if (c.shopType === 'franchise' && !c.chain) {
+    $('stCost').textContent = $('stLeft').textContent = $('stMonth').textContent = '—';
+  } }
 function stStep(n) { const secs = [...document.querySelectorAll('#setupForm .form-section')]; ST.step = clamp(n, 0, secs.length - 1);
   secs.forEach((s, i) => { s.classList.toggle('st-off', i !== ST.step); s.classList.toggle('st-on', i === ST.step); });
   $('stNav').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-selected', i === ST.step));
@@ -6327,7 +6365,7 @@ function ofCard(s, o) {
 }
 orderSection = dc => {
   const main = supOf(), L = supList(), sup = L.find(s => s.id === OF.sid) || main, r = recFor(sup), dn = '일월화수목금토', O = V30().order;
-  const base = r.need, amtOf = k => realOrderAmount(base,k), amt = amtOf(OF.k), q = quote30(sup, amt), left = Math.max(0, S.stock + transit() - r.est * (r.arrive - S.day)), after = left + amt, days = after / Math.max(r.est, 1), age = S.sAge || 0, want = r.next - r.arrive + S.ops.days, over = days > want + 1.5, under = days < want - 1;
+  const base = r.need, amtOf = k => realOrderAmount(base,k), amt = amtOf(OF.k), q = quote30(sup, amt), left = Math.max(0, S.stock + transit() - r.est * (r.arrive - S.day)) + hqIncoming(), after = left + amt, days = after / Math.max(r.est, 1), age = S.sAge || 0, want = r.next - r.arrive + S.ops.days, over = days > want + 1.5, under = days < want - 1;
   const cmp = L.map(s => ({ s, r: recFor(s), q: quote30(s, amt) })), fast = Math.min(...cmp.map(c => c.r.arrive)), cheap = Math.min(...cmp.map(c => c.q.cost)), sameA = cmp.every(c => c.r.arrive === fast), sameC = cmp.every(c => c.q.cost === cheap);
   const cal = Array.from({ length: 10 }, (_, i) => S.day + i).map(d => { const open = supOpen(sup, d), hn = holidayName(d), arr = S.orders.filter(o => o.arrive === d).reduce((a, o) => a + o.amt, 0);
     return `<div class="cal-day ${open ? '' : 'closed'} ${arr ? 'arrive' : ''}" title="${hn || ''}"><small>${dateOf(d).getMonth() + 1}/${dateOf(d).getDate()} ${dn[dateOf(d).getDay()]}</small><b>${arr ? '입고 ' + man(arr) : open ? (sup.days ? '배송' : '영업') : hn ? esc(hn) : '휴무'}</b></div>`; }).join('');
@@ -6336,6 +6374,7 @@ orderSection = dc => {
   return `<h3 class="section-title">재고·발주 <span class="tag tag-red">거래처 조건·신선도 효과 가정</span></h3>
     <div class="stat-row"><div><small class="muted">재고</small><b class="${S.stock < dc * .8 ? 'negative' : ''}">${man(S.stock)}</b></div><div><small class="muted">며칠 치</small><b>${(S.stock / Math.max(dc, 1)).toFixed(1)}일</b></div><div><small class="muted">오는 중</small><b>${man(transit())}</b></div><div><small class="muted">평균 보관</small><b class="${age > O.oldAt ? 'negative' : ''}">${age.toFixed(1)}일</b></div><div><small class="muted">하루 폐기율</small><b>${(spoilRate() * spoilMul() * 100).toFixed(1)}%</b></div><div><small class="muted">이번 주 폐기</small><b>${man(S.wk.waste)}</b></div>${ap ? `<div><small class="muted">외상 매입금</small><b>${man(ap)}</b></div>` : ''}</div>
     <p class="small muted">재료는 보관 기간이 길수록 폐기가 늘고, ${O.oldAt}일을 넘기면 손님 만족이 하락합니다. 대량 주문은 단가가 낮지만 보관 기간이 길어집니다. 소량·다빈도 주문은 신선하지만 최소 주문 금액과 배송비 부담이 있습니다.</p>
+    ${hqIncoming() ? '<p class="small">개점일 입고 예정 · 초도 상품 ' + won(hqIncoming()) + ' (선결제 완료, 권장 발주량에서 제외)</p>' : ''}
     <div class="of-box"><h4 class="sub-title of-step"><span>1</span> 어디에 주문할까요 <small>카드를 선택하면 해당 거래처의 발주서로 전환됩니다</small></h4>
       <div class="facility-grid sup-grid of-sup">${cmp.map(x => ofCard(x.s, { sel: x.s.id === sup.id, main: x.s.id === main.id, r: x.r, q: x.q, amt, min: cheap, fast: !sameA && x.r.arrive === fast, cheap: !sameC && x.q.cost === cheap })).join('')}</div>
       <p class="small muted">결제 금액은 아래에서 고른 양(${man(amt)}어치)을 거래처마다 주문했을 때의 금액입니다. 품질·납기·단가 인상 성향은 조사 (사장 시간) 하거나 여러 차례 거래해야 확인됩니다.</p>
@@ -6468,12 +6507,12 @@ function mkBreak(q, d, eff) { const G = kitGr(q.g, q.id) || {}, M = mkOf(q.g), C
 /* 개업한 뒤 설비 들이기: 제조사 비교 */
 function kitShopAsk(id) { const d = kitD(id), K = KIT(); if (!d || !K) return; const keys = K.mkOrder.filter(k => mkSells(k, id)).flatMap(k => K.mkLine[k]), no = K.mkOrder.filter(k => !mkSells(k, id)).map(k => K.makers[k].name);
   const row = g => { const G = mkProd(d, g), M = K.makers[G.mk]; return `<article class="mk-row"><div><b>${esc(G.name)}</b> ${mkRTag(G.r)} <span class="mk-star">★ ${(G.star || M.star).toFixed(1)}</span></div><b class="mk-pr ${S.cash < kitPr(d, g) ? 'negative' : ''}">${man(kitPr(d, g))}</b><p class="small">${esc(mkLineTxt(d, G))}</p>${G.say && K.mkLine[G.mk][0] === g ? `<p class="small mk-say">${esc(G.say)}</p>` : ''}</article>`; };
-  ask({ title: `${d.name}: 어느 회사 제품을 구매할까요`, quiet: true, body: `${kitWhat(S.cfg.ind, d, isFr()).join(' / ') || '기본 설비'}. 같은 회사라도 물건마다 솜씨가 다릅니다. 이 설비를 잘 만드는 회사와 못 만드는 회사가 따로 있습니다.${no.length ? ` ${no.join(', ')}에서는 이 설비를 팔지 않습니다.` : ''}`,
+  ask({ title: `${d.name}: 어느 회사 제품을 구매할까요`, quiet: true, body: `${kitWhat(S.cfg.ind, d, legacyFrMenu()).join(' / ') || '기본 설비'}. 같은 회사라도 물건마다 솜씨가 다릅니다. 이 설비를 잘 만드는 회사와 못 만드는 회사가 따로 있습니다.${no.length ? ` ${no.join(', ')}에서는 이 설비를 팔지 않습니다.` : ''}`,
     html: `<div class="mk-cmp">${keys.map(row).join('')}</div><p class="small muted" style="margin:0 20px 8px">${esc(K.mkNote)}</p>`,
     opts: keys.map(g => [`${K.grades[g].name} ${man(kitPr(d, g))}`, S.cash < kitPr(d, g) ? '자금이 부족합니다' : ({ best: '이 회사의 특기', good: '이 회사가 잘 만드는 물건', weak: '이 회사가 약한 물건' })[mkProd(d, g).r] || '보통', () => kitBuy(id, g)]).concat([['구매하지 않는다', '', () => {}]]) }); }
 /* 시작 화면: 제조사 비교 카드 + 설비마다 고르기 */
-kitSetupRender = function () { const el = $('kitPick'); if (!el || !KIT()) return; kitSel(); const K = KIT(), ind = KSEL.ind, cat = kitCat(ind), I = kitInd(ind), sel = KSEL.g, area = clamp(+$('area').value || 50, 10, 500), slots = kitSlots(ind, area), n = Object.keys(sel).length, fr = segVal('shopType') === 'franchise';
-  const okM = m => (I.need[m.id] || m.need || []).every(id => sel[id]), base = ECON.menus[ind], can = base.filter(okM), cant = base.filter(m => !okM(m)), extra = fr ? [] : I.menus.filter(okM), cold = cat.some(d => sel[d.id] && (d.kind === 'cold' || d.cold)), diff = kitDiff(ind, sel);
+kitSetupRender = function () { const el = $('kitPick'); if (!el || !KIT()) return; kitSel(); const K = KIT(), ind = KSEL.ind, cat = kitCat(ind), I = kitInd(ind), sel = KSEL.g, area = clamp(+$('area').value || 50, 10, 500), slots = kitSlots(ind, area), n = Object.keys(sel).length;
+  const okM = m => (I.need[m.id] || m.need || []).every(id => sel[id]), base = ECON.menus[ind], can = base.filter(okM), cant = base.filter(m => !okM(m)), extra = I.menus.filter(okM), cold = cat.some(d => sel[d.id] && (d.kind === 'cold' || d.cold)), diff = kitDiff(ind, sel);
   const allDiff = g => kitDiff(ind, Object.fromEntries(Object.keys(sel).map(id => [id, mkSells(K.grades[g].mk, id) ? g : sel[id]]))), sg = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${man(Math.abs(v))}`;
   const used = {}; for (const id in sel) { const G = K.grades[sel[id]]; if (G && G.mk) used[G.mk] = (used[G.mk] || 0) + 1; }
   const mkCard = k => { const M = K.makers[k], [g1, g2] = K.mkLine[k], A = K.grades[g1], B = K.grades[g2], SP = mkSpec(k, cat);
@@ -6487,7 +6526,7 @@ kitSetupRender = function () { const el = $('kitPick'); if (!el || !KIT()) retur
   const card = d => { const g = sel[d.id] || 'none', G = g !== 'none' ? mkProd(d, g) : null, mk = G && G.mk, li = mk ? Math.max(0, K.mkLine[mk].indexOf(g)) : 0;
     const cmp = K.mkOrder.map(k => { const M = K.makers[k]; if (!mkSells(k, d.id)) return `<div class="mk-4r off"><b>${esc(M.name)}</b> ${mkRTag('', false)}<p class="small muted">이 설비는 팔지 않습니다.</p></div>`; const A = mkProd(d, K.mkLine[k][0]); return `<div class="mk-4r ${mk === k ? 'on' : ''}"><b>${esc(M.name)}</b> ${mkRTag(A.r)} <span class="mk-star">★ ${A.star.toFixed(1)}</span><b class="mk-4p">${man(kitPr(d, K.mkLine[k][0]))}</b><p class="small">${esc(A.say || '')}</p><p class="small muted">${esc(mkLineTxt(d, A))}</p>${A.rev ? `<p class="mk-rev small">${esc(A.rev)}</p>` : ''}</div>`; }).join('');
     return `<article class="kit-item ${g === 'none' ? 'off' : ''}"><div class="kit-ico">${kitPic(d, 58)}</div><div class="kit-body"><b>${esc(d.name)}</b> ${d.opt ? '' : '<span class="tag">기본 세트</span>'} <span class="tag">${KIT_ZONE[d.zone || 'work']}</span>
-      <p class="small muted">${kitWhat(ind, d, fr).map(esc).join('<br>') || '기본 설비'}</p>
+      <p class="small muted">${kitWhat(ind, d).map(esc).join('<br>') || '기본 설비'}</p>
       <div class="mk-pick"><button type="button" data-kit="grade" data-v="${d.id}:none" aria-pressed="${g === 'none'}"><b>안 들임</b></button>${K.mkOrder.map(k => mkSells(k, d.id) ? `<button type="button" data-kit="grade" data-v="${d.id}:${K.mkLine[k][li]}" aria-pressed="${mk === k}"><b>${esc(K.makers[k].name)}</b>${mkRTag(mkProd(d, K.mkLine[k][li]).r)}<small>${man(kitPr(d, K.mkLine[k][li]))}</small></button>` : `<button type="button" disabled><b>${esc(K.makers[k].name)}</b>${mkRTag('', false)}</button>`).join('')}</div>
       ${G && mk ? `<div class="segmented mk-line">${K.mkLine[mk].map(x => `<button type="button" data-kit="grade" data-v="${d.id}:${x}" aria-pressed="${x === g}">${esc(K.grades[x].line)} <small>${man(kitPr(d, x))}</small></button>`).join('')}</div><p class="small mk-now"><b>${esc(G.name)}</b> ${mkRTag(G.r)} <span class="mk-star">★ ${(G.star || 0).toFixed(1)}</span><br>${esc(G.say || '')}<br><span class="mk-num">${esc(mkLineTxt(d, G))}</span></p>` : ''}
       <details class="mk-4" data-mk4="${d.id}" ${MK_OPEN.has(d.id) ? 'open' : ''}><summary>네 회사의 ${esc(d.name)} 비교하기</summary>${cmp}</details></div></article>`; };
@@ -6616,7 +6655,9 @@ function cs0Render() { const el = $('cs0Box'), X = CS0X(); if (!el || !X) return
   const A = cs0Tips(c, q), cls = { bad: 'tag-red', mid: 'tag-blue', good: 'tag-green' }, lab = { bad: '위험', mid: '참고', good: '좋음' };
   el.className = 'cs0-box on'; el.innerHTML = head + `<h4 class="sub-title">컨설턴트의 조언 <span class="tag tag-red">기준은 가정</span></h4><ul class="cs0-tips">${A.T.map(([lv, k, t]) => `<li><span class="tag ${cls[lv]}">${lab[lv]}</span><b>${k}</b><span>${esc(t)}</span></li>`).join('')}</ul><p class="small muted">조언은 지금 고른 조건을 바꿀 때마다 다시 계산됩니다. 따를지는 사장이 정합니다.</p>`; }
 /* 설비 단계 안에 보이는 추천 */
-function cs0Advice(where) { if (!CS0.on || !CS0X() || where !== 'kit') return ''; const c = readCfg(), q = setupQuote(c), A = cs0Tips(c, q);
+function cs0Advice(where) { if (!CS0.on || !CS0X() || where !== 'kit') return ''; const c = readCfg();
+  if (hqPending(c)) return '';
+  const q = setupQuote(c), A = cs0Tips(c, q);
   kitSel(); const K = KIT(), cat = kitCat(KSEL.ind), pick = mkBestPick(cat, KSEL.g, A.rich), by = {}; for (const d of cat) if (pick[d.id]) { const n = K.grades[pick[d.id]].name; (by[n] = by[n] || []).push(d.name); }
   return `<div class="cs0-inline"><b>컨설턴트 추천.</b> 설비별로 해당 품목에 강한 제조사를 추천합니다. ${Object.keys(by).map(n => `<span class="cs0-mk"><b>${esc(n)}</b> ${by[n].map(esc).join(', ')}</span>`).join(' ')} <button type="button" class="button" data-cs0="kit">추천안 적용</button></div>`; }
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-cs0]'); if (!b || !CS0X()) return; const v = b.dataset.cs0;
@@ -7030,7 +7071,7 @@ const crMaxDebt = c => Math.min(crProds(c).reduce((a, p) => a + p.limit, 0), Mat
 function crPicks(c, amt) { const out = []; let need = amt; for (const p of crProds(c)) { if (need <= 0) break; const a = Math.min(p.limit, Math.ceil(need / 1e6) * 1e6); out.push({ id: p.id, amt: a, type: p.types[0] }); need -= a; } return out; }
 /* 계획 하나의 어림: 남는 운영자금이 고정비 몇 달 치인지, 월 예상 이익 */
 function crEval(c, pot) { const X = CS0X(), R = CR(), q = setupQuote(c), ind = industry(c.ind), fr = c.shopType === 'franchise' ? ECON.biz2.franchise : null;
-  const fixed = q.monthly.reduce((a, x) => a + (/잠재력|매출/.test(x[0]) ? 0 : /재산세/.test(x[0]) ? x[1] / 12 : x[1]), 0), sales = (pot == null ? q.potential : pot) * R.ramp, vp = (ind.cogsAll || ind.cogsRate) + (ind.miscAll || R.miscPct) + (fr ? fr.margin + fr.royalty : 0), labor = indLabor(ind, sales), profit = sales * (1 - vp / 100) - labor.cost - fixed, run = fixed > 0 ? q.left / fixed : 99;
+  const fixed = q.monthly.reduce((a, x) => a + (/잠재력|매출/.test(x[0]) ? 0 : /재산세/.test(x[0]) ? x[1] / 12 : x[1]), 0), sales = (pot == null ? q.potential : pot) * R.ramp, vp = (ind.cogsAll || ind.cogsRate) + (ind.miscAll || R.miscPct) + (fr ? hqPercent(c) : 0), labor = indLabor(ind, sales), profit = sales * (1 - vp / 100) - labor.cost - fixed, run = fixed > 0 ? q.left / fixed : 99;
   return { c, q, fixed, sales, profit, labor, run, debt: (c.loanAmt || 0) + borrowOf(c), ok: q.left >= 0 && run >= X.rule.runMonths, good: q.left >= 0 && run >= X.rule.runGood - .05 }; }
 /* 다른 조건은 그대로 두고 over만 바꾼 계획. 대출은 컨설턴트 방식으로 다시 잡는다 */
 function crPlan(c, over) { const X = CS0X(), c2 = Object.assign({}, c, over || {}, { picks: [], loanAmt: 0 }), cap = crMaxDebt(c2); let E = crEval(c2), amt = 0;
@@ -7042,14 +7083,18 @@ function crAreas(c, over) { const R = CR(), g = crAreaRange(c, over), L = []; fo
 const crBest = L => { const g = L.filter(E => E.good), k = L.filter(E => E.ok), P = g.length ? g : k.length ? k : L.slice(0, 1); return P.reduce((a, E) => E.profit > a.profit ? E : a, P[0]); };
 const crRank = E => (E.profit > 0 ? (E.good ? 2e10 : E.ok ? 1e10 : 0) : 0) + E.profit;
 let CRM = { k: '', r: null };
-function crRec(c) { const key = JSON.stringify([c.capital, c.ind, c.loc, c.area, c.tenure, c.interior, c.shopType, c.biz, c.credit, c.home, c.kit, c.picks, c.loanAmt, c.cs0]); if (CRM.k === key) return CRM.r;
+function crRec(c) { const key = JSON.stringify([c.capital, c.ind, c.loc, c.area, c.tenure, c.interior, c.shopType, c.chain, c.biz, c.credit, c.home, c.kit, c.picks, c.loanAmt, c.cs0]); if (CRM.k === key) return CRM.r;
   const X = CS0X(), R = CR(), r = {};
   r.locs = ECON.locations.map(l => ({ id: l.id, name: l.name, E: crBest(crAreas(c, { loc: l.id })) })); r.loc = r.locs.reduce((a, x) => crRank(x.E) > crRank(a.E) ? x : a, r.locs[0]);
   const A = crAreas(c), bA = crBest(A), g = crAreaRange(c), at = a => A.find(E => E.c.area === a), small = at(Math.max(g.lo, Math.round(bA.c.area * .7 / 5) * 5)), big = crPlan(c, { area: Math.min(R.areaMax, Math.round(bA.c.area * 1.35 / 5) * 5) });
   r.area = { v: bA.c.area, E: bA, typ: g.typ, opts: [['작게', small], ['추천', bA], ['크게', big]].filter((x, i, a) => x[1] && a.findIndex(y => y[1].c.area === x[1].c.area) === i), cur: crPlan(c) };
   const T = ['monthly', 'jeonse', 'buy'].map(t => ({ id: t, E: crPlan(c, { tenure: t }) })), gT = T.filter(x => x.E.good); r.tenures = T; r.tenure = (gT.length ? gT : T.slice(0, 1)).reduce((a, x) => x.E.profit > a.E.profit + 1e4 ? x : a);
   const I = ['basic', 'mid', 'premium'].map(t => ({ id: t, E: crPlan(c, { interior: t }) })); r.interiors = I; r.interior = I[2].E.good && !I[2].E.debt ? I[2] : I[1].E.good ? I[1] : I[0];
-  const Sh = ['indep', 'franchise'].map(t => ({ id: t, E: crPlan(c, { shopType: t }) })); r.shops = Sh; r.shop = Sh[1].E.good && Sh[1].E.profit > Sh[0].E.profit ? Sh[1] : Sh[0];
+  const example = c.chain || (c.shopType !== 'franchise' && hqTerms(hqDefault(c.ind)));
+  const Sh = [{id: 'indep', E: crPlan(c, {shopType:'indep', chain:null})}];
+  if (example) Sh.push({id:'franchise', E:crPlan(c, {shopType:'franchise', chain:example})});
+  r.shops = Sh;
+  r.shop = Sh[1]?.E.good && Sh[1].E.profit > Sh[0].E.profit ? Sh[1] : Sh[0];
   const ann = r.area.cur.q.potential * 12, thr = F('tax.simplifiedThreshold'); r.biz = { id: ann <= thr ? 'simple' : 'general', ann, thr };
   r.loan = r.area.cur; r.inds = ECON.industries.map(i => ({ id: i.id, name: i.name.replace(/ \(.*\)$/, ''), E: crPlan(c, { ind: i.id }) })).sort((a, b) => b.E.profit - a.E.profit);
   CRM = { k: key, r }; return r; }
@@ -7062,7 +7107,12 @@ function crWhy(k, r, c) { const X = CS0X(), R = CR();
   if (k === 'area') { const E = r.area.E; return `${E.c.area}㎡ (${(E.c.area / 3.3058).toFixed(0)}평, 좌석 약 ${Math.floor(E.c.area * ECON.ops[c.ind].seatsPerSqm)}석) 를 권합니다. ${E.good ? `운영자금 ${X.rule.runGood}개월 치를 확보하면서 선택할 수 있는 최대 면적입니다.` : E.ok ? '이보다 넓히면 운영자금이 석 달 치도 안 남습니다.' : '가장 작은 면적으로도 자금이 부족합니다. 입지를 바꾸세요.'} 이 상권의 평균 점포 면적은 약 ${Math.round(r.area.typ)}㎡이며, 그 ${R.typX}배를 넘기면 인력과 관리 부담이 커집니다 (가정).`; }
   if (k === 'tenure') { const m = r.tenures[0].E, j = r.tenures[1].E, b = r.tenures[2].E; return r.tenure.id === 'monthly' ? `월세가 맞습니다. ${!j.good ? '전세는 보증금이 커서 운영자금이 부족하고' : `전세는 예상 이익이 월 ${man(j.profit)}으로 차이가 크지 않고`}, ${!b.good ? '매매는 지금 자금으로 무리입니다' : `매매는 월 ${man(b.profit)}입니다`}.` : r.tenure.id === 'jeonse' ? `전세를 권합니다. 보증금을 더 내도 운영자금이 ${crRun(j)}이고, 월세 부담이 없어 예상 이익이 월 ${man(j.profit - m.profit)} 늘어납니다.` : `매매를 권합니다. 매입 후에도 운영자금이 ${crRun(b)}이고, 월세 대신 대출 이자만 내서 예상 이익이 월 ${man(b.profit - m.profit)} 늘어납니다. 건물값이 오르내리는 위험은 따로 있습니다.`; }
   if (k === 'interior') { const I = r.interiors; return r.interior.id === 'premium' ? '대출 없이도 운영자금이 충분해 고급 사양도 가능합니다. 공사비는 중급의 1.55배입니다.' : r.interior.id === 'mid' ? `중급이 맞습니다. 고급으로 올리면 공사비가 ${man(I[2].E.q.fitout - I[1].E.q.fitout)} 더 들어 ${I[2].E.good ? '대출이 늘어납니다' : '운영자금이 부족합니다'}.` : `기본 사양을 권합니다. 중급만 선택해도 운영자금이 ${crRun(I[1].E)}이라 위험합니다. 영업이 안정된 뒤 리뉴얼로 올릴 수 있습니다.`; }
-  if (k === 'shop') { const a = r.shops[0].E, b = r.shops[1].E, fr = ECON.biz2.franchise; return r.shop.id === 'franchise' ? `가맹을 권할 만합니다. 가맹비 ${man(fr.joinFee)}을 내고도 운영자금이 ${crRun(b)}이고, 통계상 매출이 ${fr.salesX}배라 본사에 ${(fr.margin + fr.royalty).toFixed(1)}%를 내고도 예상 이익이 월 ${man(b.profit - a.profit)} 많게 나옵니다. 단, 통계는 평균값이며 가격 결정에 제한이 있습니다.` : b.good ? `개인 가게가 낫게 나옵니다. 가맹은 매출이 늘어도 본사 몫 ${(fr.margin + fr.royalty).toFixed(1)}%를 내면 이익이 더 적습니다.` : `개인 점포를 권합니다. 가맹비 ${man(fr.joinFee)}을 내면 운영자금이 ${crRun(b)}이라 유지가 어렵습니다.`; }
+  if (k === 'shop') {
+    const [a, b] = r.shops.map(x => x.E);
+    if (!b) return '적용 가능한 가맹 조건이 선택되지 않아 개인 가게만 계산했습니다.';
+    return '같은 기본 수요에서 비교합니다. 가맹비 등 ' + won(HQ.total(b.c.chain)) +
+      ' · ' + hqSchedule(b.c.chain) + '. 운영자금은 개인 가게 ' + crRun(a) + ', 가맹점 ' + crRun(b) + '입니다.';
+  }
   if (k === 'biz') return `${BIZ[r.biz.id]}를 권합니다. 이 면적의 예상 연매출이 약 ${man(r.biz.ann)}으로 간이과세 기준 ${man(r.biz.thr)}${r.biz.ann <= r.biz.thr ? ' 아래라 간이과세로 부가세 부담을 줄일 수 있습니다' : '을 넘어 간이과세를 골라도 일반과세로 바뀝니다'}. 법인 전환은 이익이 커진 뒤 검토해도 됩니다.`;
   if (k === 'loan') { const E = r.loan, cur = c.loanAmt + borrowOf(c); return E.debt ? `대출은 ${man(E.debt)}을 권합니다: ${E.picks.map(x => `${slProd(x.id).name} ${man(x.amt)}`).join(', ')}. 금리가 싼 것부터 채웠고, 개업 뒤 고정비 ${X.rule.runGood}개월 치가 남는 만큼만 잡았습니다.${E.good ? '' : ` 그래도 운영자금이 ${crRun(E)}입니다. 면적이나 입지를 줄여야 합니다.`}${cur > E.debt + 5e6 ? ` 지금 고른 ${man(cur)}은 필요보다 많습니다.` : cur < E.debt - 5e6 ? ` 지금 고른 ${man(cur)}으로는 운영자금이 부족합니다.` : ''}` : `대출 없이 가도 운영자금이 ${crRun(E)}입니다. 대출이 필요하지 않습니다.${cur > 0 ? ` 지금 고른 대출 ${man(cur)}은 빼도 됩니다.` : ''}`; }
   return ''; }
@@ -7090,6 +7140,7 @@ cs0Render = function () { const el = $('cs0Box'), X = CS0X(); if (!el || !X) ret
     $('crCap').addEventListener('input', () => { $('capital').value = $('crCap').value; updateQuote(); }); }
   $('cs0Head').innerHTML = `<div class="cs0-head">${typeof proPic === 'function' && ART().pro ? proPic(0, 72) : ''}<div><b>창업 컨설턴트와 함께 시작하시겠습니까?</b><p class="cs0-fee">초기 계약 비용 <b>${man(X.fee)}</b> (부가세 포함)</p><p class="small">${CS0.on ? `계약 범위: 준비 단계 추천, 매물 방문 동행, 개업 후 30일 경영 자문 (가정)` : esc(X.d)}</p>${CS0.on ? '' : '<p class="cs0-sub">주요 지원 내용</p><ul class="rd-list"><li>예산에 맞는 입지, 면적, 계약 방식 추천</li><li>창업 자금과 대출 계획 수립</li><li>매물 방문 동행 및 계약 협상 자문</li><li>설비 선택과 보험 가입 자문</li><li>개업 후 30일간 경영 자문</li></ul><p class="small">계약 기간이 끝나면 연장 여부를 선택할 수 있습니다.</p>'}</div><div class="segmented" id="cs0Seg"><button type="button" data-cs0="off" aria-pressed="${!CS0.on}">직접 준비하기<small>비용 없음</small></button><button type="button" data-cs0="on" aria-pressed="${CS0.on}">컨설턴트 계약하기<small>${man(X.fee)}</small></button></div></div>`;
   $('crCapRow').hidden = !on; if (document.activeElement !== $('crCap')) $('crCap').value = $('capital').value;
+  if (hqPending(c)) { $('crDyn').textContent = $('hqReadOnly').textContent; crMark(null); return; }
   if (!CS0.on) { el.className = 'cs0-box'; $('crDyn').innerHTML = '<p class="small muted">직접 준비하면 초기 비용을 절약할 수 있지만, 입지·대출·설비·보험을 직접 판단하고 매물의 숨은 문제도 직접 확인해야 합니다. 컨설턴트는 개업 이후에도 「사장」 탭에서 계약할 수 있습니다.</p>'; crMark(null); return; }
   const A = cs0Tips(c, q), cls = { bad: 'tag-red', mid: 'tag-blue', good: 'tag-green' }, lab = { bad: '위험', mid: '참고', good: '좋음' }; el.className = 'cs0-box on';
   const tips = `<details class="cr-diag" ${A.T.some(x => x[0] === 'bad') ? 'open' : ''}><summary>지금 계획 진단 <span class="tag ${A.T.some(x => x[0] === 'bad') ? 'tag-red' : 'tag-green'}">${A.T.filter(x => x[0] === 'bad').length ? `위험 ${A.T.filter(x => x[0] === 'bad').length}가지` : '큰 위험 없음'}</span></summary><ul class="cs0-tips">${A.T.map(([lv, k, t]) => `<li><span class="tag ${cls[lv]}">${lab[lv]}</span><b>${k}</b><span>${esc(t)}</span></li>`).join('')}</ul></details>`;
@@ -7425,9 +7476,9 @@ if (typeof ivDeep === 'function') { const _ivD = ivDeep; ivDeep = function (e) {
 /* ----- 지금 할 일 ----- */
 const CS_GO = [[/근로계약서|4대 보험|임금명세서|그만둘 조짐|믿는 정도|단체로|급여가 밀린/, 'staff', '직원 탭으로'], [/기다리다 돌아갔/, 'sched', '근무표로'], [/재고|폐기|청결/, 'ops', '운영 탭으로'], [/가격이|가격표/, 'menu', '메뉴 탭으로'], [/적자|통장 잔액/, 'books', '장부로'], [/월세/, 'store', '매장 탭으로'], [/홍보/, 'ops', '운영 탭으로'], [/예상 .*원|세금/, 'books', '장부로']];
 function csNowList() { const a = csOn(); if (!a) return []; const N = CSN(), L = [], add = (lv, t, f, go, gt) => L.push({ lv, t, f, go, gt }), W = S.emps.filter(working), act = active(), prep = S.phase === 'prep';
-  const dc = estDailyCogs(), inT = typeof transit === 'function' ? transit() : 0;
+  const dc = estDailyCogs(), inT = typeof transit === 'function' ? transit() + hqIncoming() : 0;
   if (prep) {
-    const left = typeof intG === 'function' ? Math.max(0, intG().days - S.day) : 0; if (left > 0) add(0, `인테리어 공사가 ${left}일 남았습니다.`, '공사가 끝나야 문을 열 수 있습니다. 그동안 인허가, 채용, 첫 발주를 끝내 두면 공사가 끝나는 날 바로 열 수 있습니다.');
+    const left = typeof intG === 'function' ? Math.max(0, intG().days - S.day) : 0; if (left > 0) add(0, `인테리어 공사가 ${left}일 남았습니다.`, hqAccount() ? '공사와 가맹 교육, 인허가가 모두 끝난 뒤 개점할 수 있습니다. 채용과 초도 상품 입고 일정도 확인하세요.' : '공사가 끝나야 문을 열 수 있습니다. 그동안 인허가, 채용, 첫 발주를 끝내 두면 공사가 끝나는 날 바로 열 수 있습니다.');
     if (!S.cfg.noPermit) { const P = B2().permits, O = OFF().list; let wait = 0;
       for (const pm of P) { const st = S.permits[pm.id]; if (st == null) { const need = (pm.need || []).filter(n => !permDone(n)); if (need.length) continue; const o = O.find(x => (x.permits || []).includes(pm.id)); add(3, `「${pm.name}」을 아직 신청하지 않았습니다.`, `${o ? o.name + '에 직접 가야 합니다 (' + o.hours + '시간). ' : ''}처리에 ${pm.days}일이 걸리니 오늘 신청해야 개업이 늦어지지 않습니다.${pm.cost ? ' 비용 ' + won(pm.cost) + '.' : ''}`, 'office', '관공서·은행으로'); } else if (!permDone(pm.id)) wait++; }
       if (wait) add(0, `처리 중인 인허가가 ${wait}건 있습니다.`, '끝나는 날짜는 「관공서·은행」 탭에 나옵니다. 모두 끝나야 영업할 수 있습니다.'); }
@@ -7679,7 +7730,7 @@ function rgCmpDraw() { const X = RGX(), c = readCfg(), box = $('mbox'), sido = R
 
 /* ----- 컨설턴트 추천 후보: 같은 시·도에서 조건이 좋은 상권 몇 곳 + 지금 고른 곳 ----- */
 function rgCand(c) { const cur = RG.by[c.loc]; if (!cur) return ECON.locations.filter(l => !l.rg);
-  const key = JSON.stringify([c.capital, c.ind, c.loc, c.area, c.tenure, c.interior, c.shopType, c.biz, c.picks, c.loanAmt]); if (RGM.k === key) return RGM.v;
+  const key = JSON.stringify([c.capital, c.ind, c.loc, c.area, c.tenure, c.interior, c.shopType, c.chain, c.biz, c.picks, c.loanAmt]); if (RGM.k === key) return RGM.v;
   const L = RG.sido[cur.sido].list.filter(l => l.kind === 's').map(l => ({ l, E: crEval(Object.assign({}, c, { loc: l.id })) })).sort((a, b) => crRank(b.E) - crRank(a.E)).slice(0, RGX().model.cand).map(x => x.l);
   if (!L.includes(cur)) L.push(cur); RGM = { k: key, v: L }; return L; }
 
@@ -8047,7 +8098,7 @@ const rhPct = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, 
 function rhBase(c) { const q = setupQuote(c), ind = industry(c.ind), fr = c.shopType === 'franchise' ? ECON.biz2.franchise : null, mv = k => (q.monthly.find(x => x[0].indexOf(k) === 0) || [0, 0])[1];
   const lp = loanPayment({ amount: c.loanAmt, balance: c.loanAmt, rate: c.loanRate, months: c.loanMonths, paid: 0, type: c.loanType });
   const pInt = (c.picks || []).reduce((a, x) => { const p = slProd(x.id); return a + (p ? x.amt * (p.rate + p.fee) / 1200 : 0); }, 0), lab = indLabor(ind, q.potential);
-  return { c, q, ind, schedule:realLoanSchedule(c,36), rent: q.monthlyRent || 0, util: mv('공과금'), ptax: mv('재산세') / 12, debtPay: lp.interest + lp.principal + picksFirst(c), interest: lp.interest + pInt, dep: (q.fitout || 0) / 60, pot: q.potential, lab0: lab.cost, labH: lab.h, frPct: fr ? (fr.margin + fr.royalty) / 100 : 0 }; }
+  return { c, q, ind, schedule:realLoanSchedule(c,36), rent: q.monthlyRent || 0, util: mv('공과금') + mv('본사 정액') + mv('본사 부대비'), ptax: mv('재산세') / 12, debtPay: lp.interest + lp.principal + picksFirst(c), interest: lp.interest + pInt, dep: (q.fitout || 0) / 60, pot: q.potential, lab0: lab.cost, labH: lab.h, frPct: fr ? hqPercent(c) / 100 : 0 }; }
 const rhP = (B, lv) => { const X = RHX(); return (X.ind[B.c.ind] || X.ind.korean)[lv]; };
 /* 변동이 없을 때의 월별 손익 (매출·그 밖의 비용이 계수 그대로인 경로) */
 function rhDet(B, P, T) { const N = RHX().noise, det = []; let rent = B.rent; for (let t = 0; t < T; t++) { const y = Math.min(2, Math.floor(t / 12)), rf = t < 3 ? P.rf[t] : P.rf[3 + y]; if (t && t % 12 === 0) rent *= 1 + N.rentUp / 100; const rev = B.pot * rf; det.push(rev * (1 - P.cg - P.cd - B.frPct - P.ot) - B.lab0 * P.lm[y] - rent - B.util - B.ptax - (B.schedule[t]?.interest||0) - B.dep); } return det; }
@@ -8072,7 +8123,7 @@ function rhRun(B, lv, yrs, live, n, seed) { const X = RHX(), P = rhP(B, lv), N =
   return { lv, n, T, prof: [rhPct(steady, .1), rhPct(steady, .5), rhPct(steady, .9)], rev: rv, revR: [rhPct(steadyRev, .1), rhPct(steadyRev, .9)], flow: rhPct(flow, .5), fail: [failBy(12), failBy(24), failBy(36)].slice(0, yrs), failAll: fl.length / n, failMed: fl.length ? Math.round(rhPct(fl, .5)) : 0,
     beM, reY, end: rhPct(end, .5), cash: cm.map(a => [rhPct(a, .1), rhPct(a, .5), rhPct(a, .9)]),
     sh: rv > 0 ? { cogs: (P.cg + B.frPct) * 100, labor: lab / rv * 100, rent: (B.rent + B.ptax) / rv * 100, etc: (P.cd + P.ot) * 100 + (B.util + B.schedule.slice(0,T).reduce((s,d)=>s+d.interest,0)/T + B.dep) / rv * 100 } : null }; }
-const rhKey = (c, x) => JSON.stringify([c.capital, c.loanAmt, c.loanRate, c.loanMonths, c.loanType, c.ind, c.loc, c.area, c.tenure, c.interior, c.shopType, c.picks, x]);
+const rhKey = (c, x) => JSON.stringify([c.capital, c.loanAmt, c.loanRate, c.loanMonths, c.loanType, c.ind, c.loc, c.area, c.tenure, c.interior, c.shopType, c.chain, c.picks, x]);
 /* 설정 화면의 월매출 범위: 창업 리허설 창과 같은 조건(기간·생활비)으로 계산한 평균적인 운영의 안정기 월 매출 10~90% */
 function rhSetupRange(c) { const X = RHX(); if (!X) return null; const live = RH.live == null ? B3().owner.living : RH.live, B = rhBase(c); return rhRun(B, 'av', RH.yrs, live, X.n, rhHash(rhKey(c, [RH.yrs, live, 'av']))).revR; }
 function rhBoth(c, n) { const B = rhBase(c), X = RHX(), R = { B }; for (const lv of ['av', 'sk']) R[lv] = rhRun(B, lv, RH.yrs, RH.live, n || X.n, rhHash(rhKey(c, [RH.yrs, RH.live, lv]))); return R; }
@@ -8157,7 +8208,9 @@ function rhDraw() { const c = RH.c, B = rhBase(c), q = B.q, loc = locById(c.loc)
   card.onclick = ev => { const b = ev.target.closest && ev.target.closest('[data-rh]'); if (!b) return; const a = b.dataset.rh, v = b.dataset.v; labSeed();
     if (a === 'yrs') RH.yrs = +v; else if (a === 'live') RH.live = +v; else if (a === 'sort') RH.sort = v; else if (a === 'up') RH.lv = 'sido'; else if (a === 'open') { RH.lv = 'area'; RH.k = v; } else if (a === 'tab') RH.tab = v;
     else if (a === 'pick') { rgSet(v); RH.c = readCfg(); } else return; const st = card.scrollTop; rhDraw(); if (a !== 'pick' && a !== 'tab') $('sheet').firstChild.scrollTop = st; }; }
-function rhOpen(tab) { if (!RHX()) return; RH.game = !!(S && !S.over); RH.c = RH.game ? S.cfg : readCfg(); RH.tab = tab === 'lab' ? 'lab' : 'plan'; if (RH.live == null) RH.live = B3().owner.living; const cur = RG && RG.by[RH.c.loc]; RH.lv = 'sido'; RH.k = cur ? cur.sido : ''; rhDraw(); }
+function rhOpen(tab) { if (!RHX()) return; RH.game = !!(S && !S.over); RH.c = RH.game ? S.cfg : readCfg();
+  if (!RH.game && hqPending(RH.c)) return toast('가맹 조건을 먼저 선택하세요.', $('hqReadOnly').textContent);
+  RH.tab = tab === 'lab' ? 'lab' : 'plan'; if (RH.live == null) RH.live = B3().owner.living; const cur = RG && RG.by[RH.c.loc]; RH.lv = 'sido'; RH.k = cur ? cur.sido : ''; rhDraw(); }
 { const _is = initSetup; initSetup = function () { _is.apply(this, arguments); const b = $('startBtn'); if (!b || $('rhBtn') || !RHX()) return;
     b.insertAdjacentHTML('afterend', '<button type="button" class="button rh-btn" id="rhBtn">📊 이 조건으로 창업 리허설 (1~3년 예상)</button>'); $('rhBtn').onclick = rhOpen;
     const g = $('stGo'); if (g && !$('stRh')) { g.insertAdjacentHTML('beforebegin', '<button type="button" class="st-pill st-rh" id="stRh">📊 창업 리허설</button>'); $('stRh').onclick = rhOpen; } }; }
@@ -8221,7 +8274,7 @@ function pmWatch() { const X = PMX(), L = pmLast(); if (!X || !L || !S || S.over
     addLog(`지난 창업과 같은 신호입니다. ${pmFName(f.id)}: 최근 3개월 매출의 ${cur[f.id].toFixed(1)}% (「${L.name}」 폐업 때 ${f.a.toFixed(1)}%).`, 'ev red'); toast('지난 창업과 같은 신호', `${pmFName(f.id)}: 최근 3개월 매출의 ${cur[f.id].toFixed(1)}%`); break; } }
 { const _m = monthly; monthly = function () { const n0 = S && S.months ? S.months.length : 0, r = _m.apply(this, arguments); try { if (S && S.months && S.months.length > n0) { const m = S.months[S.months.length - 1]; m.cashEnd = Math.round(S.cash); m.repEnd = Math.round(S.rep); pmWatch(); } } catch (e) {} return r; }; }
 /* 설정 화면: 지난 창업의 수치와 지금 조건 비교 */
-function pmLesson() { const el = $('pmLesson'), L = pmLast(); if (!el) return; if (!L || !RHX()) { el.hidden = true; return; } let B; try { B = rhBase(readCfg()); } catch (e) { el.hidden = true; return; }
+function pmLesson() { const el = $('pmLesson'), L = pmLast(); if (!el) return; if (!L || !RHX() || $('startBtn').disabled) { el.hidden = true; return; } let B; try { B = rhBase(readCfg()); } catch (e) { el.hidden = true; return; }
   const P = rhP(B, 'av'), rev = B.pot * P.rf[3], rentNow = rev > 0 ? B.rent / rev * 100 : 0, fix = B.rent + B.util + B.lab0 * P.lm[0], runNow = fix > 0 ? B.q.left / fix : 0, rows = [];
   const fr = (L.f || []).find(f => f.id === 'rent'); rows.push([`임차료: 지난번 매출의 ${L.sh.rent.toFixed(1)}%`, `지금 조건 예상 ${rentNow.toFixed(1)}%`, rentNow <= Math.max(L.sh.rent * .9, 9), !!fr]);
   if (L.runway != null) rows.push([`개업 뒤 운영자금: 지난번 ${L.runway}개월분`, `지금 조건 ${Math.max(0, runNow).toFixed(1)}개월분`, runNow >= Math.max(PMX().runMin, L.runway), L.low]);
@@ -8240,11 +8293,220 @@ document.addEventListener('click', ev => { const t = ev.target; if (!t || !t.clo
    Persistent namespace: S.realism. Existing saves initialize without retroactive deductions.
    This block must stay inside the app.js lexical scope. */
 const REAL = globalThis.SSIMReality;
+// 실명은 자료 비교 화면에만 둔다. 영업 중에는 계약 시점의 숫자만 사용한다.
+const HQ = REAL.franchise;
+// 창업 화면의 미선택 값은 null이다. 계약 필드가 없는 구형 저장은 그대로 읽는다.
+const hqPending = c => c.shopType === 'franchise' && c.chain === null;
+const hqTerm = c => c?.shopType === 'franchise' ? c.chain : null;
+const hqAccount = () => hqTerm(S?.cfg) && S.hq && !S.hq.closed ? S.hq : null;
+const hqIncoming = () => S.phase === 'prep' ? hqAccount()?.prepaid || 0 : 0;
+const hqReady = () => S.day >= (hqAccount()?.terms.days || 0);
+const hqPeriod = d => d.getFullYear() * 12 + d.getMonth();
+let hqSources;
+const hqRows = () => hqSources;
+const hqRow = id => hqRows().find(r => r.id === id);
+const hqLabel = t => t.kind === 'share'
+  ? (t.basis === 'net' ? '부가세 제외 매출' : '총결제액') + '의 ' + t.rate + '%'
+  : t.amount ? '월 ' + won(t.amount) : '별도 로열티 없음';
+const hqPercent = c => hqTerm(c) ? HQ.percent(c.chain) : ECON.biz2.franchise.margin + ECON.biz2.franchise.royalty;
+const hqDate = (due, next) => (next ? '다음 달 ' : '당월 ') + (due == null || due === 30 ? '말일' : due + '일');
+function hqSchedule(t) {
+  const royalty = t.amount || t.kind === 'share' ? ' · ' + hqDate(t.due, HQ.deferred(t)) : '';
+  const fixed = t.fixed ? ' / 부대비 ' + won(t.fixed) + ' · ' + hqDate(t.fixedDue, t.fixedNext) : '';
+  return hqLabel(t) + royalty + fixed;
+}
+function hqQuote(q, t) {
+  q.items.push(['가맹비', t.entry], ['교육비', t.training], ['계약이행보증금 · 반환 대상', t.bond]);
+  if (t.extra) q.items.push([hqRow(t.caseId)?.extraLabel || '개점 부대비', t.extra]);
+  if (t.initial) q.items.push(['필수 구매 · 개점 초도 상품 선급금', t.initial]);
+  if (t.amount) q.monthly.push(['본사 정액 로열티', t.amount]);
+  if (t.fixed) q.monthly.push(['본사 부대비', t.fixed]);
+}
+function hqExpense(gross) {
+  if (!gross) return;
+  const cost = gross * rpEx();
+  S.acc.other += cost;
+  if (S.cfg.biz === 'simple') S.simplePurch += gross;
+  else S.vatIn += gross - cost;
+}
+function hqSale(gross) {
+  const a = hqAccount();
+  if (a) hqExpense(HQ.sale(a, hqPeriod(dateOf(S.day)), gross));
+}
+function hqDelivery(cost, shipping) {
+  const a = hqAccount();
+  if (!a?.terms.waive) return;
+  const change = HQ.delivery(a, hqPeriod(dateOf(S.day)), Math.max(0, Math.round(cost - (shipping || 0))));
+  if (!change) return;
+  hqExpense(change);
+  addLog('월 물류 기준 충족 · 로열티 ' + won(-change) + ' 면제. 미지급액에서 차감했습니다.', 'ev');
+}
+function hqPay() {
+  const a = hqAccount();
+  if (!a || S.openDay == null) return;
+  if (a.prepaid) {
+    stockIn(a.prepaid);
+    addLog('개점 초도 상품 ' + won(a.prepaid) + ' 입고 · 선급금 정산', 'ev');
+    a.prepaid = 0;
+  }
+  const d = dateOf(S.day), payment = HQ.pay(a, hqPeriod(d), d.getDate(), true);
+  hqExpense(payment.expense);
+  S.cash -= payment.cash;
+  for (const b of payment.items) {
+    addLog((b.period % 12 + 1) + '월분 ' + (b.fixed ? '본사 부대비 ' : '로열티 ') + won(b.amount) + ' 출금', 'ev');
+  }
+}
+function hqExit(rows) {
+  const a = hqAccount();
+  if (!a) return;
+  if (a.bond) rows.push(['계약이행보증금 반환', a.bond, '게임 가정 · 미지급액 별도 정산']);
+  if (a.prepaid) rows.push(['미입고 초도 상품 선급금 반환', a.prepaid]);
+  if (HQ.outstanding(a)) rows.push(['본사 미지급액', -HQ.outstanding(a)]);
+}
+function hqBooks() {
+  const a = hqAccount();
+  if (!a) return '';
+  const t = a.terms;
+  return `<section class="hq-card">
+    <strong>프랜차이즈 가맹 · ${esc(hqSchedule(t))}</strong>
+    <dl class="hq-grid">
+      <dt>계약이행보증금</dt><dd>${won(a.bond)}</dd>
+      ${a.prepaid ? '<dt>초도 상품 선급금</dt><dd>' + won(a.prepaid) + '</dd>' : ''}
+      <dt>당월 결제액</dt><dd>${won(a.sales)}</dd>
+      <dt>미지급액 합계</dt><dd>${won(HQ.outstanding(a))}</dd>
+      <dt>누적 출금액 · 로열티와 부대비</dt><dd>${won(a.paid + a.fixedPaid)}</dd>
+      ${t.waive ? '<dt>당월 물류 구입액 / 면제 기준</dt><dd>' + won(a.supply) + ' / ' + won(t.waive) + '</dd>' : ''}
+    </dl>
+    <small>게임에서 발생한 매출과 사건입니다. 실제 업체의 영업 실적이나 사고 이력이 아닙니다.</small>
+  </section>`;
+}
+
+// 선택한 업종과 점포명은 그대로 두고 계약 조건만 적용한다.
+function hqTerms(r, options) {
+  if (!r) return null;
+  const inputs = ECON.franchiseCases[r.id];
+  const t = HQ.terms(inputs, {...options, vat: F('tax.vat')});
+  if (t) t.modified = Object.keys(inputs).some(k => inputs[k] !== r[k]);
+  return t;
+}
+function hqDefault(ind) {
+  return hqRows().find(r => r.ind === ind && !r.promotion && hqTerms(r));
+}
+function hqSelection(ind) {
+  const picker = $('hqCase');
+  if (picker.dataset.ind !== ind) {
+    picker.dataset.ind = ind;
+    picker.value = (hqDefault(ind) || hqRows().find(r => r.ind === ind))?.id || '';
+  }
+  const r = hqRow(picker.value);
+  if (picker.dataset.row !== picker.value) {
+    picker.dataset.row = picker.value;
+    $('hqNet').checked = false;
+    $('hqDirect').checked = false;
+    $('hqUseInterior').checked = false;
+    $('hqBond').value = '';
+    $('hqProof').open = false;
+  }
+  return hqTerms(r, {net: $('hqNet').checked, direct: $('hqDirect').checked,
+    bond: +$('hqBond').value, useInterior: $('hqUseInterior').checked});
+}
+function hqInit() {
+  $('hqCase').innerHTML = '<option value="" disabled>가맹 조건을 선택하세요</option>' + hqRows().map(r =>
+    `<option value="${esc(r.id)}">${esc(r.brand)} · ${esc(industry(r.ind).name)}${hqTerms(r) ? '' : ' (열람 전용)'}</option>`
+  ).join('');
+  $('hqGross').oninput = ev => {
+    ev.stopPropagation();
+    hqMonthly(readCfg());
+  };
+}
+function hqMonthly(c, q = setupQuote(c)) {
+  const t = hqTerm(c), field = $('hqGross');
+  if (!t) return;
+  const base = Math.round(q.potential / 1e4) * 1e4;
+  field.placeholder = Math.round(base / 1e4).toLocaleString('ko-KR');
+  const gross = field.value === '' ? base : Math.max(0, field.valueAsNumber || 0) * 1e4;
+  if (!Number.isSafeInteger(Math.round(gross))) {
+    $('hqDue').textContent = '입력 범위 초과';
+    $('hqSplit').textContent = '';
+    return;
+  }
+  const fee = HQ.fee(t, gross);
+  $('hqDue').textContent = won(fee + t.fixed);
+  $('hqSplit').textContent = '로열티 ' + won(fee) + ' + 부대비 ' + won(t.fixed) + (t.waive ? ' · 면제 전' : '');
+}
+function hqRender(c, q) {
+  const box = $('hqContract');
+  box.hidden = c.shopType !== 'franchise';
+  if (box.hidden) return;
+  const r = hqRow($('hqCase').value), t = hqTerm(c);
+  $('hqModel').hidden = !t;
+  $('hqReadOnly').hidden = !!t;
+  $('hqProof').hidden = !r;
+  if (!r) {
+    for (const id of ['hqSource', 'hqPublic', 'hqProofText', 'hqRequired']) $(id).textContent = '';
+    $('hqReadOnly').textContent = '이 업종의 공개 사례가 없습니다. 다른 업종의 비용 조건을 적용하려면 사례를 직접 선택하세요.';
+    return;
+  }
+  if (!t) $('hqReadOnly').textContent = '열람 전용입니다. 원화 비용 또는 계약 조건을 확인할 수 없습니다. ' +
+    (hqDefault(c.ind) ? '다른 사례를 선택하세요.' : '이 업종에서 적용할 수 있는 사례가 없습니다. 다른 업종의 비용 조건을 직접 선택할 수 있습니다.');
+  const price = x => x == null ? '미확인·별도 산정 불가' : won(x);
+  const row = (label, amount) => `<dt>${esc(label)}</dt><dd>${esc(amount)}</dd>`;
+  $('hqSource').textContent = r.hq + ' · 정보공개서 ' + (r.reg || '등록번호 미확인') +
+    ' · 기준 ' + (r.basisDate || r.date) + ' · 조회 ' + r.checked;
+  $('hqPublic').innerHTML = row('가맹비',price(r.entry)) + row('교육비',price(r.training)) +
+    row('계약이행보증금', r.bondRange ? r.bondRange.map(won).join(' ∼ ') : price(r.bond)) +
+    (r.extra ? row(r.extraLabel,price(r.extra)) : '') +
+    row('인테리어 예시' + (r.interiorSqm ? ' · ' + (r.interiorAreaLabel || r.interiorSqm + '㎡') : ''),price(r.interior)) + row('초도 물품 예시', price(r.initial)) +
+    row('로열티', r.rate != null ? r.rate + '%' : r.promotion ? '한시 면제' : price(r.amount)) +
+    (r.fixed ? row(r.fixedLabel,price(r.fixed)) : '');
+  $('hqProofText').innerHTML = `<p>${esc(r.scope)}</p><p>${esc(r.terms)}</p><p>${esc(r.practice)}</p>
+    <p>${esc(r.proof)}</p>${r.regUrl ? '<a class="link" target="_blank" rel="noopener noreferrer" href="' + esc(r.regUrl) + '">등록번호 대조 ↗</a>' : ''}<a class="link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">자료 원문 ↗</a>
+    ${r.extraUrl ? '<a class="link" target="_blank" rel="noopener noreferrer" href="' + esc(r.extraUrl) + '">추가 자료 ↗</a>' : ''}`;
+  $('hqRequired').textContent = '필수 구매 · ' + r.required;
+  if (!t) return;
+  $('hqCross').textContent = (c.ind !== r.ind ? industry(c.ind).name + '에 다른 업종의 비용 조건만 적용합니다. ' : '') +
+    '매장명과 업종은 유지합니다. 가맹에 따른 수요 가산과 일괄 공급 마진은 없습니다.';
+  $('hqNet').parentElement.hidden = r.basis !== 'other';
+  $('hqDirect').parentElement.hidden = !r.altRate;
+  $('hqDirectItem').textContent = r.directItem || '';
+  const canScale = r.interiorComparable && r.interior != null && r.interiorSqm > 0;
+  $('hqUseInterior').parentElement.hidden = !canScale;
+  $('hqFitBasis').textContent = canScale ? '면적 환산은 게임 가정입니다. 공개 예시를 중급 기준으로 보고 매장 면적과 공사 등급, 매물 상태를 반영합니다.' +
+    (r.interiorMinimum ? ' 게임에서는 기준 면적보다 작은 매장에도 예시 금액을 최저 공사비로 적용합니다.' : '') : '';
+  $('hqFitBasis').hidden = !canScale;
+  const bond = $('hqBond');
+  bond.parentElement.hidden = !r.bondRange;
+  if (r.bondRange && bond.dataset.row !== r.id) {
+    bond.innerHTML = r.bondRange.map(v => `<option value="${v}">${won(v)}</option>`).join('');
+    bond.dataset.row = r.id;
+  }
+  if (r.bondRange) bond.value = String(t.bond);
+  $('hqNumbers').innerHTML = row('가맹비 등 · 보증금 포함', won(HQ.total(t) - t.initial)) +
+    row('시설·인테리어', won(q.fitout)) +
+    (t.initial ? row('초도 상품 선급금', won(t.initial)) : '') + row('개업비 합계 · 임대차 등 포함', won(q.total));
+  $('hqTerms').textContent = (r.promotion ? '한시적 면제 적용 예시 · ' : '') + (t.modified ? '수치 변경 적용 · ' : '') + hqSchedule(t);
+  $('hqLimits').textContent = [
+    t.interior != null ? `공사비 환산(가정) · ${won(t.interior)} × ${c.area}㎡ ÷ ${t.interiorSqm}㎡ × 등급 배수 ${ECON.biz2.interior.grades[c.interior || 'mid'].mult}. 매물 상태에 따라 달라집니다.` :
+      '시설비는 설정한 면적·등급으로 계산합니다. 공개 공사비를 더하지 않습니다.',
+    t.initial ? '초도 상품은 개점일에 입고하며 다시 결제하지 않습니다.' :
+      '초도비는 별도로 더하지 않습니다. 재료는 실제 발주 때 지출합니다.',
+    '지정품 단가와 구매 의무는 별도로 계산하지 않습니다. 가맹비 등은 창업 시 납부하며 월 정액은 개점월부터 전액 반영합니다. 계약이행보증금은 폐업·양도 시 미지급액과 함께 정산합니다.',
+    '브랜드별 메뉴·가격 제한은 적용하지 않습니다. 월 로열티와 부대비는 첫 매장만 계산합니다.',
+    t.kind === 'share' ? '월 결제액으로 계산하고 다음 달에 납부합니다.' : '',
+    (r.timing === 'unknown' && t.amount || r.fixed && !r.fixedDue) ? '일자가 없는 월 비용은 말일에 납부합니다.' : '',
+    t.waive ? '검수한 납품액(배송비 제외)이 월 ' + won(t.waive) + ' 이상이면 로열티를 면제합니다.' : '',
+    t.days ? '교육 ' + t.days + '일은 개업 준비와 병행합니다.' : '미확정 교육 기간은 개점 제한에 넣지 않습니다.'
+  ].filter(Boolean).join(' ');
+  hqMonthly(c, q);
+}
+
 const realCfg = () => ECON.realism;
 // 「수치」 화면의 항목 가운데 path가 있는 것은 자료 파일의 다른 자리(예: realism.group.stayX)에 있는 값을 가리킨다.
 // 기본값은 그 자리의 값(× div)이다. 화면에서 고친 값(OVR)은 min~max 안으로 맞춘 뒤 그 자리에 다시 적어, 그 값을 읽는 계산이 그대로 따라온다.
 const figNum = x => +x.toPrecision(12), figUse = (f, v) => Math.min(f.max ?? Infinity, Math.max(f.min ?? -Infinity, f.int ? Math.round(v) : v));
 function realSync() {
+  // Keep the published values separate from changes in 수치·출처.
+  if (!hqSources) hqSources = Object.values(ECON.franchiseCases).map(r => ({...r}));
   for (const [k, f] of Object.entries(ECON.figures)) {
     if (!f.path) continue;
     const keys = f.path.split('.'), last = keys.pop(), o = keys.reduce((x, key) => x && x[key], ECON);
@@ -8261,8 +8523,8 @@ function realState() {
 }
 const realAR = () => realState().receivable.reduce((a,x)=>a+x.amount,0);
 const realDepositTotal = () => realState().bookings.reduce((a,b)=>a+(b.deposit||0),0) + Object.values(realState().prepaid).reduce((a,v)=>a+v,0) + ((S.rp && S.rp.cases)||[]).filter(c=>c.k==='resv').reduce((a,c)=>a+(c.dep||0),0);
-function realClearBalances() { if (S.facilityPlan) S.facilityPlan.jobs = {}; const R=realState(); R.receivable=[];R.bookings=[];R.prepaid={}; if(S.rp) S.rp.cases=S.rp.cases.filter(c=>c.k!=='resv'); }
-function realExitRows(rows) { const refund=shopFacilities.refundTotal(); if(refund) rows.push(['편의시설 계약 정산 환불', refund]); const ar=realAR(), dep=realDepositTotal(); if(ar) rows.push(['정산 예정 카드·배달대금 회수',ar,'청산 시 전액 회수 가정']); if(dep) rows.push(['미이행 예약·선수금 반환',-dep,'미이행 금액 전액 반환 가정']); }
+function realClearBalances() { if (S.facilityPlan) S.facilityPlan.jobs = {}; if (hqAccount()) HQ.close(S.hq); const R=realState(); R.receivable=[];R.bookings=[];R.prepaid={}; if(S.rp) S.rp.cases=S.rp.cases.filter(c=>c.k!=='resv'); }
+function realExitRows(rows) { const refund=shopFacilities.refundTotal(); if(refund) rows.push(['편의시설 계약 정산 환불', refund]); hqExit(rows); const ar=realAR(), dep=realDepositTotal(); if(ar) rows.push(['정산 예정 카드·배달대금 회수',ar,'청산 시 전액 회수 가정']); if(dep) rows.push(['미이행 예약·선수금 반환',-dep,'미이행 금액 전액 반환 가정']); }
 function realCredit(revenue, fee, channel) {
   const R=realState(), share=pct('op.cardShare'), C=realCfg().settlement, split=REAL.paymentSplit(revenue,fee,share,channel==='delivery');
   const delay=channel==='delivery'?C.deliveryBusinessDays:C.cardBusinessDays;
@@ -8277,7 +8539,7 @@ function plannedGroups(){
   return realState().bookings.concat((S.rp?.cases||[]).filter(c=>c.k==='resv')
     .map(c=>({day:c.end,hour:realGroupHour(),stay:realGroupStay(realGroupHour(),c.n),label:'단체 예약 · 방문 전',n:c.n,quote:c.M,deposit:c.dep})));
 }
-function realOrderNeed(cover,est,sp=1){const extra=plannedGroups().filter(b=>b.day>=S.day&&b.day<=S.day+cover).reduce((a,b)=>a+realBookingNeed(b),0);return Math.max(0,cover*est*sp+extra-S.stock-transit());}
+function realOrderNeed(cover,est,sp=1){const extra=plannedGroups().filter(b=>b.day>=S.day&&b.day<=S.day+cover).reduce((a,b)=>a+realBookingNeed(b),0);return Math.max(0,cover*est*sp+extra-S.stock-transit()-hqIncoming());}
 function realOrderAmount(need,k){return need>0?Math.max(10000,Math.round(need*k/10000)*10000):0;}
 function realPerCost(ms) { return ms.on.reduce((s,m)=>s+wt(m)*mcost(m),0)/ms.P*ms.k; }
 // 예약 한 건이 쓰는 재료비. 견적이 평소 객단가보다 높으면 그 배수만큼 재료도 더 쓴다. 따로 정한 원가(cost)가 있으면 그 값을 쓴다.
@@ -8288,7 +8550,7 @@ function realBookingNeed(b,ms=menuStats()) { return b.n>0 ? realBookingCost(b,ms
 function realPostSale(rev,cogs,paid=0) {
   const due=rev-Math.min(rev,paid), ex=rpEx(), card=due*pct('op.cardShare')*cardRate(S.potential*12);
   realCredit(due,card,'card');
-  S.stock=Math.max(0,S.stock-cogs);S.dayCogs=(S.dayCogs||0)+cogs;S.acc.revenue+=rev*ex;S.acc.cogs+=cogs*ex;S.acc.card+=card;
+  S.stock=Math.max(0,S.stock-cogs);S.dayCogs=(S.dayCogs||0)+cogs;hqSale(rev);S.acc.revenue+=rev*ex;S.acc.cogs+=cogs*ex;S.acc.card+=card;
   if(S.cfg.biz==='simple'){S.simpleSales+=rev;S.simplePurch+=cogs;}else{S.vatOut+=rev-rev*ex;S.vatIn+=cogs-cogs*ex;}
   return card;
 }
@@ -8710,6 +8972,7 @@ function groupWarning(list,target){
 function dueBudget(day,cash){
   const date=dateOf(day), dd=date.getDate(), mm=date.getMonth()+1, items=[], add=(name,v)=>{if(v)items.push([name,v])};
   shopFacilities.budget(day, add);
+  if (hqAccount() && S.openDay != null) add('가맹 비용', HQ.forecast(S.hq, hqPeriod(date), dd));
   if(dd===1){
     const q=operating(date,day), p=loanPayment(S.loan);
     const loans=(S.loans||[]).filter(l=>l.balance>0).reduce((sum,l)=>{const d=nextExtraLoan(l);return sum+d.it+d.pr;},0);
@@ -9316,7 +9579,7 @@ function webReady() {
   delete window.ssimInstallUpdate;
 }
 
-fetch('data/economy.json?v=d69923a2375d6064f943', {integrity:'sha256-lZCrm4//zI+zL4A9vGCEVAPt/YIde6IiU+Vket72V9M='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=198e087a8b3014aaff4c', {integrity:'sha256-2yH3BPPgsXUmZ+z9qyPq1tdc+UMEqLIjQnU1eDIemb4='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
