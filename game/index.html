@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="game-build" content="da6f691bf5077d212e01">
+<meta name="game-build" content="79606aef1838c19af66e">
 <title>창업 시뮬레이터</title>
-<meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점 10개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
+<meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점·강아지 카페 11개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -342,7 +342,7 @@ body.in-game #panel>*{flex-shrink:0}
 .st-sign span{font-size:12px;font-weight:700;letter-spacing:2px}.st-sign h2.startup-title{margin:2px 0 0;font-size:clamp(44px,7.5vw,84px);line-height:1.1;letter-spacing:-2px;color:#fff6e6;text-shadow:0 4px 0 #5c3a22}.st-sign p{margin:4px 0 0;font-size:13px;color:#f8e6cf}
 .st-menu{position:absolute;z-index:2;left:4%;bottom:9%;width:min(270px,62%);display:flex;flex-direction:column;gap:7px;padding:9px;border-radius:18px;background:#f3dfc2;border:1px solid #d9bf9a;box-shadow:0 5px 0 rgba(80,50,25,.3)}
 .st-btn{display:flex;align-items:center;gap:10px;min-height:52px;padding:7px 14px;border:1px solid #e4cfb2;border-radius:13px;background:#fffaf2;color:var(--text);font-weight:800;font-size:15px;text-align:left;box-shadow:0 2px 0 rgba(120,80,40,.14);cursor:pointer}.st-btn:hover{filter:brightness(1.03)}.st-btn:active{transform:translateY(1px)}
-.st-btn.primary{min-height:60px;font-size:17px;background:linear-gradient(#f49a43,#e07a2b);color:#fff;border-color:#c5651b}.st-btn i{flex:none;display:block;width:34px;height:34px}.st-btn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st-btn small{display:block;font-size:11px;font-weight:600;opacity:.85}
+.st-btn.primary{min-height:60px;font-size:17px;background:linear-gradient(#f49a43,#e07a2b);color:#fff;border-color:#c5651b}.st-btn i{flex:none;display:block;width:34px;height:34px}.st-btn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st-btn small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:600;opacity:.85}.st-btn small.st-acct{display:inline}
 .st-foot{position:absolute;z-index:2;right:3%;bottom:4%;padding:6px 13px;border-radius:999px;background:#fffaf2;border:1px solid #e4cfb2;font-size:11px;color:var(--text-secondary)}
 .st-card{position:absolute;z-index:3;right:4%;top:24%;bottom:14%;width:min(560px,92%);overflow:auto;padding:14px 16px;border-radius:16px;background:var(--surface);border:1px solid var(--border);box-shadow:0 8px 24px rgba(60,38,20,.3)}.st-card .section-title{margin-top:0}
 .st-lot text{font-weight:800;fill:#5a3a22}.st-v1.off,.st-v2.on{display:none}.st-pulse{animation:stPulse 1.8s ease-in-out infinite}@keyframes stPulse{0%,100%{opacity:.25}50%{opacity:.8}}
@@ -1062,6 +1062,9 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 .button.hq-entry{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;text-align:left;gap:6px 12px;width:100%;padding:12px 14px;margin:6px 0 12px;height:auto;white-space:normal;background:#fff4e5;color:#6c350e;border:1px solid #dba768;font-size:16px;line-height:1.5}
 .button.hq-entry small{display:block;font-size:14px;color:#714a2e;font-weight:550}
 .button.hq-entry strong{font-size:15px}
+.hq-card.ops-review{margin:8px 0 14px;font-size:15px;line-height:1.6}
+.ops-review .hq-grid{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+.ops-review summary{color:#763a13}
 .hq-advice.sheet-card{width:min(640px,100%);min-width:0;color:#392718}
 .hq-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px}
 .hq-body .hq-card{font-size:15px;line-height:1.6}
@@ -1585,7 +1588,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 })();
 
 </script>
-<script src="realism-core.js?v=da6f691bf5077d212e01" integrity="sha256-k5jt+XEvVulPyh31jOYqccFgn5Li8jFDJBMKoBeTuwE="></script>
-<script src="app.js?v=da6f691bf5077d212e01" integrity="sha256-TeF3dQ2LKhOmjZlXharCfGw5xmB45Ahxud9SYDga9JE="></script>
+<script src="realism-core.js?v=79606aef1838c19af66e" integrity="sha256-nOfGKncRi/UU6m5JibGlNCGAskAS5MpmzJLqLNIiwvA="></script>
+<script src="app.js?v=79606aef1838c19af66e" integrity="sha256-LJHgv0PcD/ZcKzEMXScNlVtkIoL2/uT2ViXqDoBb8Uc="></script>
 </body>
 </html>

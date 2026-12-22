@@ -375,5 +375,21 @@
     return { terms, total, fee, percent, dueDay, fixedDay, deferred, create, sale, delivery, pay, forecast, outstanding, value, close };
   }
 
-  return { franchise: franchiseLedger(), shiftStory, paired, calendar, calendarLevel, trialLevels, trial, policies, loanSchedule, dueBusinessDay, paymentSplit, addReceivable, settle, groupFit, groupStayHours, groupShare, portionMultiple, meanOverWait, customerExperience, demandFactor, rivalWeek };
+  // 포장은 좌석을 쓰지 않는다. 포장·매장 수요를 나눠 더할 때 생기는 오차를 피해 총수요를 직접 한도로 쓴다.
+  function serviceSlots(available,capacity,seatCapacity,takeout) {
+    return Math.floor(Math.min(available,capacity,seatCapacity+available*takeout));
+  }
+
+  // 실제 시간 처리식과 같은 조리·좌석 한도와 다음 시간까지 남을 수 있는 인원을 사용한다.
+  function servicePressure({available,capacity,staffCount,seatCapacity,takeout,patience,closing,soldOut,hour}) {
+    const seats=seatCapacity+available*takeout;
+    const slots=serviceSlots(available,capacity,seatCapacity,takeout);
+    const queue=closing || soldOut ? 0 : Math.floor(capacity*patience/60);
+    const excess=soldOut ? 0 : Math.max(0,available-slots-queue);
+    const reason=soldOut?'supply':capacity<=0&&!staffCount?'staff':seats<capacity?'seat':'kitchen';
+    const load=slots+queue ? Math.round(available*100/(slots+queue)) : null;
+    return {hour,slots,queue,excess,reason,load};
+  }
+
+  return { serviceSlots, servicePressure, franchise: franchiseLedger(), shiftStory, paired, calendar, calendarLevel, trialLevels, trial, policies, loanSchedule, dueBusinessDay, paymentSplit, addReceivable, settle, groupFit, groupStayHours, groupShare, portionMultiple, meanOverWait, customerExperience, demandFactor, rivalWeek };
 });
