@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="game-build" content="d69923a2375d6064f943">
+<meta name="game-build" content="198e087a8b3014aaff4c">
 <title>창업 시뮬레이터</title>
 <meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점 10개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1055,6 +1055,35 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 
 </style>
 <style>
+#hqChoice{margin-bottom:16px}
+#hqChoice [hidden]{display:none!important}
+.hq-card{min-width:0;background:#fffbf5;border:1px solid #ddc6a6;border-radius:14px;color:#422e1c;padding:16px;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.hq-card p,.hq-card dl{margin:8px 0}
+.hq-card #hqSource,.hq-card small,.hq-card #hqLimits{font-size:13px;color:#69513d}
+.hq-card .hq-disclaimer{border-left:3px solid #a75820;padding:3px 9px;font-weight:600}
+.hq-card strong,.hq-card .form-label,.hq-card #hqDue{font-size:16px;font-weight:750}
+.hq-card select,.hq-card input[type=number]{min-width:0;width:100%;min-height:44px;font:inherit;color:inherit;background:#fff;border:1px solid #ba9979;border-radius:8px;padding:7px;box-sizing:border-box}
+.hq-card #hqModel{border-top:1px solid #ddc6a6;padding-top:12px}
+.hq-card label,.hq-card summary,.hq-card .link{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:650;cursor:pointer}
+.hq-card summary{display:list-item;line-height:44px}
+.hq-card input[type=checkbox]{width:20px;height:20px;accent-color:#914214;flex:none}
+#hqContract label{flex-direction:row;justify-content:flex-start;text-align:left;font-size:14px;line-height:1.45;margin:0}
+#hqContract .form-label{min-height:0;margin-bottom:8px;font-size:16px}
+#hqContract input[type=checkbox]{margin:0}
+#hqContract label:has(#hqBond){flex-wrap:wrap}
+#hqContract [id]{scroll-margin-block:92px}
+#hqContract summary{font-size:14px}
+#hqModel{margin-top:3px}
+#hqModel strong{font-weight:750}
+.hq-card .hq-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:5px 10px}
+.hq-grid dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.hq-month{display:grid;padding:12px;border-radius:10px;background:#f6e9d7;gap:5px}
+.hq-month label{min-height:0}
+.hq-month span{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+#hqReadOnly{color:#922e1b;font-weight:700}
+@media(max-width:480px){.hq-card{padding:12px}.hq-card select,.hq-card input[type=number]{font-size:16px}.hq-grid dd{max-width:130px}.hq-card .hq-grid{column-gap:6px}}
+</style>
+<style>
 .fp-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));align-items:start;gap:12px}
 .fp-summary{padding:11px 14px;border:1px solid #d9c7ab;border-radius:12px;background:#fff9ef;font-size:14px;line-height:1.6;color:#654327}
 .fp-grid .fp-card{position:relative;min-width:0;min-height:228px;box-sizing:border-box;padding:15px;gap:6px;overflow-wrap:anywhere}
@@ -1125,6 +1154,38 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
           <div class="form-section-heading"><span class="form-step">01</span><h3>입지 · 업종 · 규모</h3></div>
           <div class="form-grid"><div class="form-field"><label class="form-label" for="industry">업종</label><div class="input-group"><select id="industry"></select></div></div><div class="form-field" style="grid-column:1/-1"><div id="indInfo"></div></div><div class="form-field"><label class="form-label" for="location">입지</label><div class="input-group"><select id="location"></select></div></div><div class="form-field"><label class="form-label" for="area">전용면적</label><div class="input-group"><input id="area" type="number" min="10" max="500" step="1" value="50"><span class="input-suffix">㎡</span></div><p class="field-help" id="areaHint"></p></div><div class="form-field full"><span class="form-label">계약 방식</span><div class="segmented" id="tenure"><button type="button" data-v="monthly" aria-pressed="true">보증금 + 월세</button><button type="button" data-v="jeonse" aria-pressed="false">전세</button><button type="button" data-v="buy" aria-pressed="false">매매 (구입)</button></div></div></div>
           <p class="location-preview" id="locHint"></p>
+          <div class="form-grid" id="hqChoice">
+            <div class="form-field full"><span class="form-label">운영 형태</span><div class="segmented" id="shopType"><button type="button" data-v="indep" aria-pressed="true">개인 가게</button><button type="button" data-v="franchise" aria-pressed="false">프랜차이즈 가맹</button></div></div>
+            <section id="hqContract" class="form-field full hq-card" hidden>
+              <label class="form-label" for="hqCase">가맹 조건 · 공개 자료</label>
+              <select id="hqCase"></select>
+              <p id="hqSource"></p>
+              <p class="hq-disclaimer">각 가맹본부와 공식 제휴 관계가 없습니다. 가게와 사건은 가상이며 실제 성과를 예측하거나 보장하지 않습니다.</p>
+              <dl id="hqPublic" class="hq-grid"></dl>
+              <p id="hqRequired"></p>
+              <details id="hqProof"><summary>비용 범위와 출처</summary><div id="hqProofText"></div></details>
+              <p id="hqReadOnly" role="status" hidden></p>
+              <div id="hqModel" hidden>
+                <strong>게임 계산 · 선택한 조건</strong>
+                <p id="hqCross"></p>
+                <label hidden><input type="checkbox" id="hqNet">부가세 제외 매출 기준으로 계산 (가정)</label>
+                <label hidden><input type="checkbox" id="hqDirect"><span><span id="hqDirectItem"></span> 자체 조달 조건 적용</span></label>
+                <label hidden>계약이행보증금<select id="hqBond"></select></label>
+                <label hidden><input type="checkbox" id="hqUseInterior">공개 인테리어 예시로 시설비 환산</label>
+                <small id="hqFitBasis" hidden></small>
+                <dl id="hqNumbers" class="hq-grid"></dl>
+                <p id="hqTerms"></p>
+                <div class="hq-month">
+                  <label for="hqGross">월 결제액 가정 (만원)</label>
+                  <input id="hqGross" type="number" min="0" step="any" inputmode="decimal">
+                  <small>빈칸은 설정한 점포의 월매출 기준입니다.</small>
+                  <span>월 본사 비용 <b id="hqDue" aria-live="polite"></b></span>
+                  <small id="hqSplit"></small>
+                </div>
+                <details><summary>계산 기준과 제외 항목</summary><p id="hqLimits"></p></details>
+              </div>
+            </section>
+          </div>
         </div>
         <div class="form-section">
           <div class="form-section-heading"><span class="form-step">02</span><h3>창업 자금: 보유 현금과 대출</h3></div>
@@ -1144,7 +1205,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
         </div>
         <div class="form-section">
           <div class="form-section-heading"><span class="form-step">04</span><h3>그 밖의 설정</h3></div>
-          <div class="form-grid"><div class="form-field"><label class="form-label" for="storeName">가게 이름</label><div class="input-group"><input id="storeName" value="우리 가게" maxlength="12"></div></div><div class="form-field full"><span class="form-label">사업자 유형</span><div class="segmented" id="bizType"><button type="button" data-v="general" aria-pressed="true">개인 일반과세</button><button type="button" data-v="simple" aria-pressed="false">개인 간이과세</button><button type="button" data-v="corp" aria-pressed="false">법인</button></div><p class="field-help" id="bizHint"></p></div><div class="form-field full"><span class="form-label">난이도</span><div class="segmented" id="diff"><button type="button" data-v="easy" aria-pressed="false">쉬움 (손님 2배)</button><button type="button" data-v="normal" aria-pressed="false">보통 (손님 1.5배)</button><button type="button" data-v="real" aria-pressed="true">현실 (통계 수치 그대로 · 업적 보상 없음)</button></div></div><div class="form-field full"><span class="form-label">사건 빈도</span><div class="segmented" id="evMode"><button type="button" data-v="real" aria-pressed="true">현실 (통계 빈도)</button><button type="button" data-v="many" aria-pressed="false">사건 많음 (체험용)</button></div><p class="field-help">현실: 화재·절도·식중독 등 사고가 실제 통계 빈도로 발생합니다 (예: 음식점 신고 화재 연 0.3% 수준). 사건 많음: 여러 사건을 짧은 기간에 체험하도록 빈도를 크게 높입니다. 사건별 수치와 근거는 「수치·출처」 탭에 표시합니다.</p></div><div class="form-field full"><span class="form-label">사장 근무 방식</span><div class="segmented" id="ownerWork"><button type="button" data-v="manage" aria-pressed="true">경영 전담</button><button type="button" data-v="shift" aria-pressed="false">직접 근무 허용</button></div><p class="field-help" id="ownerWorkHint"></p></div><div class="form-field full"><span class="form-label">수치 표시 방식</span><div class="segmented" id="numMode"><button type="button" data-v="show" aria-pressed="true">수치 표시</button><button type="button" data-v="observe" aria-pressed="false">관찰 모드</button></div><p class="field-help">수치 표시: 직원, 손님, 경쟁 매장의 상태를 수치로 표시합니다. 관찰 모드: 직원의 기분·스트레스·피로·숙련·충성도, 손님의 호감, 경쟁 매장의 점수를 수치 대신 낮음·보통·높음이나 관찰 내용으로 표시합니다. 컨설턴트 추천과 직원의 신뢰·친밀감은 두 방식 모두 표시합니다. 창업 후에는 바꿀 수 없습니다.</p></div><div class="form-field full"><label class="form-label" for="scenario">상황 (시나리오)</label><div class="input-group"><select id="scenario"></select></div></div><div class="form-field full"><span class="form-label">인테리어 등급</span><div class="segmented" id="interior"><button type="button" data-v="basic" aria-pressed="false">기본 (0.7배 · 공사 7일)</button><button type="button" data-v="mid" aria-pressed="true">중급 (공사 14일)</button><button type="button" data-v="premium" aria-pressed="false">고급 (1.55배 · 공사 21일)</button></div></div><div class="form-field full"><span class="form-label">운영 형태</span><div class="segmented" id="shopType"><button type="button" data-v="indep" aria-pressed="true">개인 가게</button><button type="button" data-v="franchise" aria-pressed="false">프랜차이즈 가맹 (손님 많음 · 본사에 6.4% · 가격 ±10%)</button></div></div></div>
+          <div class="form-grid"><div class="form-field"><label class="form-label" for="storeName">가게 이름</label><div class="input-group"><input id="storeName" value="우리 가게" maxlength="12"></div></div><div class="form-field full"><span class="form-label">사업자 유형</span><div class="segmented" id="bizType"><button type="button" data-v="general" aria-pressed="true">개인 일반과세</button><button type="button" data-v="simple" aria-pressed="false">개인 간이과세</button><button type="button" data-v="corp" aria-pressed="false">법인</button></div><p class="field-help" id="bizHint"></p></div><div class="form-field full"><span class="form-label">난이도</span><div class="segmented" id="diff"><button type="button" data-v="easy" aria-pressed="false">쉬움 (손님 2배)</button><button type="button" data-v="normal" aria-pressed="false">보통 (손님 1.5배)</button><button type="button" data-v="real" aria-pressed="true">현실 (통계 수치 그대로 · 업적 보상 없음)</button></div></div><div class="form-field full"><span class="form-label">사건 빈도</span><div class="segmented" id="evMode"><button type="button" data-v="real" aria-pressed="true">현실 (통계 빈도)</button><button type="button" data-v="many" aria-pressed="false">사건 많음 (체험용)</button></div><p class="field-help">현실: 화재·절도·식중독 등 사고가 실제 통계 빈도로 발생합니다 (예: 음식점 신고 화재 연 0.3% 수준). 사건 많음: 여러 사건을 짧은 기간에 체험하도록 빈도를 크게 높입니다. 사건별 수치와 근거는 「수치·출처」 탭에 표시합니다.</p></div><div class="form-field full"><span class="form-label">사장 근무 방식</span><div class="segmented" id="ownerWork"><button type="button" data-v="manage" aria-pressed="true">경영 전담</button><button type="button" data-v="shift" aria-pressed="false">직접 근무 허용</button></div><p class="field-help" id="ownerWorkHint"></p></div><div class="form-field full"><span class="form-label">수치 표시 방식</span><div class="segmented" id="numMode"><button type="button" data-v="show" aria-pressed="true">수치 표시</button><button type="button" data-v="observe" aria-pressed="false">관찰 모드</button></div><p class="field-help">수치 표시: 직원, 손님, 경쟁 매장의 상태를 수치로 표시합니다. 관찰 모드: 직원의 기분·스트레스·피로·숙련·충성도, 손님의 호감, 경쟁 매장의 점수를 수치 대신 낮음·보통·높음이나 관찰 내용으로 표시합니다. 컨설턴트 추천과 직원의 신뢰·친밀감은 두 방식 모두 표시합니다. 창업 후에는 바꿀 수 없습니다.</p></div><div class="form-field full"><label class="form-label" for="scenario">상황 (시나리오)</label><div class="input-group"><select id="scenario"></select></div></div><div class="form-field full"><span class="form-label">인테리어 등급</span><div class="segmented" id="interior"><button type="button" data-v="basic" aria-pressed="false">기본 (0.7배 · 공사 7일)</button><button type="button" data-v="mid" aria-pressed="true">중급 (공사 14일)</button><button type="button" data-v="premium" aria-pressed="false">고급 (1.55배 · 공사 21일)</button></div></div></div>
         </div>
       </form>
     </section>
@@ -1509,7 +1570,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 })();
 
 </script>
-<script src="realism-core.js?v=d69923a2375d6064f943" integrity="sha256-ZUUKViS4dKNFc1APZZviCj+5u3V1llmi72WEq+Uw81M="></script>
-<script src="app.js?v=d69923a2375d6064f943" integrity="sha256-6XoX+KDop/fRw2tQwsXlOkjJoUn4tPokHVKyM+B5y8o="></script>
+<script src="realism-core.js?v=198e087a8b3014aaff4c" integrity="sha256-k5jt+XEvVulPyh31jOYqccFgn5Li8jFDJBMKoBeTuwE="></script>
+<script src="app.js?v=198e087a8b3014aaff4c" integrity="sha256-Pp5KXyjU6RrdDqAKWxNgb1MDXuaFccFcFAIoUhzUrLg="></script>
 </body>
 </html>
