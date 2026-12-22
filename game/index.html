@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="game-build" content="2b7ea5dc436c2e546044">
+<meta name="game-build" content="d69923a2375d6064f943">
 <title>창업 시뮬레이터</title>
 <meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점 10개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -355,6 +355,8 @@ button.st-pill{cursor:pointer;font-weight:700;font-size:12px;color:#4a3527;backg
 #setupForm .form-section.st-off{display:none}#setupForm .form-section.st-on{padding-bottom:0;margin-bottom:0;border-bottom:0}#setupForm .form-section.st-on>.form-section-heading{display:none}
 .st-step{display:flex;gap:8px;justify-content:space-between;margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}.st-step .button{min-height:42px}
 @media (max-width:1000px){.st-layout{grid-template-columns:minmax(0,1fr)}.st-nav{position:static;flex-direction:row;overflow-x:auto}.st-nav button{flex:none;width:auto}.st-bar{margin:0 -15px}}
+/* v2.1: 720px 이하에서는 본문 좌우 여백이 12px이다. 위의 -15px을 그대로 쓰면 설정 화면이 가로로 3px 넘친다 */
+@media (max-width:720px){.st-bar{margin:0 -12px}}
 @media (max-width:720px){.st-title{min-height:calc(100dvh - 120px)}.st-sign{top:6%;padding:8px 22px 12px;white-space:normal;width:86%}.st-sign p{font-size:11px}.st-menu{left:50%;transform:translateX(-50%);bottom:11%;width:min(300px,88%)}.st-foot{left:50%;right:auto;transform:translateX(-50%);bottom:2.5%;white-space:nowrap;font-size:10px}.st-card{left:4%;right:4%;width:auto;top:20%}.st-title::after{background:linear-gradient(0deg,rgba(60,38,20,.45),rgba(60,38,20,0) 55%),linear-gradient(180deg,rgba(255,244,224,.5),rgba(255,244,224,0) 30%)}.st-pill small{display:none}}
 @media (max-width:720px){.st-v1.on,.st-v2.off{display:none}.st-v1.off,.st-v2.on{display:inline}}
 @media (max-height:520px) and (orientation:landscape){.st-title{min-height:calc(100dvh - 96px)}.st-sign{left:auto;right:4%;transform:none;top:14%;padding:6px 24px 10px;width:auto;white-space:nowrap}.st-sign h2.startup-title{font-size:42px}.st-sign p{display:none}.st-menu{left:3%;top:7%;bottom:auto;transform:none;width:230px;gap:5px;padding:7px}.st-btn{min-height:40px;font-size:13px}.st-btn.primary{min-height:46px;font-size:15px}.st-foot{left:auto;right:3%;transform:none;bottom:5%}.st-card{top:6%;bottom:6%}}
@@ -831,6 +833,13 @@ body.brief #panel .iv-box p.small:not(.open){display:block;overflow:visible;-web
 .rh-link{padding:0;border:0;background:none;color:#1848a0;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;min-height:28px}
 .rh-pick{min-height:32px;padding:4px 10px;font-size:12.5px}
 .rh-how{margin-top:16px;border:1px solid #eedcc2;border-radius:10px;padding:10px 14px;background:#fff}.rh-how summary{font-weight:700;font-size:13.5px;cursor:pointer}.rh-how ul{margin:8px 0 0;padding-left:18px;line-height:1.65}
+.rh-tabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:2px solid #eedcc2}
+.rh-tabs button{min-height:40px;margin-bottom:-2px;padding:7px 16px;border:2px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;background:none;color:#5a3d28;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.rh-tabs button[aria-selected=true]{background:#fffaf2;border-color:#eedcc2;border-bottom:2px solid #fffaf2;color:#8f4204}
+.rh-seed{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#5a3d28}.rh-seed input{width:128px;min-height:34px;padding:5px 8px;border:1px solid #dcc4a2;border-radius:8px;background:#fff;color:#22160d;font:inherit;font-size:13px}
+.rh-ref{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#fff;border:1px solid #eedcc2;font-size:13.5px;line-height:1.6;color:#3f2b1e}.rh-ref small{font-size:12px;color:#5e4a3c}
+.rh-export{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.rh-sheet .v2-compare{color:#22160d}
 .rh-btn{display:block;width:100%;margin-top:10px;min-height:46px;font-size:14.5px;font-weight:700;background:#fff;border:2px solid #8f4204;color:#7d3a03}
 .pm-stat{margin:0 0 4px}.pm-f{margin:0;padding:0;list-style:none;counter-reset:pmf}.pm-f li{counter-increment:pmf;margin:0 0 8px;padding:10px 12px;border:1px solid #eedcc2;border-radius:10px;background:#fff}
 .pm-f li.top{border-color:#c9584b;background:#fdf0ed}.pm-fh{display:flex;justify-content:space-between;gap:10px;font-size:14px}.pm-fh b::before{content:counter(pmf) ". "}.pm-fh span{font-weight:700;color:#90251b;white-space:nowrap}
@@ -867,18 +876,13 @@ b,strong{font-weight:800}
 body{word-break:keep-all;overflow-wrap:anywhere}
 .cs0-head{align-items:flex-start}
 .real-card{border:1px solid var(--border);border-radius:12px;padding:13px;margin:0 0 14px;background:var(--surface);overflow-wrap:anywhere}.real-card .section-title{margin-top:0}.real-card details summary{cursor:pointer}.real-card .stat-row{margin-bottom:8px}@media(max-width:600px){.real-card{padding:10px}.real-card .stat-row{display:flex;flex-wrap:wrap}.real-card .stat-row>div{min-width:100px;flex:1}}
-/* Reality v2 / mint awning and order slips */
-:root{--v-ink:#39291e;--v-forest:#165948;--v-paper:#fffaf0;--v-rust:#ae4926;--v-line:#e1d0b9}
+/* Reality v2 화면. v2.1: 초록 톤을 기존 갈색·주황 톤으로 통일하고, 첫 화면 간판은 원래 간판 그림(st_sign)을 그대로 쓴다. */
+:root{--v-ink:#39291e;--v-wood:#84563a;--v-paper:#fffaf0;--v-rust:#ae4926;--v-line:#e1d0b9}
 #stTitle{border:2px solid #64432e;min-height:max(625px,calc(100dvh - 146px));isolation:isolate}
 #stTitle::after{background:linear-gradient(0deg,#44230969,transparent 48%,#ffffff08)}
-#stTitle .st-sign{background:#155544;border-color:#123b30;color:#fff7df;padding:15px 38px 17px;box-shadow:0 5px 0 #112f26,0 13px 18px #18322633,inset 0 0 0 3px #e6bc794a;white-space:normal;width:max-content;max-width:94%}
-#stTitle .st-sign:before{background:repeating-linear-gradient(90deg,#e57d40 0 26px,#fff4da 26px 52px);height:16px;border-radius:8px 8px 3px 3px}
-#stTitle .st-sign span{color:#ffe5a2;letter-spacing:.16em}
-#stTitle .st-sign p{color:#fff9e7;font-size:13px;margin:4px 0 0}
-#stTitle .st-sign h2{color:#fffae9;font-size:clamp(31px,4vw,56px);line-height:1.28;letter-spacing:-.055em;text-shadow:0 3px 0 #0e392f}
 #stTitle .st-menu{left:4%;bottom:8%;border-color:#674937;background:#fff5df;width:min(308px,40%);box-shadow:0 5px #63432e,0 12px 28px #5a361950}
 #stTitle .st-btn{transition:transform .15s;border:1px solid #ead8ba;background:#fffbf0}
-#stTitle .st-btn.primary{background:#1b624f;border-color:#114d3e;color:#fffbea;box-shadow:0 3px 0 #123c32}
+#stTitle .st-btn.primary{background:linear-gradient(#f49a43,#e07a2b);border-color:#c5651b;color:#fff;box-shadow:0 3px 0 #a9541a}
 #stTitle .st-btn:hover{transform:translateY(-2px)}
 #stTitle .st-foot{font-size:11px}
 #v2Post{position:absolute;right:4%;bottom:12%;width:min(342px,44%);z-index:2}
@@ -894,18 +898,18 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .v2-start{justify-content:space-between;background:#be5025;padding:11px 15px;color:#fff9df;border-radius:10px;font-size:15px;margin-top:12px}
 .v2-start span{font-size:13px;color:#fff1ac}
 #v2Bar,.v2-dialog{color:var(--v-ink);word-break:keep-all;overflow-wrap:anywhere;text-align:left}
-#v2Bar{border-radius:16px;border:1px solid #b7cbb5;background:linear-gradient(110deg,#ebf3e6,#fffaf0);padding:10px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;box-shadow:0 2px 0 #325b4329}
-#v2Bar:empty,.v2-trend:empty{display:none}
+#v2Bar{border-radius:16px;border:1px solid #e4cfb2;background:linear-gradient(110deg,#fdebd3,#fffaf0);padding:10px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;box-shadow:0 2px 0 #7850281f}
+#v2Bar:empty{display:none}
 .v2-flex{line-height:1.45;min-width:0}
-.v2-flex small{font-size:12px;color:#28624f}
+.v2-flex small{font-size:12px;color:#7a4a2a}
 .v2-flex b{font-size:15px;letter-spacing:-.03em}
 .v2-tail,.v2-check{gap:7px;flex-wrap:wrap}
 .v2-btn,.v2-x,.v2-chapters button{border:1px solid var(--v-line);border-radius:10px;padding:9px 12px;background:#fffef7;font-weight:750;font-size:13px;line-height:1.45;box-shadow:0 2px 0 #896c4821}
-.v2-btn.hot,.v2-chapters button[aria-pressed=true]{background:var(--v-forest);color:#fff8df;border-color:#134738}
-.v2-btn:hover,.v2-choice:hover,button.v2-alt:hover{border-color:#22715c;box-shadow:0 0 0 2px #38755c26}
+.v2-btn.hot,.v2-chapters button[aria-pressed=true]{background:linear-gradient(#f28c1f,#d8650a);color:#fff;border-color:#c85f0a;text-shadow:0 1px 1px rgba(110,45,0,.65)}
+.v2-btn:hover,.v2-choice:hover,button.v2-alt:hover{border-color:#c5651b;box-shadow:0 0 0 2px #e07a2b26}
 .v2-dialog.sheet-card{width:min(820px,100%);min-width:0;background:var(--v-paper);border:0;outline:0;box-shadow:0 12px 55px #1e211c57;overflow:hidden;line-height:1.57;font-size:15px}
 .v2-dialog.v2-story{width:min(710px,100%)}
-.v2-heading{background:var(--v-forest);color:#fff7df;justify-content:space-between;padding:16px 24px;border-bottom:4px solid #f4b961}
+.v2-heading{background:linear-gradient(#9c6b4b,#84563a);color:#fff7df;justify-content:space-between;padding:16px 24px;border-bottom:4px solid #f4b961}
 .v2-heading h2{font-size:clamp(21px,3vw,27px);margin:1px 0;color:inherit;letter-spacing:-.045em}
 .v2-heading small{font-weight:800;letter-spacing:.05em;color:#ffde9f}
 .v2-x{display:grid;place-items:center;flex:none;background:#fff3d31c;border-color:#fff4da5c;width:38px;height:38px;font-size:24px;color:#fff;padding:0}
@@ -913,13 +917,14 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .v2-paper p,.v2-paper h3{margin:9px 0;line-height:1.57}
 .v2-paper .v2-tail{margin-top:14px}
 .v2-dialog details,.v2-news details{border-top:1px dashed #d9c6ac;padding:10px 0;margin-top:14px;font-size:13px}
-.v2-dialog summary,.v2-news summary{cursor:pointer;color:var(--v-forest);font-weight:800}
+.v2-dialog summary,.v2-news summary{cursor:pointer;color:var(--v-wood);font-weight:800}
 .v2-chapters,.v2-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .v2-chapters button span{font-size:12px;letter-spacing:.05em;margin-left:5px;color:#ab620e}
-.v2-chapters button[aria-pressed=true] span{color:#ffdd88}
+.v2-chapters button[aria-pressed=true] span{color:#fff3d6}
 .v2-scene{display:grid;grid-template-columns:minmax(110px,31%) 1fr;gap:18px;align-items:center;margin:14px 0}
 .v2-art-wrap{position:relative;aspect-ratio:1.18;overflow:hidden;border-radius:14px;background:#f1e5d2}
 .v2-art-wrap .v2-art{display:block;position:absolute;left:0;top:50%;transform:translateY(-50%);width:100%!important;aspect-ratio:440/436;height:auto!important;max-width:none;margin:0!important}
+.v2-art-wrap .v2-art.wide{left:50%;top:0;transform:translateX(-50%);width:auto!important;height:100%!important;aspect-ratio:330/258}
 .v2-time{color:var(--v-rust);font-weight:800;font-variant-numeric:tabular-nums}
 .v2-scene h3{font-size:22px;line-height:1.3;letter-spacing:-.04em;margin:3px 0 8px}
 .v2-say p{margin:4px 0;font-weight:600}
@@ -929,11 +934,11 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .v2-figures div:last-child{border:0}
 .v2-figures small,.v2-choice small,.v2-news small,.v2-alt small{color:#715844;font-size:12px}
 .v2-figures b{font-size:16px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.v2-goal{font-size:13px;font-weight:800;color:var(--v-forest)}
+.v2-goal{font-size:13px;font-weight:800;color:var(--v-wood)}
 .v2-answers{display:grid;gap:8px}
 .v2-choice{background:#fffefa;border:1px solid #e6d3b6;box-shadow:0 2px 0 #f1e3cc;display:flex;align-items:center;padding:10px 14px;border-radius:12px;gap:13px;text-align:left}
 .v2-choice i{font-style:normal;display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:50%;background:#f5dfbf;color:#7f431c;font-weight:900}
-.v2-choice:hover i{background:var(--v-forest);color:white}
+.v2-choice:hover i{background:var(--v-wood);color:white}
 .v2-choice b{font-size:15px}
 .v2-final{justify-content:center;padding:12px 0}
 .v2-final strong{font-size:28px;color:#bf641c;letter-spacing:.18em;line-height:1}
@@ -944,17 +949,33 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .v2-alt,.v2-news li{background:none;border:0;border-bottom:1px dashed var(--v-line);justify-content:space-between;text-align:left;padding:10px 2px;width:100%;flex-wrap:wrap}
 .v2-alt span{font-variant-numeric:tabular-nums}
 .v2-news ul{margin:0;padding:0;list-style:none}
-.v2-note,.v2-warn{border-radius:10px;padding:10px 13px;margin:8px 0;font-size:13px;background:#e6efe2;color:#184939}
+.v2-note,.v2-warn{border-radius:10px;padding:10px 13px;margin:8px 0;font-size:13px;background:#f8ecda;color:#4a3527}
 .v2-warn{color:#8f3321;background:#ffe6d8}
+/* 단체 예약의 이행 가능 여부 (수락 창과 운영 화면) */
+.grp-chk{margin:0 20px 10px;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-secondary);font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.grp-chk>summary{padding:9px 0;font-size:13px;cursor:pointer}
+.grp-chk>summary .tag{vertical-align:1px;margin:0 2px}
+.grp-chk ul{margin:0 0 6px;padding-left:18px}
+.grp-chk .bad{color:var(--danger);font-weight:700}
+.grp-chk p.small{margin:0 0 10px}
+.grp-list{padding-left:18px}.grp-list li{margin:3px 0}.grp-list .tag{vertical-align:1px}
 .v2-hours{display:grid;grid-template-columns:repeat(auto-fit,minmax(50px,1fr));gap:4px;margin:8px 0}
 .v2-hours div{text-align:center;border-radius:8px;background:#f5e9d5;padding:6px 1px;font-size:12px}
 .v2-hours b{display:block}
 .v2-hours .gap{background:#fbe0d6;color:#91382b}
-.v2-hours .filled{background:#165948;color:#fff}
+.v2-hours .filled{background:#84563a;color:#fff}
 .v2-hours .past{opacity:.65}
 .v2-band{grid-column:span 2;font-size:12px;font-weight:bold;text-align:right}
-.v2-trend{height:54px;display:flex;align-items:flex-end;gap:4px;margin:6px 0}
-.v2-trend i{background:#357f68;flex:1;max-width:26px;border-radius:4px 4px 0 0}
+.flow-chart{display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:84px auto;column-gap:6px;margin:10px 0 4px}
+.flow-y{position:relative;font-size:11px;line-height:1;color:#5e4a3c;text-align:right}
+.flow-y span{position:absolute;right:0}.flow-y .hi{top:0}.flow-y .lo{bottom:0}.flow-y .mid{transform:translateY(50%)}
+.flow-plot{position:relative;display:flex;align-items:flex-end;gap:4px;padding:0 4px;border-left:1px solid #b9a58c;border-bottom:1px solid #b9a58c}
+.flow-plot i{position:relative;flex:1;max-width:26px;background:#b8835d;border-radius:4px 4px 0 0}
+.flow-plot i.up{background:#8f4204}.flow-plot i.down{background:#ead6bd;box-shadow:inset 0 0 0 1px #a8845f}
+.flow-base{position:absolute;left:0;right:0;border-top:1px dashed #7b6f5e;pointer-events:none}
+.flow-x{grid-column:2;display:flex;justify-content:space-between;margin-top:3px;font-size:11px;color:#5e4a3c}
+.flow-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 8px;font-size:12px;color:#5e4a3c}
+.flow-legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px;background:#b8835d;vertical-align:-1px}.flow-legend i.up{background:#8f4204}.flow-legend i.down{background:#ead6bd;box-shadow:inset 0 0 0 1px #a8845f}
 .v2-dialog input{max-width:132px;padding:7px;border-radius:8px;border:1px solid var(--v-line);background:white;color:#35281d;font:inherit}
 .v2-bars{margin:16px 0}
 .v2-compare{display:grid;grid-template-columns:108px minmax(0,1fr) 125px;gap:8px;align-items:center;font-size:14px;margin:9px auto}
@@ -974,13 +995,10 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 @media(max-width:740px){
  #stTitle{display:flex;flex-direction:column;align-items:center;gap:15px;padding:30px 11px 14px;min-height:max(675px,calc(100dvh - 112px))}
  #stTitle .st-sign,#stTitle .st-menu,#v2Post,#stTitle .st-foot,#stTitle .st-card{position:relative;left:auto;right:auto;top:auto;bottom:auto;transform:none;width:100%;max-width:360px;white-space:normal}
- #stTitle .st-sign{padding:10px}
- #stTitle .st-sign p{font-size:11px}
- #stTitle .st-sign h2{font-size:30px}
  #stTitle .st-menu{margin:0;gap:6px}
  #stTitle .st-btn{min-height:44px;padding:5px 10px}
  #stTitle .st-foot{text-align:center}
- #v2Post{margin-top:auto;padding-top:46px}
+ #v2Post{margin-top:8px;padding-top:14px}
  .v2-postcard{padding:13px 12px 10px;transform:none}
  .v2-call strong{font-size:19px}
  .v2-call small{font-size:12px}
@@ -1016,14 +1034,10 @@ body.in-game .side-col #v2Bar .v2-flex{gap:6px}
 body.in-game .side-col #v2Bar .v2-portrait{width:48px!important;height:50px!important}
 body.in-game.v-tab .store-column #v2Bar{display:none}
 #stTitle[hidden],body #stTitle [hidden]{display:none!important}
-#stTitle .st-sign{border:2px solid #123b30;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:auto;margin-bottom:0}
-#stTitle .st-sign::before,#stTitle .st-sign>span{display:block}
-#stTitle .st-sign h2{margin:1px 0;white-space:normal}
-#stTitle .st-sign p{position:static;transform:none;padding:0;background:none;white-space:normal;width:auto;word-break:keep-all}
 .v2-album{padding:14px 15px;border:1px solid #dcc8a4;border-radius:15px;background:linear-gradient(110deg,#f8e6c5,#fffaf1);margin:14px 0}
 .v2-album .v2-portrait,.v2-postcard .illus.v2-portrait{border:4px solid #fffaf1;border-bottom-width:10px;box-sizing:content-box;transform:rotate(-3deg);box-shadow:0 2px 8px #613e2833;border-radius:2px}
 .v2-album .v2-tail{margin:10px 0 0}
-.v2-album h3{margin:2px 0 4px;color:#1b5544;font-size:18px}
+.v2-album h3{margin:2px 0 4px;color:#6f4630;font-size:18px}
 .v2-album p{margin:0;font-size:13px}
 .v2-album .v2-btn{flex:1 1 auto}
 .v2-dialog :focus-visible,#stTitle button:focus-visible,#v2Bar button:focus-visible{outline:3px solid #df8d30;outline-offset:2px}
@@ -1034,9 +1048,10 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
  .v2-album small{font-size:11px}
  .v2-album .v2-btn{font-size:11px;padding:7px 4px}
  .v2-dialog.v2-story .v2-album .v2-tail{gap:4px}
- #stTitle .st-sign>span{font-size:10px}
 }
 @media(min-width:741px) and (max-height:520px){#stTitle .st-sign{top:6%;left:50%;transform:translateX(-50%);right:auto}#stTitle .st-menu{top:auto;bottom:8%}}
+/* v2.1: 휴대폰 폭에서는 긴 난이도 이름(현실)을 둘째 줄에 통으로 둔다 */
+@media(max-width:560px){#diff button{flex:1 1 40%}#diff button:last-child{flex-basis:100%}}
 
 </style>
 <style>
@@ -1080,8 +1095,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 <main id="setup" class="game-container startup-section" hidden>
   <section id="stTitle" class="st-title">
     <div class="st-art" id="stArt" aria-hidden="true"></div>
-    <div class="st-sign"><span>동네 한 바퀴　·　가게 하나</span><h2 class="startup-title" data-gname>창업 시뮬레이터</h2><p>첫 주문부터 마지막 월세까지, 오늘은 내가 사장입니다.</p></div>
-    <div id="v2Post"></div>
+    <div class="st-sign"><span>실제 수치로 해 보는 한국 창업</span><h2 class="startup-title" data-gname>창업 시뮬레이터</h2><p>자리, 대출, 설비, 직원, 세금까지 실제 수치로 겪어 보는 창업</p></div>
     <nav class="st-menu" aria-label="시작 메뉴">
       <button type="button" class="st-btn primary" id="stNew"><i data-ic="19"></i><span>새로 창업하기</span></button>
       <button type="button" class="st-btn" id="stResume" hidden><i data-ic="7"></i><span>이어하기</span></button>
@@ -1089,6 +1103,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
       <button type="button" class="st-btn" id="stHelp"><i data-ic="15"></i><span>도움말·용어</span></button>
     </nav>
     <div class="st-card" id="stHallBox" hidden></div>
+    <div id="v2Post"></div>
     <div class="st-foot">수치 기준일 <b id="stBasis"></b> · 공개 자료 기준 · 게임이 정한 값은 「가정」으로 표시</div>
   </section>
   <div id="stWork" hidden>
@@ -1129,7 +1144,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
         </div>
         <div class="form-section">
           <div class="form-section-heading"><span class="form-step">04</span><h3>그 밖의 설정</h3></div>
-          <div class="form-grid"><div class="form-field"><label class="form-label" for="storeName">가게 이름</label><div class="input-group"><input id="storeName" value="우리 가게" maxlength="12"></div></div><div class="form-field full"><span class="form-label">사업자 유형</span><div class="segmented" id="bizType"><button type="button" data-v="general" aria-pressed="true">개인 일반과세</button><button type="button" data-v="simple" aria-pressed="false">개인 간이과세</button><button type="button" data-v="corp" aria-pressed="false">법인</button></div><p class="field-help" id="bizHint"></p></div><div class="form-field full"><span class="form-label">난이도</span><div class="segmented" id="diff"><button type="button" data-v="easy" aria-pressed="false">쉬움 (손님 2배)</button><button type="button" data-v="normal" aria-pressed="false">보통 (손님 1.5배)</button><button type="button" data-v="real" aria-pressed="true">현실 (기본 수요·기록형 업적)</button></div></div><div class="form-field full"><span class="form-label">사건 빈도</span><div class="segmented" id="evMode"><button type="button" data-v="real" aria-pressed="true">현실 (통계 빈도)</button><button type="button" data-v="many" aria-pressed="false">사건 많음 (체험용)</button></div><p class="field-help">현실: 화재·절도·식중독 등 사고가 실제 통계 빈도로 발생합니다 (예: 음식점 신고 화재 연 0.3% 수준). 사건 많음: 여러 사건을 짧은 기간에 체험하도록 빈도를 크게 높입니다. 사건별 수치와 근거는 「수치·출처」 탭에 표시합니다.</p></div><div class="form-field full"><label class="form-label" for="scenario">상황 (시나리오)</label><div class="input-group"><select id="scenario"></select></div></div><div class="form-field full"><span class="form-label">인테리어 등급</span><div class="segmented" id="interior"><button type="button" data-v="basic" aria-pressed="false">기본 (0.7배 · 공사 7일)</button><button type="button" data-v="mid" aria-pressed="true">중급 (공사 14일)</button><button type="button" data-v="premium" aria-pressed="false">고급 (1.55배 · 공사 21일)</button></div></div><div class="form-field full"><span class="form-label">운영 형태</span><div class="segmented" id="shopType"><button type="button" data-v="indep" aria-pressed="true">개인 가게</button><button type="button" data-v="franchise" aria-pressed="false">프랜차이즈 가맹 (손님 많음 · 본사에 6.4% · 가격 ±10%)</button></div></div></div>
+          <div class="form-grid"><div class="form-field"><label class="form-label" for="storeName">가게 이름</label><div class="input-group"><input id="storeName" value="우리 가게" maxlength="12"></div></div><div class="form-field full"><span class="form-label">사업자 유형</span><div class="segmented" id="bizType"><button type="button" data-v="general" aria-pressed="true">개인 일반과세</button><button type="button" data-v="simple" aria-pressed="false">개인 간이과세</button><button type="button" data-v="corp" aria-pressed="false">법인</button></div><p class="field-help" id="bizHint"></p></div><div class="form-field full"><span class="form-label">난이도</span><div class="segmented" id="diff"><button type="button" data-v="easy" aria-pressed="false">쉬움 (손님 2배)</button><button type="button" data-v="normal" aria-pressed="false">보통 (손님 1.5배)</button><button type="button" data-v="real" aria-pressed="true">현실 (통계 수치 그대로 · 업적 보상 없음)</button></div></div><div class="form-field full"><span class="form-label">사건 빈도</span><div class="segmented" id="evMode"><button type="button" data-v="real" aria-pressed="true">현실 (통계 빈도)</button><button type="button" data-v="many" aria-pressed="false">사건 많음 (체험용)</button></div><p class="field-help">현실: 화재·절도·식중독 등 사고가 실제 통계 빈도로 발생합니다 (예: 음식점 신고 화재 연 0.3% 수준). 사건 많음: 여러 사건을 짧은 기간에 체험하도록 빈도를 크게 높입니다. 사건별 수치와 근거는 「수치·출처」 탭에 표시합니다.</p></div><div class="form-field full"><span class="form-label">사장 근무 방식</span><div class="segmented" id="ownerWork"><button type="button" data-v="manage" aria-pressed="true">경영 전담</button><button type="button" data-v="shift" aria-pressed="false">직접 근무 허용</button></div><p class="field-help" id="ownerWorkHint"></p></div><div class="form-field full"><span class="form-label">수치 표시 방식</span><div class="segmented" id="numMode"><button type="button" data-v="show" aria-pressed="true">수치 표시</button><button type="button" data-v="observe" aria-pressed="false">관찰 모드</button></div><p class="field-help">수치 표시: 직원, 손님, 경쟁 매장의 상태를 수치로 표시합니다. 관찰 모드: 직원의 기분·스트레스·피로·숙련·충성도, 손님의 호감, 경쟁 매장의 점수를 수치 대신 낮음·보통·높음이나 관찰 내용으로 표시합니다. 컨설턴트 추천과 직원의 신뢰·친밀감은 두 방식 모두 표시합니다. 창업 후에는 바꿀 수 없습니다.</p></div><div class="form-field full"><label class="form-label" for="scenario">상황 (시나리오)</label><div class="input-group"><select id="scenario"></select></div></div><div class="form-field full"><span class="form-label">인테리어 등급</span><div class="segmented" id="interior"><button type="button" data-v="basic" aria-pressed="false">기본 (0.7배 · 공사 7일)</button><button type="button" data-v="mid" aria-pressed="true">중급 (공사 14일)</button><button type="button" data-v="premium" aria-pressed="false">고급 (1.55배 · 공사 21일)</button></div></div><div class="form-field full"><span class="form-label">운영 형태</span><div class="segmented" id="shopType"><button type="button" data-v="indep" aria-pressed="true">개인 가게</button><button type="button" data-v="franchise" aria-pressed="false">프랜차이즈 가맹 (손님 많음 · 본사에 6.4% · 가격 ±10%)</button></div></div></div>
         </div>
       </form>
     </section>
@@ -1142,7 +1157,6 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
         <div class="budget-balance"><span>개업 후 남는 운영자금</span><strong id="leftCash"></strong><p>매출이 없는 기간의 월세와 급여를 충당하는 자금입니다.</p></div>
         <div class="budget-group"><h4 class="budget-group-title">월 고정 지출 (직원 제외)</h4><dl class="budget-list" id="monthList"></dl></div>
         <div class="budget-warning" id="billWarn"></div>
-        <button class="button full-width" type="button" data-v2="lab">네 가지 운영 전략 비교 · 100회 / 1,000회</button>
         <button class="button button-primary start-game-button" id="startBtn">🏪 이 조건으로 매물 보러 가기</button>
         <button class="button full-width" id="resumeBtn" style="margin-top:8px" hidden>저장된 게임 이어하기</button><div id="hallList" style="margin-top:14px"></div>
         <p class="budget-disclaimer">금액은 기준일 공개 자료 기반이며, 게임 안에서 바꿀 수 있습니다.</p>
@@ -1495,7 +1509,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 })();
 
 </script>
-<script src="realism-core.js?v=2b7ea5dc436c2e546044" integrity="sha256-TyVK/S9HTAusTGENQ+/2OTjXHg3sjH6XmqJ065URZzs="></script>
-<script src="app.js?v=2b7ea5dc436c2e546044" integrity="sha256-5Adw+SdKC6Cxh4tPsUh67PcpbdTmHDfcdeipCPJPsBM="></script>
+<script src="realism-core.js?v=d69923a2375d6064f943" integrity="sha256-ZUUKViS4dKNFc1APZZviCj+5u3V1llmi72WEq+Uw81M="></script>
+<script src="app.js?v=d69923a2375d6064f943" integrity="sha256-6XoX+KDop/fRw2tQwsXlOkjJoUn4tPokHVKyM+B5y8o="></script>
 </body>
 </html>
