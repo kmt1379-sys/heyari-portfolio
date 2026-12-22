@@ -53,12 +53,48 @@
     if (!menus || n <= 0 || !(capacity >= n) || (!isTakeout && !(seatCapacity >= n)) || !(stock >= perPerson*n) || !(perPerson >= 0)) return false;
     return true;
   }
+  // A group that pays more per head than the usual ticket also uses more ingredients per head.
+  // Never below one portion per person; unquoted or malformed bookings use exactly one portion.
+  function portionMultiple(quote, n, ticket) {
+    return quote > 0 && n > 0 && ticket > 0 ? Math.max(1, quote/(n*ticket)) : 1;
+  }
+  // 단체가 머무는 시간(시간 단위). 일반 손님 체류 시간의 stayX배를 올림하고 1~stayMaxH시간으로 제한한다.
+  function groupStayHours(stayMin, cfg) {
+    const h = Math.ceil((stayMin > 0 ? stayMin : 60) * cfg.stayX / 60 - 1e-9);
+    return Math.max(1, Math.min(cfg.stayMaxH, h));
+  }
+  // 단체 한 팀의 조리를 머무는 시간에 나눈다. left: 아직 응대하지 못한 인원, cap: 이번 시간에 쓸 수 있는 조리 능력,
+  // later: 머무는 나머지 시간대의 예상 조리 능력(배열). 남은 인원을 남은 시간에 고르게 나누되,
+  // 뒤 시간대의 능력이 모자라면 그만큼 앞에서 더 응대한다. 한 시간에 응대하는 인원은 그 시간의 능력(내림)을 넘지 않는다.
+  // 반환: now(이번 시간 응대 인원), use(나머지 시간대별 예상 응대 인원), left(머무는 동안 끝내 응대하지 못할 인원).
+  function groupShare(left, cap, later) {
+    const whole = v => Math.max(0, Math.floor(v + 1e-9)), room = later.map(whole);
+    const step = (rest, c, tail) => Math.max(0, Math.min(c, rest, Math.max(Math.ceil(rest / (tail.length + 1)), rest - tail.reduce((a, v) => a + v, 0))));
+    let rest = whole(left); const now = step(rest, whole(cap), room), use = [];
+    rest -= now;
+    for (let j = 0; j < room.length; j++) { const k = step(rest, room[j], room.slice(j + 1)); use.push(k); rest -= k; }
+    return { now, use, left: rest };
+  }
+  // 참을성이 lo~hi분에 고르게 퍼져 있을 때, wait분을 기다린 손님들이 참을성을 넘겨 기다린 시간의 평균.
+  function meanOverWait(wait, lo, hi) {
+    if (!(hi >= lo)) hi = lo;
+    let sum = 0; for (let q = lo; q <= hi; q++) sum += Math.max(0, wait - q);
+    return sum / (hi - lo + 1);
+  }
+  // 손님 한 명의 방문 한 번. outcome.sat은 가게의 그 시간대 만족도이고 대기 감점이 이미 들어 있으므로,
+  // 개인의 참을성은 평균이 0이 되는 차이로만 더한다(대기를 두 번 깎지 않는다).
+  // outcome.ref는 그 업종의 표준 만족도(보통으로 운영하는 가게의 방문 만족도)다. 충성도의 중립점과 만족·보통·아쉬움 표시는 이 값을 기준으로 한다.
+  // 기억은 방문할 때마다 조금씩 흐려진다: 충성도가 중립(50)과의 차이의 loyaltyFade만큼 되돌아간 뒤 이번 방문의 경험을 더한다.
+  // 그래서 충성도는 한쪽으로 끝없이 쌓이지 않고, 가게의 수준이 보통과 다른 만큼에 비례하는 곳에서 멈춘다.
   function customerExperience(p, outcome, day, cfg) {
-    const good = outcome.served;
-    const sat = good ? clamp(outcome.sat - Math.max(0, outcome.price - p.budgetRatio)*p.sensitivity*35 - Math.max(0,outcome.wait-p.patience)*.45,0,100) : 10;
-    p.loyalty = clamp(p.loyalty + (good ? (sat-58)*cfg.loyaltyGain : -cfg.lostPenalty),0,100);
+    const good = outcome.served, ref = outcome.ref;
+    const waitGap = Math.max(0, outcome.wait - p.patience) - meanOverWait(outcome.wait, cfg.patienceMin, cfg.patienceMax);
+    const sat = good ? clamp(outcome.sat - Math.max(0, outcome.price - p.budgetRatio)*p.sensitivity*cfg.priceWeight - waitGap*cfg.waitWeight,0,100) : cfg.lostSat;
+    const kept = 50 + (p.loyalty-50)*(1-(cfg.loyaltyFade||0));
+    p.loyalty = clamp(kept + (good ? (sat-(ref+cfg.loyaltyNeutral))*cfg.loyaltyGain : -cfg.lostPenalty),0,100);
     p.lastDay = day; p.visits += good ? 1 : 0; p.lost += good ? 0 : 1;
-    p.history.unshift({day, served:good, sat:Math.round(sat), wait:Math.round(outcome.wait), reason:good ? (sat>=65?'만족':'아쉬움') : outcome.stock?'품절':'대기·인력 부족'});
+    const level = sat >= ref + cfg.satBand ? '만족' : sat <= ref - cfg.satBand ? '아쉬움' : '보통';
+    p.history.unshift({day, served:good, sat:Math.round(sat), wait:Math.round(outcome.wait), reason:good ? level : outcome.stock?'품절':'대기·인력 부족'});
     p.history.length = Math.min(p.history.length,cfg.historyMax);
     return sat;
   }
@@ -74,55 +110,85 @@
     r.cash += profit; r.lastSales = sales; r.lastProfit = profit; r.weeks++;
     r.bad = r.cash < 0 ? r.bad + 1 : 0;
     // A discount is an investment only if liquidity permits it.
-    const action = r.bad >= cfg.closeAfter ? 'close' : profit < 0 && r.cash > r.fixed*cfg.reserveWeeks && !input.sale ? 'discount' : profit > r.fixed*.35 && r.cash > r.fixed*(cfg.reserveWeeks+3) ? 'quality' : 'hold';
-    if (action === 'quality') r.cash -= r.fixed*.15;
+    const action = r.bad >= cfg.closeAfter ? 'close' : profit < 0 && r.cash > r.fixed*cfg.reserveWeeks && !input.sale ? 'discount' : profit > r.fixed*cfg.qualityProfit && r.cash > r.fixed*(cfg.reserveWeeks+cfg.qualityReserve) ? 'quality' : 'hold';
+    // 품질 투자로 올린 점수(up)는 매주 조금씩 줄고 투자한 주에만 다시 오른다. 유지하려면 계속 비용이 든다.
+    r.up = (r.up || 0) * (1 - cfg.qualityDecay);
+    if (action === 'quality') { r.cash -= r.fixed*cfg.qualityCost; r.up = Math.min(cfg.qualityMax, r.up + cfg.qualityGain); }
+    // 남는 이익은 사장이 가져간다고 보고 운영자금은 고정비 몇 주치까지만 쌓인다.
+    r.cash = Math.min(r.cash, r.fixed*cfg.cashCapWeeks);
     return { state:r, action };
   }
-  // Three short narratives. The conditions are identical on replay.
-  const boards=[
-    {name:'월세 나가는 날',group:12,walk:15,cash:975000,rent:1000000,stock:15,cap:9,price:8200,material:2700,weather:'인천 · 퇴근길 소나기',hint:'회사 송별회래요. 따뜻한 음료 열두 잔, 한 번에 될까요?',goal:21},
-    {name:'막차 전, 마지막 공연',group:16,walk:25,cash:1045000,rent:1000000,stock:19,cap:13,price:9000,material:2900,weather:'인천 · 야외 공연',hint:'공연팀이 6시에 떠나요. 열여섯 명이 함께 앉을 자리를 찾고 있어요.',goal:32},
-    {name:'골목의 첫눈',group:10,walk:12,cash:991000,rent:1000000,stock:11,cap:7,price:10500,material:3300,weather:'인천 · 대설 예보',hint:'눈길을 뚫고 독서 모임이 온대요. 오늘 모임은 열 분이에요.',goal:11}
-  ];
-  function shiftStory(i,path){
-    const b=boards[i], accept=path[0]===0, group=accept?b.group:0, deposit=accept?Math.round(b.group*b.price*.4/1000)*1000:0;
-    const buy=[0,8,18][path[1]]||0, supply=Math.round(buy*b.material*(buy===8?1.24:1)), stock=b.stock+buy;
-    const labor=[0,0,48000][path[2]]||0, hours=path[2]===1?4:0;
-    const capacity=b.cap+([0,13,21][path[2]]||0);
-    const ok=!!group&&groupFit(group,capacity,18,stock*b.material,b.material,1,false);
-    const reserved=ok?group:0, regular=Math.min(stock-reserved,capacity-reserved,b.walk);
-    const served=reserved+regular,lost=b.walk-regular+group-reserved,waste=stock-served;
-    const gross=served*b.price, balance=gross-(ok?deposit:0);
-    const split=paymentSplit(balance,Math.round(balance*.012),.72,false);
-    const cash=Math.round(b.cash+(ok?deposit:0)-supply-labor+split.immediate-b.rent);
-    const margin=Math.round(gross-split.fee-b.stock*b.material-supply-labor-hours*12000);
-    const seals=[cash>=0,(i===2?regular:served)>=b.goal&&(!accept||ok),waste<=3&&margin>0];
-    return {group,deposit,buy,supply,stock,capacity,labor,hours,ok,regular,served,lost,waste,gross,pending:Math.round(split.pending),cash,margin,seals,score:seals.filter(Boolean).length};
+  // 저녁 체험 한 편의 결과. b는 한 편의 조건(app.js의 trialBoards가 data/economy.json에서 계산해 넘긴다), path는 세 선택이다.
+  // path[0]: 0 단체를 받는다, 1 받지 않는다. path[1]: 재료를 얼마나 더 사는가(b.lots, 1번은 마트 할증). path[2]: 쉬는 직원에게 부탁하는 시간(b.cover).
+  // 단체는 처리 능력·좌석·재료가 인원만큼 있어야 받을 수 있고(groupFit), 받지 못하면 예약금을 돌려준다. 남는 능력과 재료로 일반 손님을 받는다.
+  // 카드 결제분(b.cardShare)은 오늘 들어오지 않으므로 월세를 내는 현금에 넣지 않는다. 같은 조건과 같은 선택은 언제나 같은 결과다.
+  function shiftStory(b,path){
+    const accept=path[0]===0, group=accept?b.group:0, deposit=accept?Math.round(b.group*b.price*b.depPct/1000)*1000:0;
+    const lot=path[1]||0, buy=b.lots[lot]||0, supply=Math.round(buy*b.material*(lot===1?1+b.premium:1)), stock=b.stock+buy;
+    const hours=b.cover[path[2]]||0, labor=Math.round(hours*b.hourPay);
+    const capacity=Math.floor((b.staffH+hours)*b.perHour+1e-9);
+    const ok=!!group&&groupFit(group,capacity,b.seats,stock*b.material,b.material,1,!!b.takeout);
+    const reserved=ok?group:0, regular=Math.max(0,Math.min(stock-reserved,capacity-reserved,b.walk));
+    const served=reserved+regular,lost=b.walk-regular+group-reserved,left=stock-served;
+    const gross=served*b.price, paid=ok?deposit:0, balance=gross-paid;
+    const split=paymentSplit(balance,Math.round(balance*b.cardShare*b.feeRate),b.cardShare,false);
+    const cash=Math.round(b.cash+paid-supply-labor+split.immediate-b.rent);
+    const margin=Math.round(gross-split.fee-b.stock*b.material-supply-labor);
+    const seals=[cash>=0,(b.goalWalk?regular:served)>=b.goal&&(!accept||ok),left<=b.leftMax&&margin>0];
+    return {group,deposit,buy,supply,stock,capacity,labor,hours,ok,regular,served,lost,left,gross,fee:split.fee,pending:Math.round(split.pending),cash,margin,seals,score:seals.filter(Boolean).length};
   }
   const policies=['직원 전담','사장 직접 근무','저가 판매','프리미엄'];
-  // Shared calendar is generated once per seed, outside the strategy loop.
-  function calendar(seed,days,noise){
+  // 운영 전략 비교(축약 실험). 달력과 전략의 값(c)은 data/economy.json의 realism.lab에서 온다.
+  // 전략들이 함께 쓰는 달력. 시드마다 한 번 만든다.
+  // 손님 지수(visits): 가게 편차 × 월 변동 × 경쟁 매장 할인 × 비 × 하루 변동. 비와 경쟁 매장 할인은 평균으로 나누므로 지수의 평균은 1이고 날마다의 차이만 남는다.
+  // 돌발 지출(shock): 평균을 뺀 값이다. 창업 리허설의 「그 밖의 비용」에 이미 들어 있는 지출이 어느 날에 몰리는지만 나타낸다.
+  function calendar(seed,days,noise,c){
     let state=seed>>>0;
     const random=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)+.5)/4294967296;
     const normal=()=>Math.sqrt(-2*Math.log(random()))*Math.cos(Math.PI*2*random());
-    const local=Math.max(.55,1+noise.run*normal());
+    const rainMean=1-c.rainP*(1-c.rainX), rivalMean=1-c.rivalP*(1-c.rivalX), shockMean=c.shockP*(c.shockMin+c.shockMax)/2;
+    const local=Math.max(c.floor.run,1+noise.run*normal());
     let month=1, rival=1;
     return Array.from({length:days},(_,d)=>{
-      if(d%30===0){month=Math.max(.6,1+noise.mon*normal());rival=random()<.25?.88:1;}
-      const rain=random()<.22?.79:1.045, short=random()<.035?.72:1;
-      const shock=random()<.008?Math.round(80000+random()*340000):0;
-      return {visits:local*month*rival*rain*Math.max(.35,1+.15*normal()),short,shock};
+      if(d%30===0){month=Math.max(c.floor.mon,1+noise.mon*normal());rival=(random()<c.rivalP?c.rivalX:1)/rivalMean;}
+      const rain=(random()<c.rainP?c.rainX:1)/rainMean, short=random()<c.shortP?c.shortX:1;
+      const shock=(random()<c.shockP?Math.round(c.shockMin+random()*(c.shockMax-c.shockMin)):0)-shockMean;
+      return {visits:local*month*rival*rain*Math.max(c.floor.day,1+c.dayNoise*normal()),short,shock};
     });
   }
-  function trial(base,weather,k){
-    const price=[1,1,.9,1.15][k],cost=[1,1,.96,1.16][k], p=base.p;
+  // 수준 맞춤. 하루 처리 한도와 공급 차질 때문에 붐비는 날에는 손님을 다 받지 못한다. 그 몫은 창업 리허설의 계수에 이미 들어 있으므로
+  // 보통 가게(가게 편차 1)의 「직원 전담」 하루 매출 min(level × 손님 지수, 한도)의 기대값이 1이 되는 level을 곱해 두 번 빼지 않게 한다.
+  // ratio는 그 달의 수요가 안정기의 몇 배인지다. 개업 초기처럼 수요가 낮은 달은 한도에 덜 걸려 level이 1에 가깝다.
+  // 난수 없이 합으로 구한다: 월 변동과 하루 변동은 표준편차 0.5 간격의 격자, 비와 경쟁 매장 할인은 두 값.
+  // 값을 고쳐 한도가 평균 매출에 못 미치면 맞출 수 없으므로 반복 횟수만큼만 올린다.
+  function calendarLevel(noise,c,ratio=1){
+    const grid=[];for(let z=-5;z<=5;z+=.5)grid.push([z,Math.exp(-z*z/2)]);
+    const total=grid.reduce((s,g)=>s+g[1],0);
+    const bell=(sd,floor)=>grid.map(([z,w])=>[Math.max(floor,1+sd*z),w/total]);
+    const pair=(p,x)=>{const mean=1-p*(1-x);return [[x/mean,p],[1/mean,1-p]];};
+    let points=[[1,1]];
+    for(const part of [bell(noise.mon,c.floor.mon),bell(c.dayNoise,c.floor.day),pair(c.rivalP,c.rivalX),pair(c.rainP,c.rainX)]){
+      const next=[];for(const [v,w] of points)for(const [x,q] of part)next.push([v*x,w*q]);points=next;
+    }
+    const limit=c.capX/ratio, served=level=>points.reduce((s,[v,w])=>s+w*(c.shortP*Math.min(level*v,limit*c.shortX)+(1-c.shortP)*Math.min(level*v,limit)),0);
+    let level=1;for(let i=0;i<12;i++)level/=served(level);
+    return level;
+  }
+  // 개업 첫 달, 둘째 달, 셋째 달, 안정기의 level
+  const trialLevels=base=>[0,1,2,3].map(t=>calendarLevel(base.noise,base.cal,base.p.rf[t]/base.p.rf[3]));
+  // 한 전략의 열두 달. 수요·원가·인건비는 창업 리허설과 같은 계수(base.p)를 쓴다.
+  // 하루 처리 한도(limit)는 안정기 하루 평균 매출의 capX배다.
+  // 현금 부족이 stopDays일 이어지면 모의 폐업(closed)으로 세고, 손익은 전략끼리 같은 기간으로 비교하도록 끝까지 계산한다.
+  function trial(base,weather,k,levels=trialLevels(base)){
+    const c=base.cal, price=[1,1,c.lowPrice,c.highPrice][k],cost=[1,1,c.lowCost,c.highCost][k], p=base.p, wait=base.settle;
+    const limit=base.demand*p.rf[3]/30*c.capX;
     let cash=base.start,profit=0,hours=0,first=0,below=0,closed=0,paidBack=0,earned=0,worst=cash,spent=0,delayed=0;
-    const payments=new Float64Array(weather.length+3);
+    const payments=new Float64Array(weather.length+wait+1);
     for(let d=0;d<weather.length;d++){
-      const t=Math.floor(d/30), day=d+1, w=weather[d], owner=k===1&&d%7<5?Math.min(6,base.dailyH*.8):0;
-      const factor=p.rf[Math.min(3,t)], market=base.demand*factor/30;
-      const demand=market*w.visits*Math.pow(price,-base.elasticity);
-      const rev=Math.min(demand,base.demand/30*1.37*w.short*(owner?.95:1))*price;
+      const t=Math.floor(d/30), day=d+1, w=weather[d], owner=k===1&&d%7<c.ownerDays?Math.min(c.ownerMaxH,base.dailyH*c.ownerShare):0;
+      const stage=Math.min(3,t), market=base.demand*p.rf[stage]/30;
+      const demand=market*levels[stage]*w.visits*Math.pow(price,-base.elasticity);
+      const rev=Math.min(demand,limit*w.short*(owner?c.ownerCapX:1))*price;
       const cogs=rev*p.cg*cost/price,fee=rev*p.cd;
       const split=paymentSplit(rev,fee,base.card,false);
       // Apply the staffing multiplier to required hours first. One hour by
@@ -132,20 +198,20 @@
       const service=base.debt[t]||{interest:0,principal:0};
       profit+=rev-fee-expenses-staff-(base.rent+base.util+base.dep+service.interest)/30;
       hours+=owner;spent+=staff;
-      cash+=payments[d]+split.immediate-expenses;payments[d+2]+=split.pending;delayed+=split.pending-payments[d];
+      payments[d+wait]+=split.pending;delayed+=split.pending-payments[d];cash+=payments[d]+split.immediate-expenses;
       earned+=rev-fee-expenses-staff-(base.rent+base.util+service.interest+service.principal)/30;
       if(day%30===0){cash-=spent+base.rent+base.util+base.draw+service.interest+service.principal;spent=0;}
       if(cash<0&&!first)first=day;worst=Math.min(worst,cash);
       if(!paidBack&&earned>=base.invested&&day%30===0)paidBack=t+1;
-      below=cash<0?below+1:0;if(below>=30){closed=day;break;}
+      below=cash<0?below+1:0;if(below>=c.stopDays&&!closed)closed=day;
     }
     return {k,profit:Math.round(profit),net:Math.round(profit-hours*base.wage),hours:Math.round(hours),first,closed,paidBack,worst:Math.round(worst),cash:Math.round(cash),pending:Math.round(delayed)};
   }
   function paired(base,count,seed){
-    const rows=[];
+    const rows=[],levels=trialLevels(base);
     for(let j=0;j<count;j++){
-      const key=(seed+Math.imul(j,2654435761))>>>0, days=calendar(key,360,base.noise);
-      for(let k=0;k<policies.length;k++)rows.push({run:j+1,seed:key,...trial(base,days,k)});
+      const key=(seed+Math.imul(j,2654435761))>>>0, days=calendar(key,360,base.noise,base.cal);
+      for(let k=0;k<policies.length;k++)rows.push({run:j+1,seed:key,...trial(base,days,k,levels)});
     }
     const quant=(l,z)=>l.length?l.sort((x,y)=>x-y)[Math.floor((l.length-1)*z)]:null;
     const stats=policies.map((name,k)=>{
@@ -156,5 +222,5 @@
   }
 
 
-  return { shiftStory, boards, paired, calendar, trial, policies, loanSchedule, dueBusinessDay, paymentSplit, addReceivable, settle, groupFit, customerExperience, demandFactor, rivalWeek };
+  return { shiftStory, paired, calendar, calendarLevel, trialLevels, trial, policies, loanSchedule, dueBusinessDay, paymentSplit, addReceivable, settle, groupFit, groupStayHours, groupShare, portionMultiple, meanOverWait, customerExperience, demandFactor, rivalWeek };
 });
