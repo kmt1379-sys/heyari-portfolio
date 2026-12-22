@@ -858,6 +858,7 @@ function ivPrompt(h) {
 }
 /* 영업 단계: prep(개업 준비) → morning(영업 전 준비) ↔ open(영업 중) */
 function closedDay() {
+  if (closeFailed()) return;
   if (!S.ds?.realTakeout) {
     const morning=S.ds;
     S.ds=newDay();
@@ -1647,7 +1648,19 @@ function growSection() { const b = branchInfo(), bl = S.rent && S.cfg.tenure ===
     <tr><td><b>폐업 정산</b><br><small class="muted">원상복구를 하고 보증금을 돌려받습니다. 권리금은 없습니다.</small></td><td class="r">약 ${man(exitCalc(false).final)}</td><td class="r"><button class="button button-danger" data-a="closeBiz">폐업</button></td></tr></tbody></table></div><p class="small muted">${esc(X.note)}</p>`; }
 /* 저장 슬롯·결과 기록 */
 const LS_SLOT = n => 'ssim.slot.' + n, LS_RES = 'ssim.results.v1';
-function recordResult(how, net) { const L = lsGet(LS_RES) || [], n = net == null ? netWorth() : net, x = n / S.cfg.capital; L.unshift({ at: new Date().toISOString().slice(0, 10), name: S.cfg.name, ind: industry(S.cfg.ind).name, scn: scn().name, days: S.day, net: n, cap: S.cfg.capital, how, grade: how.includes('폐업') ? '-' : x >= F('rule.goalSX') ? 'S' : x >= F('rule.goalNetWorthX') ? 'A' : 'B' }); lsSet(LS_RES, L.slice(0, 20)); }
+// 지난 게임 결과와 폐업 경험은 별도 저장이다. 마감 중에는 임시 목록에만 반영한다.
+let closingHistory = null;
+function historyRows(key) { return closingHistory?.get(key) || lsGet(key) || []; }
+function writeHistory(key, rows) {
+  if (S && failedClose === S) return;
+  if (closingHistory) closingHistory.set(key,rows);
+  else lsSet(key,rows);
+}
+function recordResult(how, net) {
+  const n = net == null ? netWorth() : net, x = n / S.cfg.capital;
+  const result = { at: new Date().toISOString().slice(0, 10), name: S.cfg.name, ind: industry(S.cfg.ind).name, scn: scn().name, days: S.day, net: n, cap: S.cfg.capital, how, grade: how.includes('폐업') ? '-' : x >= F('rule.goalSX') ? 'S' : x >= F('rule.goalNetWorthX') ? 'A' : 'B' };
+  writeHistory(LS_RES, [result,...historyRows(LS_RES)].slice(0,20));
+}
 function resultTable() { const L = lsGet(LS_RES) || []; return L.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>날짜</th><th>가게</th><th>업종·상황</th><th class="r">기간</th><th class="r">마지막 순자산</th><th class="r">자본 대비</th><th>결과</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.at)}</td><td>${esc(r.name)}</td><td>${esc(r.ind)} · ${esc(r.scn || '')}</td><td class="r">${r.days}일</td><td class="r">${man(r.net)}</td><td class="r ${r.net >= r.cap ? 'positive' : 'negative'}">${Math.round(r.net / r.cap * 100)}%</td><td>${esc(r.how)} ${r.grade !== '-' ? '· ' + r.grade + '등급' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">아직 끝낸 게임이 없습니다.</p>'; }
 function slotSection() { return `<h3 class="section-title">저장 슬롯</h3><div class="table-wrap"><table class="data-table"><tbody>${[1, 2, 3].map(n => { const v = lsGet(LS_SLOT(n)); return `<tr><td><b>슬롯 ${n}</b><br><small class="muted">${v ? `${esc(v.cfg.name)} · ${esc(industry(v.cfg.ind).name)} · ${v.day}일째 · 현금 ${man(v.cash)}` : '비어 있음'}</small></td><td class="r"><button class="button" data-a="slotSave" data-id="${n}">여기에 저장</button> ${v ? `<button class="button" data-a="slotLoad" data-id="${n}">불러오기</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">자동 저장과 별개로 세 군데에 따로 저장해 두고, 다른 선택을 해 본 뒤 결과를 비교할 수 있습니다. 이 브라우저에만 저장됩니다.</p><h3 class="section-title">지난 게임 결과</h3>${resultTable()}`; }
 /* 수치 최신 여부 점검 */
@@ -1728,7 +1741,7 @@ const GOALS = [
   { id: 'head', name: '점장 키우기', v: () => S.emps.some(e => e.status !== 'gone' && rankIdx(e) >= 3) ? 1 : 0, t: 1, r: { loyalty: 5 }, rt: '직원 충성도 +5' },
   { id: 'net', name: '순자산을 시작 자본까지 회복', v: () => S.day > 60 ? netWorth() / S.cfg.capital : 0, t: 1, r: { buzz: [14, 6] }, rt: '입소문 14일 +6%' }];
 const buzzF = () => S.buzz && S.buzz.until > S.day ? 1 + S.buzz.pct / 100 : 1;
-function toast(t, s) { const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.innerHTML = `<b>${esc(t)}</b><span>${esc(s)}</span>`; let box = $('toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); } box.appendChild(el); setTimeout(() => el.classList.add('out'), 4500); setTimeout(() => el.remove(), 5200); }
+function toast(t, s) { const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.innerHTML = `<b>${esc(t)}</b><span>${esc(s)}</span>`; let box = $('toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); } box.appendChild(el); setTimeout(() => el.classList.add('out'), 4500); setTimeout(() => el.remove(), 5200); return el; }
 function goalCheck() { for (const g of GOALS) if (S.ach[g.id]==null && g.v() >= g.t) { S.ach[g.id] = S.day;
     if(S.cfg.diff==='real'){ addLog('🏆 기록 달성 · '+g.name,'ev'); toast('🏆 기록 달성',g.name);continue; }
     const r = g.r; if (r.rep) S.rep = clamp(S.rep + r.rep, 0, 100); if (r.mood) for (const e of active()) e.mood = clamp(e.mood + r.mood, 0, 100); if (r.loyalty) for (const e of active()) e.loyalty = clamp(e.loyalty + r.loyalty, 0, 100);
@@ -1738,7 +1751,7 @@ const nextGoal = () => GOALS.filter(g => S.ach[g.id]==null).map(g => ({ g, p: cl
 function goalChip() { const n = nextGoal(), done = Object.keys(S.ach).length; return `<div class="v12 goalchip"><span>🏆 ${done}/${GOALS.length}</span>${n ? `<span>다음 목표: <b>${esc(n.g.name)}</b></span><div class="meter"><i class="m-mood" style="width:${n.p * 100}%"></i></div><span class="small muted">${Math.round(n.p * 100)}%${S.cfg.diff==='real'?'':' · 보상 '+esc(n.g.rt)}</span>` : '<b>모든 목표 달성!</b>'}${buzzF() > 1 ? `<span class="tag tag-green">입소문 +${S.buzz.pct}% · ${S.buzz.until - S.day}일 남음</span>` : ''}</div>`; }
 function goalSection() { return `<h3 class="section-title">${S.cfg.diff==='real'?'가게의 첫 기록 · 달성 기념':'목표와 보상'}</h3><div class="goal-list">${GOALS.map(g => { const d = S.ach[g.id] != null, p = d ? 1 : clamp(g.v() / g.t, 0, 1); return `<div class="goal ${d ? 'done' : ''}"><span>${d ? '✅' : '⬜'} <b>${esc(g.name)}</b></span><div class="meter"><i class="m-mood" style="width:${p * 100}%"></i></div><small>${d ? dayLabel(S.ach[g.id]) + ' 달성' : Math.round(p * 100) + '%'}${S.cfg.diff==='real'?'':' · '+esc(g.rt)}</small></div>`; }).join('')}</div>`; }
 /* 개업 준비 한 번에 */
-function prepSkip() { let n = 0; while (S.phase === 'prep' && !modalOpen && n++ < 45) { for (const p of B2().permits) if (S.permits[p.id] == null && (p.need || []).every(permDone) && !S.cfg.noPermit) { S.cash -= p.cost; S.acc.other += p.cost; S.permits[p.id] = S.day + p.days; addLog(`${p.name} 신청. ${dayLabel(S.day + p.days)} 완료 예정.`); }
+function prepSkip() { if (closeFailed()) return; let n = 0; while (S.phase === 'prep' && !modalOpen && n++ < 45) { for (const p of B2().permits) if (S.permits[p.id] == null && (p.need || []).every(permDone) && !S.cfg.noPermit) { S.cash -= p.cost; S.acc.other += p.cost; S.permits[p.id] = S.day + p.days; addLog(`${p.name} 신청. ${dayLabel(S.day + p.days)} 완료 예정.`); }
     if (hqReady() && (S.cfg.noPermit || (S.day >= intG().days && permReady()))) break; closedDay(); }
   addLog(hqReady() && (S.cfg.noPermit || (S.day >= intG().days && permReady())) ? '공사와 인허가가 모두 끝났습니다. 직원과 재료가 준비되면 그랜드 오픈을 누르세요.' : '결정할 일이 생겨 날짜 넘기기를 멈췄습니다.', 'ev'); save(); render(true); }
 /* 화면·흐름 */
@@ -2515,7 +2528,7 @@ document.addEventListener('click', ev => {
     case 'buyBldg': buyBuilding(); save(); render(true); break;
     case 'sellBiz': exitGame(true); break;
     case 'closeBiz': exitGame(false); break;
-    case 'slotSave': if (failedClose === S) return saveInfo(); lsSet(LS_SLOT(b.dataset.id), S); addLog(`슬롯 ${b.dataset.id}에 저장했습니다.`); render(true); break;
+    case 'slotSave': if (closeFailed()) return; lsSet(LS_SLOT(b.dataset.id), S); addLog(`슬롯 ${b.dataset.id}에 저장했습니다.`); render(true); break;
     case 'slotLoad': ask({ title: `슬롯 ${jo(b.dataset.id, '을', '를')} 불러올까요?`, body: '지금 진행 중인 게임은 자동 저장에서 사라집니다. 남기려면 먼저 다른 슬롯에 저장하세요.', opts: [['불러온다', '', () => { const sl = lsGet(LS_SLOT(b.dataset.id)); if (!sl) return; sl.savedAt = Date.now(); lsSet(LS_SAVE, sl); S = null; location.reload(); }], ['취소', '', () => {}]] }); break;
     case 'dlToggle': S.dl.on = !S.dl.on; addLog(S.dl.on ? '배달앱에 입점했습니다.' : '배달을 중단했습니다.', 'ev'); save(); render(true); break;
     case 'loan': { const of = officeOfOld(b.dataset.id); if (S.phase === 'prep' && b.dataset.id === 'policy') { toast('아직 신청할 수 없습니다', '정책자금은 개업한 뒤에 신청할 수 있습니다.'); break; } if (of && !officeGo(of)) break; takeLoan(b.dataset.id); save(); render(true); break; }
@@ -2538,7 +2551,7 @@ document.addEventListener('click', ev => {
 });
 $('tabs').onclick = ev => { const b = ev.target.closest('[data-t]'); if (!b) return; if (b.dataset.t === 'home') return setView('home'); setView('tab'); tab = b.dataset.t; $('tabs').querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-selected', x === b)); renderPanel(); };
 const SPEEDS = [0, 1500, 400, 30];
-function setSpeed(s) { clearTimeout(timer); $('speed').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.s === s)); SC.T = SPEEDS[s] || 1500; if (SPEEDS[s]) { const run = () => { const t0 = performance.now(); tick(); timer = setTimeout(run, Math.max(SPEEDS[s], (performance.now() - t0) * 1.5 + 8)); }; timer = setTimeout(run, SPEEDS[s]); } } // 계산이 오래 걸리는 기기에서는 그만큼 쉬어 가며 돌림
+function setSpeed(s) { if (s && closeFailed()) s = 0; clearTimeout(timer); $('speed').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.s === s)); SC.T = SPEEDS[s] || 1500; if (SPEEDS[s]) { const run = () => { const t0 = performance.now(); tick(); timer = setTimeout(run, Math.max(SPEEDS[s], (performance.now() - t0) * 1.5 + 8)); }; timer = setTimeout(run, SPEEDS[s]); } } // 계산이 오래 걸리는 기기에서는 그만큼 쉬어 가며 돌림
 const LS_BRIEF = 'ssim.brief';
 function setBrief(on) { document.body.classList.toggle('brief', on); lsSet(LS_BRIEF, on); const b = $('briefBtn'); if (b) { b.textContent = on ? '설명 펼치기' : '설명 줄이기'; b.setAttribute('aria-pressed', !on); } }
 setBrief(lsGet(LS_BRIEF) !== false);
@@ -2626,6 +2639,10 @@ document.addEventListener('click', ev => { if (!S) return;
 
 /* 저장: 이 기기(localStorage) + 계정(db) + 백업 코드 */
 let failedClose = null; // 마감 중 오류가 난 가게는 정상 기록을 다시 불러올 때까지 저장하지 않는다.
+// 마감 오류 뒤에는 저장과 진행을 막고 알림으로 알린다. 저장 표시는 휴대폰 폭에서 보이지 않는다. 여러 번 눌러도 알림은 하나만 둔다.
+const CLOSE_FAIL = '하루 마감 중 오류가 발생해 진행을 멈췄습니다. 새로 고침하면 마지막 저장부터 이어집니다.';
+let closeNote = null;
+function closeFailed() { if (!S || failedClose !== S) return false; saveInfo(); if (closeNote && closeNote.isConnected) closeNote.remove(); closeNote = toast('저장하지 못했습니다', CLOSE_FAIL); return true; }
 let lsFail = false, loadedAt = 0, startedHow = '';
 const CL = { meta: null, col: null, ready: false, hold: false, busy: false, dirty: false, at: 0, last: 0, err: '', remote: null, offered: false };
 const CHUNK = 50000;
@@ -2697,14 +2714,14 @@ function openBackup() { const was = +($('speed').querySelector('[aria-pressed=tr
     <textarea id="bkBox" class="ovrbox" rows="5" aria-label="백업 코드" placeholder="여기에 백업 코드가 나타납니다. 불러올 때는 여기에 붙여 넣으세요."></textarea><p class="small muted" id="bkMsg" role="status"></p>
     <div class="button-row" style="margin-top:10px"><button class="button" id="bkMake">코드 만들기</button><button class="button" id="bkCopy">복사</button><button class="button" id="bkLoad">이 코드로 불러오기</button><button class="button button-primary" id="bkClose">닫기</button></div>`;
   const box = $('bkBox'), msg = t => { $('bkMsg').textContent = t; };
-  $('bkMake').onclick = () => { if (S && failedClose === S) return msg('저장하지 못했습니다'); if (!S) return msg('아직 진행 중인 게임이 없습니다. 불러오기만 할 수 있습니다.'); save(); box.value = JSON.stringify(S); box.select(); msg(`코드를 만들었습니다 (${Math.round(box.value.length / 1000)}천 자). 전부 복사해 두세요.`); };
+  $('bkMake').onclick = () => { if (S && failedClose === S) return msg('저장하지 못했습니다. ' + CLOSE_FAIL); if (!S) return msg('아직 진행 중인 게임이 없습니다. 불러오기만 할 수 있습니다.'); save(); box.value = JSON.stringify(S); box.select(); msg(`코드를 만들었습니다 (${Math.round(box.value.length / 1000)}천 자). 전부 복사해 두세요.`); };
   $('bkCopy').onclick = () => { if (!box.value) $('bkMake').onclick(); if (!box.value) return; box.select(); const done = () => msg('복사했습니다.'), fail = () => { try { document.execCommand('copy') ? done() : msg('자동 복사가 막혀 있습니다. 칸 안의 글자를 직접 전체 선택해 복사하세요.'); } catch (e) { msg('자동 복사가 막혀 있습니다. 칸 안의 글자를 직접 전체 선택해 복사하세요.'); } };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(done, fail); else fail(); };
   $('bkLoad').onclick = () => { let o = null; try { o = JSON.parse(box.value.trim()); } catch (e) {} if (!o || !o.cfg || !o.emps || typeof o.day !== 'number') return msg('백업 코드가 아닙니다. 처음부터 끝까지 빠짐없이 붙여 넣었는지 확인하세요.');
     S = o; loadedAt = Date.now(); closeModal(); showGame(); save(); cloudPush(true); toast('불러왔습니다', `${S.cfg.name || '가게'} · ${S.day + 1}일째부터 이어집니다.`); };
   $('bkClose').onclick = () => { closeModal(); if (S) setSpeed(was); };
 }
-document.addEventListener('click', ev => { if (ev.target.id === 'saveBtn') { if (S && failedClose === S) return saveInfo(); if (!S) return toast('아직 저장할 게임이 없습니다', '게임을 시작하면 자동으로 저장됩니다.'); save(); if (CL.meta) cloudPush('say'); else toast(lsFail ? '저장하지 못했습니다' : '저장했습니다', lsFail ? '이 브라우저는 저장 공간을 쓸 수 없습니다. 「백업」으로 코드를 보관하세요.' : '이 기기에 저장했습니다. 다른 기기로 옮기려면 「백업」을 쓰세요.'); }
+document.addEventListener('click', ev => { if (ev.target.id === 'saveBtn') { if (closeFailed()) return; if (!S) return toast('아직 저장할 게임이 없습니다', '게임을 시작하면 자동으로 저장됩니다.'); save(); if (CL.meta) cloudPush('say'); else toast(lsFail ? '저장하지 못했습니다' : '저장했습니다', lsFail ? '이 브라우저는 저장 공간을 쓸 수 없습니다. 「백업」으로 코드를 보관하세요.' : '이 기기에 저장했습니다. 다른 기기로 옮기려면 「백업」을 쓰세요.'); }
   else if (ev.target.id === 'backupBtn') openBackup(); });
 
 /* ───────── v18: 창업 대출 상품 고르기 · 관공서·은행 방문 ───────── */
@@ -6162,6 +6179,7 @@ function gxAfter(){
   opts.push([e.job?'한 달 더 일한다':'취업해서 한 달 일한다',`월급 실수령 ${man(net)} − 생활비 ${man(e.live)} = 한 달에 ${sign(net-e.live)}${!e.job&&e.subsidy?` · 첫 달 전직장려수당 ${man(e.subsidy)} (가정)`:''}${!e.job&&left?` · 취업하면 남은 실업급여 ${left}일분은 받지 못합니다`:''}`,()=>{afterStep('job');gxAfter();}]);
   if(!e.claims.length&&cash>=0&&cash+grant>=1e7)opts.push(['잔여 자금으로 재창업한다','운영자금 '+man(cash+grant)+(grant?' (재창업 사업화 자금 '+man(grant)+' 포함, 가정)':'')+'. 경험과 달성 기록은 이어집니다.'+(e.sold?' 다른 업종이나 다른 상권을 골라야 합니다.':'')+(!e.job&&left?' 재창업하면 남은 실업급여는 받지 못합니다.':''),()=>{
     const cap=Math.floor((cash+grant)/1e4)*1e4;
+    if (closeFailed()) return;
     lsSet(LS_CARRY,{cap,n,aid:grant,sold:e.sold?{ind:S.cfg.ind,loc:S.cfg.loc}:null,from:S.cfg.name,days:S.day,exp:e.counter,pins:runState().pins.slice()});
     if(lsGet(LS_CARRY)?.cap!==cap)return toast('저장 실패','브라우저 저장 공간을 확인해 주세요.');
     pfNew();
@@ -8328,7 +8346,7 @@ function pmCalc() { const X = PMX(), c = S.cfg, ind = industry(c.ind), loc = loc
   const repLow = (S.lowRepDays || 0) >= 30, why = (S.log || []).map(l => l.text || '').find(t => /^폐업|파산|폐업신고|넘겼|정리/.test(t)) || '';
   return { v: 1, at: new Date().toISOString().slice(0, 10), name: c.name, ind: c.ind, indName: ind.name, loc: c.loc, locName: loc.name, area: c.area, days: S.day, months: M.length, cap: c.capital, net: Math.round(net), loss: net < c.capital, revM: Math.round(R), profM: Math.round(profit / n), own: Math.round(own), black: M.filter(m => m.profit >= 0).length,
     sh, bench, f: F2.slice(0, 5), top: repLow ? 'rep' : F2.length ? F2[0].id : '', runway: runway == null ? null : Math.round(runway * 10) / 10, low: runway != null && runway < X.runMin, repLow, peak: peak ? [peak.ym, peak.cashEnd] : null, worst: worst ? [worst.ym, Math.round(worst.profit)] : null, why: why.slice(0, 80), pot: Math.round(pot) }; }
-function pmStore(r) { const L = pmList().filter(x => !(x.name === r.name && x.days === r.days && x.at === r.at)); L.unshift(r); lsSet(LS_EXP, L.slice(0, 12)); }
+function pmStore(r) { const L = historyRows(LS_EXP).filter(x => !(x.name === r.name && x.days === r.days && x.at === r.at)); L.unshift(r); writeHistory(LS_EXP, L.slice(0, 12)); }
 const pmFName = id => (PMF[id] || [id])[0];
 function pmFDesc(r, f) { const p = v => v.toFixed(1) + '%';
   if (f.id === 'sales') return `월 평균 매출 ${man(f.a * 1e4)}. 같은 조건에서 능숙하게 운영한 경우의 추정치 ${man(f.b * 1e4)}보다 ${man((f.b - f.a) * 1e4)} 적었습니다.`;
@@ -10111,21 +10129,35 @@ initSetup=function(){
    기본 마감의 정기 저장이 뒤에 덧붙인 마감 처리(예약·사건·세무 등)보다 먼저 실행되어, 저장 직후 앱이 닫히면 그날의 뒤쪽 처리가 빠진 상태로 이어지던 순서를 바로잡는다.
    하루 마감 뒤의 계정 저장도 마감이 모두 끝난 뒤에 한다. 마감 도중의 상태가 이전 저장 시각을 단 채 계정에 올라가던 순서를 바로잡는다.
    계정에 올릴 때는 이 기기에도 저장하므로, 올린 날에는 정기 저장을 따로 하지 않는다. 휴무일은 closedDay가 휴무 표시를 되돌린 뒤에 올린다.
-   마감이 오류로 중단되면 계정에 올리지 않는다. */
+   마감이 오류로 중단되면 이 기기에도 계정에도 저장하지 않고 직전의 저장을 남긴다. 진행을 멈추고 알림으로 알린다. */
 { const _ed = endDay, _sv = save; let closing = 0, wanted = false;
   save = function () { if (closing) { wanted = true; return; } return _sv.apply(this, arguments); };
-  endDay = function () { let done = false; closing++;
+  // 개업 준비와 노무·설비 확인보다 먼저 검사해 실패한 가게는 다시 열지 않는다.
+  const whileHealthy = fn => function () { if (!closeFailed()) return fn.apply(this,arguments); };
+  tick = whileHealthy(tick);
+  grandOpen = whileHealthy(grandOpen);
+  openFlow = whileHealthy(openFlow);
+  openShop = whileHealthy(openShop);
+  endDay = function () {
+    if (closeFailed()) return;
+    let done = false;
+    if (!closing) closingHistory = new Map();
+    closing++;
     try { const out = _ed.apply(this, arguments); done = true; return out; }
     finally {
       if (!--closing) {
-        const periodic = wanted;
+        const periodic = wanted, history = closingHistory;
+        closingHistory = null;
         wanted = false;
         if (!done) {
           failedClose = S;
           CL.dirty = false;
           setSpeed(0);
-          saveInfo();
-        } else if (S && !S.closedToday && !cloudPush() && periodic) _sv();
+          if (!closeFailed()) saveInfo();
+        } else {
+          for (const [key,rows] of history) lsSet(key,rows);
+          if (S && !S.closedToday && !cloudPush() && periodic) _sv();
+        }
         // 휴무일의 기기 저장과 계정 저장은 closedDay가 휴무 표시를 해제한 뒤 처리한다.
       }
     }
@@ -10180,7 +10212,7 @@ function webReady() {
   delete window.ssimInstallUpdate;
 }
 
-fetch('data/economy.json?v=79606aef1838c19af66e', {integrity:'sha256-ZgDzMMSSY6/2+UX3+MHQUGIZ3cOETDYA1ZX7/YdNz1A='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=50606441ca33729790f2', {integrity:'sha256-ZgDzMMSSY6/2+UX3+MHQUGIZ3cOETDYA1ZX7/YdNz1A='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
