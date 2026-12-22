@@ -180,7 +180,7 @@ function startGame(c) {
   save(); showGame();
 }
 function addLog(text, cls) { S.log.unshift({ d: fmtDate(dateOf(S.day)) + ' ' + String(S.hour).padStart(2, '0') + '시', text, cls: cls || '' }); if (S.log.length > 400) S.log.length = 400; }
-function save() { if (!S) return; S.savedAt = Date.now(); try { localStorage.setItem(LS_SAVE, JSON.stringify(S)); lsFail = false; } catch (e) { lsFail = true; } saveInfo(); if (S.over) cloudPush(true); }
+function save() { if (!S || failedClose === S) return; S.savedAt = Date.now(); try { localStorage.setItem(LS_SAVE, JSON.stringify(S)); lsFail = false; } catch (e) { lsFail = true; } saveInfo(); if (S.over) cloudPush(true); }
 
 /* ===== 가게 능력치 ===== */
 const facOn = id => S.fac.includes(id);
@@ -231,15 +231,19 @@ function tick() {
   const extra = realServeBookings(h, ms, rawCap, seats(), staff);
   const cap = Math.max(0, rawCap - extra.n - (S.ds.realPrep || 0)), seatCap = Math.max(0, rawSeatCap - extra.seats * 60 / ops.stayMin);
   const avail = S.queue + arr, tk = ops.takeout / 100;
-  const sTake = Math.min(avail * tk, cap), sDine = Math.min(avail * (1 - tk), Math.max(0, cap - sTake), seatCap);
-  const serviceable = Math.floor(sTake + sDine);
+  const serviceable = REAL.serviceSlots(avail, cap, seatCap, tk);
   let srv = serviceable;
   const perCust = ms.on.reduce((s, m) => s + wt(m) * mcost(m), 0) / ms.P * ms.k, maxSt = perCust > 0 ? Math.floor(Math.max(0, S.stock - extra.stock) / perCust) : srv, soldOut = srv > maxSt;
-  if (soldOut && hqAccount()) S.ds.hqLostSupply=(S.ds.hqLostSupply||0)+srv-maxSt;
+  if (soldOut) S.ds.hqLostSupply=(S.ds.hqLostSupply||0)+srv-maxSt;
   if (soldOut) { srv = Math.max(0, maxSt); S.wk.stockH++; if (!S.ds.so) { S.ds.so = 1; addLog(extra.stock > 0 ? '예약 손님 몫의 재료를 남겨 두어 일반 손님을 돌려보내고 있습니다. 「운영」 탭에서 발주하세요.' : '재료가 떨어져 손님을 돌려보내고 있습니다. 「운영」 탭에서 발주하세요.', 'ev red'); } }
   const left = avail - srv;
   const carry = h+1<S.hours.close && cap > 0 && !soldOut ? Math.min(left, Math.floor(cap * F('rule.patienceMin') / 60)) : 0;
   const lost = Math.max(0, Math.round(left - carry));
+  if (lost && !soldOut) {
+    const point=REAL.servicePressure({hour:h,available:avail,capacity:cap,staffCount:staff.length,seatCapacity:seatCap,
+      takeout:tk,patience:F('rule.patienceMin'),closing:h+1>=S.hours.close,soldOut});
+    S.ds.pressure=opsPeak(S.ds.pressure,point);
+  }
   const waitMin = cap > 0 ? Math.min(60, carry / cap * 60 + ms.prep * ms.k) : 0;
   S.queue = carry;
   // 매출
@@ -451,7 +455,9 @@ function operating(d,at,commit=false){
   return {payroll,ins,night,frac,rent,rentVat,util,fac};
 }
 function monthly(d) {
+  const drawBefore=S.owner.total, drawPlan=S.owner.draw, drawSalary=opsAsSalary();
   loansMonthly(); insMonthly(); leaveMonthly(); monthlyV11();
+  const drawPaid=S.owner.total-drawBefore;
   const c=S.cfg, {payroll,ins,night,frac,rent,rentVat,util,fac}=operating(d,S.day,true);
   const lp = loanPayment(S.loan); S.loan.balance -= lp.principal; S.loan.paid++;
   S.cash -= payroll + ins + rent + rentVat + util + fac + lp.interest + lp.principal;
@@ -461,7 +467,7 @@ function monthly(d) {
   const profit = a.revenue - a.cogs - a.card - a.rent - a.util - a.fac - a.payroll - a.ins - a.interest - a.other - a.severance - dep;
   const ym = new Date(d.getFullYear(), d.getMonth() - 1, 1);
   const top = S.menu.slice().sort((x, y) => y.soldM - x.soldM)[0];
-  S.months.push(Object.assign({ ym: `${ym.getFullYear()}.${String(ym.getMonth() + 1).padStart(2, '0')}`, dep, profit, principal: lp.principal, top: top ? top.name : '' }, a));
+  S.months.push(Object.assign({ ym: `${ym.getFullYear()}.${String(ym.getMonth() + 1).padStart(2, '0')}`, dep, profit, drawPlan, drawPaid, drawSalary, principal: lp.principal, top: top ? top.name : '' }, a));
   for (const k in a) S.year[k] = (S.year[k] || 0) + a[k]; S.year.dep = (S.year.dep || 0) + dep;
   for (const m of S.menu) m.soldM = 0;
   S.acc = newAcc();
@@ -569,6 +575,10 @@ function dailyOps(D, avgSat) {
   hqReviewDay(D,waste);
   if (!S.closedToday && !S.suspend) S.cogsHist.push((S.dayCogs || 0) * (D.so ? 1.4 : 1)); if (S.cogsHist.length > 7) S.cogsHist.shift(); S.dayCogs = 0;
   const w = S.wk, srv = D.srv.reduce((a, b) => a + b, 0), lost = D.lost.reduce((a, b) => a + b, 0);
+  w.natural=(w.natural||0)+waste;
+  w.spoilBase=(w.spoilBase||0)+(S.stock+waste)*spoilRate();
+  w.pressure=opsPeak(w.pressure,D.pressure);
+  w.shortages=(w.shortages||0)+(D.so||D.hqLostSupply?1:0);
   w.rev += D.rev; w.srv += srv; w.lost += lost; w.wait += D.wait; w.waitN += D.waitN; w.sat += avgSat; w.satN++; w.waste += waste;
   for (const e of active()) if (e.status === 'work') e.fatigue = clamp(e.fatigue + CLEANR[S.ops.clean].fat, 0, 100);
   for (const k in DELE) { const e = delegate(k); if (e) e.stress = clamp(e.stress + .5, 0, 100); }
@@ -586,10 +596,10 @@ function addRegular(who) { if (S.regulars.some(r => r.id === who.id)) return; co
 function weeklyReport() {
   const w = S.wk, n = Math.max(realState().weekNo || 0, Math.floor(S.day / 7)-1, ...S.reports.map(r=>r.n||0)) + 1; realState().weekNo = n; const mgr = S.emps.filter(e => working(e) && rankIdx(e) >= 2).sort((x, y) => rankIdx(y) - rankIdx(x))[0];
   const top = Object.entries(w.cat).filter(([k]) => k !== 'good').sort((a, b) => b[1] - a[1])[0];
-  const tips = [], dc = estDailyCogs();
-  if (w.lost > (w.srv + w.lost) * .1) tips.push(`놓친 손님이 ${w.lost}명(${Math.round(w.lost / (w.srv + w.lost) * 100)}%)입니다. 피크 시간 근무조를 보강하거나 응대 방침을 「빠르게」로 바꿔 보세요.`);
-  if (w.stockH) tips.push(`재료가 떨어진 시간이 ${w.stockH}시간 있었습니다. 여유 재고 목표를 늘리거나, 거래처 휴무 전에 미리 주문하세요.`);
-  if (w.waste > dc * 7 * .06) tips.push(`폐기가 ${man(w.waste)}로 많습니다. 발주 목표 일수를 줄이세요.`);
+  const tips = [];
+  if (w.pressure) tips.push(opsPressureText(w.pressure));
+  if (w.shortages || w.stockH || Math.round(w.natural)>Math.round(w.spoilBase))
+    tips.push(opsWasteText(w.natural,w.spoilBase,w.shortages||w.stockH));
   if (top && top[1] >= 3) tips.push(`손님 불만 1위는 「${CATN[top[0]]}」(${top[1]}건)입니다.`);
   if (S.clean < 55) tips.push('청결도가 낮습니다. 청소 루틴을 올리거나 한가한 시간 인력을 두세요.');
   if (!mgr) tips.push('매니저 이상이 없어 보고가 자동 집계뿐입니다.');
@@ -603,12 +613,15 @@ function opsIssues() {
   const G = gapInfo(dow), gaps = { length: G.n };
   if (!active().length&&!ownerReserved()&&!busyOwner()) L.push(['bad', '직원이 없습니다. 「채용」 탭에서 이력서를 검토하고 면접을 진행하세요.']);
   else if (gaps.length) L.push(['bad', `오늘 ${G.txt} 사이에 근무자가 없습니다.${G.why ? ' ' + G.why + '.' : ' 「근무표」에서 그 시간에 걸치는 근무조를 넣으세요.'}`]);
-  if (S.stock + hqIncoming() < dc * .8) L.push(['bad', `재고가 ${(S.stock / Math.max(dc, 1)).toFixed(1)}일 치뿐입니다.${transit() ? ' ' + dayLabel(Math.min(...S.orders.map(o => o.arrive))) + '에 ' + man(transit()) + ' 입고 예정.' : hqIncoming() ? ' 개점 시 초도 상품 ' + man(hqIncoming()) + ' 입고 예정.' : ' 오는 재료도 없습니다.'}`]);
-  { const t = orderTarget(), sup = supOf(); if (t.next - S.day > sup.lead + 1 && S.stock + transit() + hqIncoming() < (t.next - S.day) * dc) L.push(['warn', `거래처(${sup.name}) 휴무가 다가옵니다. 내일 주문하면 ${dayLabel(t.next)}에야 옵니다. 오늘 넉넉히 주문하세요.`]); }
+  const t=orderTarget({gap:true});
+  const shortage=opsShortBefore(t.arrive,dc);
+  if (shortage>0) L.push(['bad',`지금 주문해도 ${dayLabel(t.arrive)} 입고 전 재료가 ${won(shortage)} 부족할 수 있습니다. 더 일찍 납품하는 거래처와 예약 수량을 확인하세요.`]);
+  else if (opsShortBefore(t.next,dc)>0) L.push(['warn',`다음 주문까지 미루면 ${dayLabel(t.next)} 입고 전 재료가 부족할 수 있습니다. 발주서를 확인하세요.`]);
   if (S.clean < 50) L.push(['bad', `청결도 ${Math.round(S.clean)}. 위생점검 위험.`]);
   if (menuStats().idx > 1.15) L.push(['warn', '가격이 시장 평균보다 15% 넘게 비쌉니다.']);
   if (!hasManager()) L.push(['warn', '매니저나 점장이 없습니다. 근무표와 보고를 위임할 직원이 없습니다.']);
-  if (S.ops.order === 'auto' && !delegate('order')) L.push(['warn', '발주 담당이 없습니다. 자동 주문이 거래처 휴무를 계산하지 못합니다. 아래 「업무 위임」에서 주임 이상에게 맡기세요.']);
+  if (S.ops.order === 'auto' && !delegate('order') && t.need>0 && t.cover>supOf().lead+S.ops.days)
+    L.push(['warn','기본 자동 발주량으로는 납품 공백을 버티기 어려울 수 있습니다. 발주서에서 이번 주문의 금액과 보관 기간을 확인하세요.']);
   const tired = active().filter(e => e.fatigue > 75 || e.stress > 75); if (tired.length) L.push(['warn', `${tired.map(e => e.name).join(', ')}: 피로·스트레스 위험.`]);
   if (!L.length) L.push(['ok', '지금은 급한 문제가 없습니다.']);
   return L;
@@ -849,10 +862,13 @@ function closedDay() {
     const morning=S.ds;
     S.ds=newDay();
     // 휴무를 결정하기 전에 이미 발생한 폐기·입고 지연은 당일 마감 기록에 남긴다.
-    if (hqAccount()) for (const key of ['hqDiscard','hqLate','hqLateSid'])
+    for (const key of ['hqDiscard','hqLate','hqLateSid'])
       if (morning?.[key]!=null) S.ds[key]=morning[key];
   }
-  S.closedToday = true; endDay(); S.closedToday = false; save(); render(true);
+  S.closedToday = true;
+  try { endDay(); } finally { S.closedToday = false; }
+  if (!cloudPush()) save();
+  render(true);
 }
 function openShop() { S.phase = 'open'; if (S.openDay === S.day) hqPay(); if ((S.ops.order === 'auto' || delegate('order')) && S.stock + transit() < estDailyCogs()) morningOrder(); save(); render(true); const cur = +($('speed').querySelector('[aria-pressed=true]') || { dataset: { s: 1 } }).dataset.s; setSpeed(cur || 1); }
 function grandOpen() {
@@ -916,7 +932,7 @@ function orderSection(dc) {
     <p class="small ${delegate('order') ? 'positive' : 'muted'}">${delegate('order') ? `발주 담당: <b>${esc(delegate('order').name)} ${rankName(delegate('order'))}</b>. 매일 아침 재고를 확인해 자동 주문합니다.` : S.ops.order === 'auto' ? '발주 담당 없음: 매일 아침 정해진 양만 자동으로 주문합니다 (거래처 휴무 계산 안 함).' : '발주 담당 없음: 아래 「지금 발주」를 누를 때만 주문합니다.'}</p>
     <div class="form-grid"><label>여유 재고 목표 (도착 후 며칠 치를 남길지)<select id="odays">${[1, 2, 3, 4, 5, 7].map(d => `<option ${d === S.ops.days ? 'selected' : ''} value="${d}">${d}일 치</option>`).join('')}</select></label><label>지금 발주<button class="button" data-a="orderNow" ${t.need > 0 ? '' : 'disabled'}>${t.need > 0 ? man(t.need) + ' 주문 (' + dayLabel(t.arrive) + ' 도착)' : '주문할 필요 없음'}</button></label></div>
     <div class="button-row"><button class="button" data-a="mart">마트에서 급히 사오기 (하루 치 ${man(dc * (1 + F('ops.martPremium') / 100))})</button><span class="small muted">바로 채워지지만 ${F('ops.martPremium')}% 비쌉니다.</span></div>
-    <p class="small muted">주문한 재료는 거래처 영업일 기준으로 며칠 뒤 아침에 들어오고, 그때 결제합니다. 거래처가 쉬는 날에는 접수도 배송도 없습니다. 남은 재고는 매일 일부 상합니다. 발주는 주임 이상에게 맡길 수 있습니다. 담당자는 거래처 휴무일까지 계산해서 주문합니다. 담당이 없으면 휴무 전에 재료가 떨어지기 쉽습니다. ${esc(ECON.suppliersNote)}</p>`;
+    <p class="small muted">주문한 재료는 거래처 영업일 기준으로 며칠 뒤 아침에 들어오고, 그때 결제합니다. 거래처가 쉬는 날에는 접수도 배송도 없습니다. 남은 재고는 매일 일부 상합니다. 발주는 주임 이상에게 맡길 수 있습니다. 발주서에서 거래처 휴무와 주문 마감을 확인하세요. ${esc(ECON.suppliersNote)}</p>`;
 }
 
 /* ===== v5: 메뉴 설정·리포트 ===== */
@@ -985,15 +1001,34 @@ function staffHour(staff) { // 지시 효과: 청소, 교육
   if (staff.some(e => rankIdx(e) >= 1 && e.leadJob === 'train')) for (const e of staff) if (rankIdx(e) === 0) e.skill = clamp(e.skill + .03, 0, 99);
 }
 const dutySat = staff => staff.length ? staff.reduce((a, e) => a + dutyOf(e).sat, 0) / staff.length + (staff.some(e => rankIdx(e) >= 1 && e.leadJob === 'quality') ? 2 : 0) : 0;
-function orderTarget(q) { // q: 발주 품질 { holidays: 휴무 계산 여부 }
-  const sup = supOf(), est = estDailyCogs(), arrive = arrivalDay(sup, S.day), next = arrivalDay(sup, S.day + 1), smart = q ? q.holidays : true;
-  const cover = smart ? Math.max(arrive, next) - S.day + S.ops.days : sup.lead + S.ops.days;
+function opsShortBefore(arrive,est,round=true) {
+  // 주문한 금액 전체를 첫 입고일에 쓸 수 있는 것으로 보지 않는다.
+  const deliveries=S.orders||[], ms=menuStats();
+  let amount=S.stock+hqIncoming(), shortage=0;
+  for (let d=S.day;d<arrive;d++) {
+    for (const o of deliveries) if (o.arrive===d) amount+=o.amt;
+    for (const b of realDayGroups(d)) amount-=realBookingNeed(b,ms);
+    const remaining=d===S.day && S.phase==='open' ? Math.max(0,est-(S.dayCogs||0)) : est;
+    if (d>=S.day+(S.suspend||0)) amount-=remaining;
+    shortage=Math.max(shortage,-amount);
+  }
+  return round ? Math.round(shortage) : shortage;
+}
+function orderTarget(q,sup=supOf(),r=recFor(sup)) {
+  const {est,arrive,next}=r, normal=sup.lead+S.ops.days, smart=q?q.holidays:true;
+  // 공백 보충은 이번 발주서에서만 선택한다. 담당자 없는 자동 발주의 기존 목표는 유지한다.
+  const cover=q?.gap ? Math.max(normal,next-S.day) : smart ? r.cover : normal;
   const sp = smart ? Math.pow(1 - Math.min(.5, spoilRate() * spoilMul()), -cover / 2) : 1; // 담당자는 상해서 버릴 양까지 계산
-  return { need:realOrderNeed(cover,est,sp), arrive, next, cover };
+  const need=q?.gap ? opsShortBefore(S.day+cover,est,false) : realOrderNeed(cover,est,sp);
+  return { need, arrive, next, cover };
+}
+function orderFormAmount(sup,r,k) {
+  // 원 미만의 소수 오차가 최소 주문액으로 바뀌지 않게 발주서의 원 단위 금액을 사용한다.
+  return k==='gap' ? realOrderAmount(Math.round(orderTarget({gap:true},sup,r).need),1) : realOrderAmount(r.need,k);
 }
 function morningOrder() {
   if ((S.ops.order !== 'auto' && !delegate('order')) || S.suspend > 0) return; // 담당자가 있으면 「직접 발주」여도 담당자가 주문
-  const dow = dateOf(S.day).getDay(), d = delegate('order'); let who = d, noise = .3, holidays = false, label = '자동(담당자 없음: 휴무일을 계산하지 않음)';
+  const dow = dateOf(S.day).getDay(), d = delegate('order'); let who = d, noise = .3, holidays = false, label = '자동(담당자 없음)';
   if (d && shiftOn(d, dow) === 'off' && rankIdx(d) >= 2) { noise = .12; holidays = true; label = `${d.name} ${rankName(d)}(쉬는 날, 미리 넣어 둔 주문)`; }
   else if (d && shiftOn(d, dow) === 'off') { who = S.emps.find(e => e !== d && working(e) && rankIdx(e) >= 1 && shiftOn(e, dow) !== 'off'); if (!who) { noise = .3; holidays = false; label = `${d.name} ${rankName(d)}(쉬는 날, 전날 어림잡아 넣어 둔 주문)`; } else { noise = .2; holidays = rankIdx(who) >= 2; label = `${who.name} ${rankName(who)}(대리)`; } }
   else if (d) { const tired = d.stress > 75 || d.fatigue > 80; noise = (rankIdx(d) >= 2 ? .04 : .15) + (tired ? .2 : 0) + (100 - d.t.C) / 1000; holidays = true; label = `${d.name} ${rankName(d)}`; }
@@ -1588,7 +1623,7 @@ function ownerMonthly() { const O = S.owner, T = B3().owner; if (S.cash >= O.dra
 function ownerSection() { const O = S.owner, T = B3().owner;
   return `<h3 class="section-title">사장 생활 <span class="tag tag-red">가정</span></h3><div class="stat-row"><div><small class="muted">매달 가져가는 생활비</small><b>${man(O.draw)}</b></div><div><small class="muted">누적 인출액</small><b>${man(O.total)}</b></div><div><small class="muted">사장 스트레스</small><b class="${O.stress >= 60 ? 'negative' : ''}">${Math.round(O.stress)}/100</b></div></div>
     <div class="segmented" style="margin-top:8px">${T.options.map(v => `<button class="button" data-a="draw" data-id="${v}" aria-pressed="${O.draw === v}">${v ? man(v) : '안 가져감'}</button>`).join('')}</div>
-    <p class="small muted">매달 1일에 생활비를 가게 통장에서 가져갑니다. 비용이 아니라 인출입니다. 그래서 손익계산서에는 안 잡히고 현금만 줄어듭니다. ${man(T.living)} 미만으로 인출하면 스트레스가 누적되고, 심해지면 건강과 가정에 문제가 발생합니다. 금액 기준은 게임 가정입니다.</p>`; }
+    <p class="small muted">매달 1일에 생활비를 가게 통장에서 가져갑니다. 개인사업자의 인출은 현금만 줄고, 전환 법인의 대표 급여는 장부 비용에 포함됩니다. ${man(T.living)} 미만으로 인출하면 스트레스가 누적되고, 심해지면 건강과 가정에 문제가 발생합니다. 금액 기준은 게임 가정입니다.</p>`; }
 /* 2호점·건물 매입·정리 */
 function branchInfo() { const cost = setupQuote(S.cfg).total, head = S.emps.find(e => working(e) && rankIdx(e) >= 3), no = S.branch ? '이미 2호점이 있습니다' : S.day < B3().branch.minDay ? `개업 ${B3().branch.minDay}일 뒤부터 가능` : !head ? '2호점을 맡길 점장이 필요합니다' : S.cash < cost ? `현금 ${man(cost)} 필요` : ''; return { cost, head, no }; }
 function openBranch() { const b = branchInfo(); if (b.no) return; const e = b.head; S.cash -= b.cost; S.branch = { open: S.day, mgr: e.name, skill: e.skill, invest: b.cost, deposit: S.deposit, hist: [], pay: monthlyWage(e) }; e.status = 'gone'; e.left = S.day; e.branch = true; for (const k in S.dele) if (S.dele[k] === e.id) S.dele[k] = null; addLog(`2호점 개업! ${e.name} 점장이 2호점으로 옮겼습니다. 투자 ${man(b.cost)}. 본점은 새 책임자가 필요합니다.`, 'ev'); }
@@ -1668,7 +1703,7 @@ function analyze(D) { const A = D.arr.reduce((a, b) => a + b, 0), srv = D.srv.re
   if(D.realMemN)add('고객 재방문 성향·지역 수요',D.realMem/D.realMemN,'「손님」「상권」 탭에서 방문 기록과 수요 흐름을 확인하세요');
   if(D.realGroup)parts.push({name:'이행된 단체 예약',n:D.realGroup,tip:''});
   if (D.linkN) parts.push({ name: '옆 가게에서 넘어온 손님', n: D.linkN, tip: '' });
-  if (lost) parts.push({ name: D.so ? '재료가 떨어져 돌려보냄' : '줄이 길어 떠남', n: -lost, tip: D.so ? '「운영」 탭에서 발주를 늘리거나 담당자를 정하세요' : '피크 시간 근무자를 늘리세요' });
+  if (lost) parts.push({name:'매장 이탈',n:-lost,tip:D.pressure ? opsPressureText(D.pressure) : D.so?'품절 시각과 납품 일정을 대조하세요.':'시간대별 응대 기록을 확인하세요.'});
   if (D.dl) parts.push({ name: '배달 주문', n: D.dl, tip: '' });
   parts.sort((a, b) => Math.abs(b.n) - Math.abs(a.n));
   const labor = active().reduce((a, e) => a + monthlyWage(e) + empIns(e), 0) / 30, fixed = (S.rent * (1 + pct('lease.rentVat')) + (F('op.utilitiesMonthly') + F('op.mgmtMonthly')) * S.cfg.area / F('op.utilitiesRefArea')) / 30 + loanPayment(S.loan).interest / 30, cg = D.realCogs==null ? D.rev * industry(ind).cogsRate / 100 : D.realCogs;
@@ -2398,7 +2433,7 @@ function renderRules(p) {
     <li><b>근무표와 직위.</b> 「근무표」 탭에서 요일별 근무조와 휴무를 짜고 로테이션을 겁니다. 직원은 사원, 주임, 매니저, 점장 순서로 승진합니다. 직위가 오르면 발주, 근무표, 항의 응대를 맡길 수 있습니다. 직원마다 주 업무(제조·응대·청소)를 지시합니다.</li>
     <li><b>근로기준법을 지킵니다.</b> 급여는 최저임금 이상이어야 합니다. 주 15시간 이상 일하면 주휴수당을 줍니다. 8시간 근무에는 휴게 1시간을 줍니다. 상시 5인 이상이면 22시 이후 야간가산 ${F('rule.nightPremium')}%가 붙고 부당해고가 제한됩니다. 1년 이상 일하면 퇴직금을 줍니다. 예고 없이 해고하면 30일분 해고예고수당을 줍니다.</li>
     <li><b>지출은 실제와 같습니다.</b> 매달 1일에 급여, 4대보험, 월세 (부가세 포함), 공과금, 편의시설비, 대출 상환이 나갑니다. 1월과 7월에는 부가세를 냅니다. 5월에는 종합소득세를 냅니다 (법인은 3월 법인세). 월세는 매년 최대 5% 오릅니다.</li>
-    <li><b>재고와 발주.</b> 재료는 주문하고 며칠 뒤에 들어옵니다. 거래처마다 배송 일수와 쉬는 요일이 다릅니다. 공휴일에는 대부분 쉽니다. 재료가 떨어지면 손님을 돌려보내야 합니다. 쌓아 두면 매일 일부를 버립니다. 점장이 있으면 자동 발주가 휴무까지 계산합니다.</li>
+    <li><b>재고와 발주.</b> 재료는 주문하고 며칠 뒤에 들어옵니다. 거래처마다 배송 일수와 쉬는 요일이 다릅니다. 공휴일에는 대부분 쉽니다. 재료가 떨어지면 손님을 돌려보내야 합니다. 쌓아 두면 매일 일부를 버립니다. 담당자 없는 자동 발주는 기본 납기와 여유 재고 목표만 계산합니다. 발주서에서 납품 공백을 반영한 양을 직접 고를 수 있습니다.</li>
     <li><b>메뉴는 리포트를 보고.</b> 매주 메뉴별 판매, 이익, 추이가 올라옵니다. 올릴지, 내릴지, 단종할지 판단도 함께 나옵니다. 가격을 바꾸면 한 주 뒤 전후 비교가 나옵니다.</li><li><b>새 메뉴는 직원이 만든다.</b> 「메뉴」 탭 아래 「메뉴 개발」에서 직원에게 맡기거나 신메뉴 대회를 엽니다. 직원이 가져온 메뉴는 맛을 보고 원가와 팔릴 양을 따져 봅니다. 그런 다음 정식 메뉴, 시험 판매, 다듬기, 접기 가운데 고릅니다. 만든 직원에게 어떻게 보답하느냐가 신뢰와 다음 제안에 영향을 줍니다.</li>
     <li><b>준비하고 여는 가게.</b> 계약 뒤에는 개업 준비 기간입니다. 「그랜드 오픈」을 눌러야 영업이 시작됩니다. 그 뒤에도 매일 마감 후에는 「영업 시작」을 누를 때까지 준비 시간입니다. 자동으로 열기를 켤 수도 있습니다.</li>
     <li><b>면접은 약속을 잡아서.</b> 지원자가 되는 날짜 가운데 하루를 고릅니다. 그날이 되어야 면접을 봅니다. 지원자가 일정을 바꿔 달라고 하거나 나타나지 않을 수도 있습니다. 합격해도 며칠 뒤에야 출근하는 사람이 있습니다.</li>
@@ -2480,7 +2515,7 @@ document.addEventListener('click', ev => {
     case 'buyBldg': buyBuilding(); save(); render(true); break;
     case 'sellBiz': exitGame(true); break;
     case 'closeBiz': exitGame(false); break;
-    case 'slotSave': lsSet(LS_SLOT(b.dataset.id), S); addLog(`슬롯 ${b.dataset.id}에 저장했습니다.`); render(true); break;
+    case 'slotSave': if (failedClose === S) return saveInfo(); lsSet(LS_SLOT(b.dataset.id), S); addLog(`슬롯 ${b.dataset.id}에 저장했습니다.`); render(true); break;
     case 'slotLoad': ask({ title: `슬롯 ${jo(b.dataset.id, '을', '를')} 불러올까요?`, body: '지금 진행 중인 게임은 자동 저장에서 사라집니다. 남기려면 먼저 다른 슬롯에 저장하세요.', opts: [['불러온다', '', () => { const sl = lsGet(LS_SLOT(b.dataset.id)); if (!sl) return; sl.savedAt = Date.now(); lsSet(LS_SAVE, sl); S = null; location.reload(); }], ['취소', '', () => {}]] }); break;
     case 'dlToggle': S.dl.on = !S.dl.on; addLog(S.dl.on ? '배달앱에 입점했습니다.' : '배달을 중단했습니다.', 'ev'); save(); render(true); break;
     case 'loan': { const of = officeOfOld(b.dataset.id); if (S.phase === 'prep' && b.dataset.id === 'policy') { toast('아직 신청할 수 없습니다', '정책자금은 개업한 뒤에 신청할 수 있습니다.'); break; } if (of && !officeGo(of)) break; takeLoan(b.dataset.id); save(); render(true); break; }
@@ -2590,25 +2625,52 @@ document.addEventListener('click', ev => { if (!S) return;
   else if (ev.target.id === 'focusTog') { S.focusOn = !focusPref(); focusPeek = false; save(); planBar(); focusApply(); render(true); } });
 
 /* 저장: 이 기기(localStorage) + 계정(db) + 백업 코드 */
+let failedClose = null; // 마감 중 오류가 난 가게는 정상 기록을 다시 불러올 때까지 저장하지 않는다.
 let lsFail = false, loadedAt = 0, startedHow = '';
 const CL = { meta: null, col: null, ready: false, hold: false, busy: false, dirty: false, at: 0, last: 0, err: '', remote: null, offered: false };
 const CHUNK = 50000;
 function saveInfo() { const el = $('saveInfo'); if (!el) return; if (!S) { el.textContent = CL.meta ? '계정 저장 연결됨' : ''; return; }
+  if (failedClose === S) { el.textContent = '저장하지 못했습니다'; el.classList.add('warn'); return; }
   const t = S.savedAt ? new Date(S.savedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '';
-  const where = [CL.at ? '계정' : '', lsFail ? '' : '이 기기'].filter(Boolean).join(' + ');
+  const where = [CL.at && CL.at === S.savedAt ? '계정' : '', lsFail ? '' : '이 기기'].filter(Boolean).join(' + ');
   el.textContent = where ? `저장됨 ${t} · ${where}` : '저장할 곳이 없습니다 · 「백업」으로 보관하세요'; el.classList.toggle('warn', !where); }
-function cloudPush(force) { if (!CL.meta || !S || CL.hold || S.over) return; if (!CL.ready && !force) return; if (CL.busy) { CL.dirty = true; return; }
+// 번갈아 쓰는 두 묶음 중 마지막에 확정한 쪽은 건드리지 않는다. 구형 저장은 0번이다.
+function cloudPart(slot, i) { return CL.col.doc((slot === 1 ? 'save_b_' : 'save_') + i); }
+function cloudSlotOK(slot) { return slot == null || slot === 0 || slot === 1; }
+function cloudPush(force) { if (!CL.meta || !S || failedClose === S || CL.hold || S.over) return; if (!CL.ready && !force) return; if (CL.busy) { CL.dirty = true; return; }
   const now = Date.now(); if (!force && now - CL.last < 20000) { CL.dirty = true; return; }
-  const json = JSON.stringify(S), at = S.savedAt || now, parts = []; for (let i = 0; i < json.length; i += CHUNK) parts.push(json.slice(i, i + CHUNK));
+  save(); // 계정에는 이 기기에 방금 저장한 바로 그 상태를 올린다. 계정 사본의 저장 시각이 내용과 어긋나지 않는다.
+  const json = JSON.stringify(S), at = S.savedAt || now, day = S.day, name = String(S.cfg.name || ''), parts = [];
+  for (let i = 0; i < json.length; i += CHUNK) parts.push(json.slice(i, i + CHUNK));
   if (parts.length > 40) { CL.err = 'big'; return; }
   CL.busy = true; CL.dirty = false; CL.last = now;
-  (async () => { for (let i = 0; i < parts.length; i++) await CL.col.doc('save_' + i).set({ at, i, s: parts[i] });
-    await CL.meta.set({ at, n: parts.length, day: S.day, name: String(S.cfg.name || '') }); CL.at = at; CL.err = ''; CL.ready = true; })()
-    .catch(() => { CL.err = 'fail'; }).then(() => { CL.busy = false; saveInfo(); if (force === 'say') toast(CL.err ? '계정 저장 실패' : '저장했습니다', CL.err ? '이 기기에는 저장됐습니다. 잠시 뒤 다시 눌러 보세요.' : '계정에도 저장했습니다. 다른 기기에서 열어도 이어집니다.'); });
+  (async () => {
+    const snap = await CL.meta.get();
+    // 오래된 캐시로 쓰기 대상을 고르면 현재 저장을 덮을 수 있다.
+    if (snap.metadata && snap.metadata.fromCache) throw new Error('cached account save');
+    const old = snap.exists ? snap.data().slot : null;
+    if (!cloudSlotOK(old)) throw new Error('unknown account save slot');
+    const slot = old === 1 ? 0 : 1;
+    for (let i = 0; i < parts.length; i++) await cloudPart(slot, i).set({ at, i, s: parts[i] });
+    await CL.meta.set({ at, slot, n: parts.length, day, name });
+    CL.at = at; CL.err = ''; CL.ready = true;
+  })().catch(() => { CL.err = 'fail'; }).then(() => { CL.busy = false; saveInfo(); if (force === 'say') toast(CL.err ? '계정 저장 실패' : '저장했습니다', CL.err ? '이 기기에는 저장됐습니다. 잠시 뒤 다시 눌러 보세요.' : '계정에도 저장했습니다. 다른 기기에서 열어도 이어집니다.'); });
+  return true;
 }
-async function cloudRead() { const snap = await CL.meta.get(); if (!snap.exists) return { none: true, cache: !!(snap.metadata && snap.metadata.fromCache) };
-  const m = snap.data(), out = []; for (let i = 0; i < m.n; i++) { const c = await CL.col.doc('save_' + i).get(); if (!c.exists) return { broken: true }; const d = c.data(); if (d.at !== m.at) return { broken: true }; out.push(d.s); }
-  const st = JSON.parse(out.join('')); return { S: st, at: m.at, day: m.day, name: m.name }; }
+async function cloudRead() {
+  const snap = await CL.meta.get();
+  if (!snap.exists) return { none: true, cache: !!(snap.metadata && snap.metadata.fromCache) };
+  const m = snap.data(), out = [];
+  if (!m || !cloudSlotOK(m.slot) || !Number.isInteger(m.n) || m.n < 1 || m.n > 40) return { broken: true };
+  for (let i = 0; i < m.n; i++) {
+    const c = await cloudPart(m.slot, i).get();
+    if (!c.exists) return { broken: true };
+    const d = c.data();
+    if (!d || d.at !== m.at || (d.i != null && d.i !== i) || typeof d.s !== 'string') return { broken: true };
+    out.push(d.s);
+  }
+  const st = JSON.parse(out.join('')); return { S: st, at: m.at, day: m.day, name: m.name };
+}
 function cloudOffer() { const r = CL.remote; if (!r || !r.S || r.S.over) return;
   const label = `${r.S.cfg && r.S.cfg.name ? r.S.cfg.name + ' · ' : ''}${(r.S.day || 0) + 1}일째`;
   const take = () => { S = r.S; loadedAt = r.at; startedHow = 'cloud'; CL.at = r.at; CL.hold = false; lsFail = false; try { localStorage.setItem(LS_SAVE, JSON.stringify(S)); } catch (e) { lsFail = true; } showGame(); saveInfo(); };
@@ -2622,22 +2684,27 @@ function cloudOffer() { const r = CL.remote; if (!r || !r.S || r.S.over) return;
     const r = await Promise.race([cloudRead(), new Promise(res => setTimeout(() => res({ timeout: true }), 10000))]);
     if (r.S) { CL.remote = r; CL.ready = true; cloudOffer(); } else if (r.none && !r.cache) CL.ready = true; else if (r.broken) CL.ready = true;
     saveInfo(); }).catch(() => {}); })(0);
-{ const _e = endDay; endDay = () => { _e(); cloudPush(); }; }
+// 하루 마감 뒤의 계정 저장은 파일 끝의 마감 묶음에서 한다. 마감이 모두 끝난 다음의 상태를 올린다.
 setInterval(() => { if (CL.dirty) cloudPush(); }, 30000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && S && !S.over) { save(); cloudPush(true); } });
+function saveHidden() {
+  if (!S || S.over) return;
+  // 첫 조회가 끝나기 전에는 다른 기기의 기록이 더 최신일 수 있다.
+  if (!CL.ready || !cloudPush(true)) save();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveHidden(); });
 function openBackup() { const was = +($('speed').querySelector('[aria-pressed=true]') || { dataset: { s: 0 } }).dataset.s; if (S) setSpeed(0); modalOpen = true; $('modal').classList.add('on');
   $('mbox').innerHTML = `<p class="modal-kicker">저장</p><h2 class="modal-title">백업 코드</h2><p class="modal-body">게임은 자동으로 저장됩니다. 이 코드는 다른 기기나 다른 브라우저로 옮기거나, 따로 보관해 둘 때 씁니다. 「코드 만들기」로 나온 글자를 전부 복사해 메모장 등에 붙여 두세요. 불러올 때는 아래 칸에 붙여 넣고 「이 코드로 불러오기」를 누릅니다.</p>
     <textarea id="bkBox" class="ovrbox" rows="5" aria-label="백업 코드" placeholder="여기에 백업 코드가 나타납니다. 불러올 때는 여기에 붙여 넣으세요."></textarea><p class="small muted" id="bkMsg" role="status"></p>
     <div class="button-row" style="margin-top:10px"><button class="button" id="bkMake">코드 만들기</button><button class="button" id="bkCopy">복사</button><button class="button" id="bkLoad">이 코드로 불러오기</button><button class="button button-primary" id="bkClose">닫기</button></div>`;
   const box = $('bkBox'), msg = t => { $('bkMsg').textContent = t; };
-  $('bkMake').onclick = () => { if (!S) return msg('아직 진행 중인 게임이 없습니다. 불러오기만 할 수 있습니다.'); save(); box.value = JSON.stringify(S); box.select(); msg(`코드를 만들었습니다 (${Math.round(box.value.length / 1000)}천 자). 전부 복사해 두세요.`); };
+  $('bkMake').onclick = () => { if (S && failedClose === S) return msg('저장하지 못했습니다'); if (!S) return msg('아직 진행 중인 게임이 없습니다. 불러오기만 할 수 있습니다.'); save(); box.value = JSON.stringify(S); box.select(); msg(`코드를 만들었습니다 (${Math.round(box.value.length / 1000)}천 자). 전부 복사해 두세요.`); };
   $('bkCopy').onclick = () => { if (!box.value) $('bkMake').onclick(); if (!box.value) return; box.select(); const done = () => msg('복사했습니다.'), fail = () => { try { document.execCommand('copy') ? done() : msg('자동 복사가 막혀 있습니다. 칸 안의 글자를 직접 전체 선택해 복사하세요.'); } catch (e) { msg('자동 복사가 막혀 있습니다. 칸 안의 글자를 직접 전체 선택해 복사하세요.'); } };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(done, fail); else fail(); };
   $('bkLoad').onclick = () => { let o = null; try { o = JSON.parse(box.value.trim()); } catch (e) {} if (!o || !o.cfg || !o.emps || typeof o.day !== 'number') return msg('백업 코드가 아닙니다. 처음부터 끝까지 빠짐없이 붙여 넣었는지 확인하세요.');
     S = o; loadedAt = Date.now(); closeModal(); showGame(); save(); cloudPush(true); toast('불러왔습니다', `${S.cfg.name || '가게'} · ${S.day + 1}일째부터 이어집니다.`); };
   $('bkClose').onclick = () => { closeModal(); if (S) setSpeed(was); };
 }
-document.addEventListener('click', ev => { if (ev.target.id === 'saveBtn') { if (!S) return toast('아직 저장할 게임이 없습니다', '게임을 시작하면 자동으로 저장됩니다.'); save(); if (CL.meta) cloudPush('say'); else toast(lsFail ? '저장하지 못했습니다' : '저장했습니다', lsFail ? '이 브라우저는 저장 공간을 쓸 수 없습니다. 「백업」으로 코드를 보관하세요.' : '이 기기에 저장했습니다. 다른 기기로 옮기려면 「백업」을 쓰세요.'); }
+document.addEventListener('click', ev => { if (ev.target.id === 'saveBtn') { if (S && failedClose === S) return saveInfo(); if (!S) return toast('아직 저장할 게임이 없습니다', '게임을 시작하면 자동으로 저장됩니다.'); save(); if (CL.meta) cloudPush('say'); else toast(lsFail ? '저장하지 못했습니다' : '저장했습니다', lsFail ? '이 브라우저는 저장 공간을 쓸 수 없습니다. 「백업」으로 코드를 보관하세요.' : '이 기기에 저장했습니다. 다른 기기로 옮기려면 「백업」을 쓰세요.'); }
   else if (ev.target.id === 'backupBtn') openBackup(); });
 
 /* ───────── v18: 창업 대출 상품 고르기 · 관공서·은행 방문 ───────── */
@@ -3464,18 +3531,18 @@ function recFor(sup) { const est = estDailyCogs(), late = S.phase === 'open' && 
   return { est, arrive, next, cover, late, need: realOrderNeed(cover,est) }; }
 orderSection = dc => {
   const main = supOf(), sup = supList().find(s => s.id === OF.sid) || main, r = recFor(sup), dn = '일월화수목금토', O = V30().order;
-  const base = r.need, amt = realOrderAmount(base,OF.k), q = quote30(sup, amt), after = Math.max(0, S.stock + transit() - r.est * (r.arrive - S.day)) + amt, days = after / Math.max(r.est, 1), age = S.sAge || 0, want = r.next - r.arrive + S.ops.days, over = days > want + 1.5, under = days < want - 1;
+  const amt = orderFormAmount(sup,r,OF.k), q = quote30(sup, amt), after = Math.max(0, S.stock + transit() - r.est * (r.arrive - S.day)) + amt, days = after / Math.max(r.est, 1), age = S.sAge || 0, want = r.next - r.arrive + S.ops.days, over = days > want + 1.5, under = days < want - 1;
   const cal = Array.from({ length: 10 }, (_, i) => S.day + i).map(d => { const open = supOpen(sup, d), hn = holidayName(d), arr = S.orders.filter(o => o.arrive === d).reduce((a, o) => a + o.amt, 0);
     return `<div class="cal-day ${open ? '' : 'closed'} ${arr ? 'arrive' : ''}" title="${hn || ''}"><small>${dateOf(d).getMonth() + 1}/${dateOf(d).getDate()} ${dn[dateOf(d).getDay()]}</small><b>${arr ? '입고 ' + man(arr) : open ? (sup.days ? '배송' : '영업') : hn ? esc(hn) : '휴무'}</b></div>`; }).join('');
   const c = typeof cri === 'function' && cri().cur, ev = c ? `${criDef(c.id).name} ${Math.max(0, c.at - S.day)}일 뒤` : '', hol = [1, 2, 3, 4, 5].map(i => holidayName(S.day + i) ? `${dayLabel(S.day + i)} ${holidayName(S.day + i)}` : '').filter(Boolean).join(', ');
   const ap = (S.ap || []).reduce((a, x) => a + x.cost, 0);
   return `<h3 class="section-title">재고·발주 <span class="tag tag-red">거래처 조건·신선도 효과 가정</span></h3>
-    <div class="stat-row"><div><small class="muted">재고</small><b class="${S.stock < dc * .8 ? 'negative' : ''}">${man(S.stock)}</b></div><div><small class="muted">며칠 치</small><b>${(S.stock / Math.max(dc, 1)).toFixed(1)}일</b></div><div><small class="muted">오는 중</small><b>${man(transit())}</b></div><div><small class="muted">평균 보관</small><b class="${age > O.oldAt ? 'negative' : ''}">${age.toFixed(1)}일</b></div><div><small class="muted">하루 폐기율</small><b>${(spoilRate() * spoilMul() * 100).toFixed(1)}%</b></div><div><small class="muted">이번 주 폐기</small><b>${man(S.wk.waste)}</b></div>${ap ? `<div><small class="muted">외상 매입금</small><b>${man(ap)}</b></div>` : ''}</div>
+    <div class="stat-row"><div><small class="muted">재고</small><b class="${opsShortBefore(r.arrive,dc)>0 ? 'negative' : ''}">${man(S.stock)}</b></div><div><small class="muted">며칠 치</small><b>${(S.stock / Math.max(dc, 1)).toFixed(1)}일</b></div><div><small class="muted">오는 중</small><b>${man(transit())}</b></div><div><small class="muted">평균 보관</small><b class="${age > O.oldAt ? 'negative' : ''}">${age.toFixed(1)}일</b></div><div><small class="muted">하루 폐기율</small><b>${(spoilRate() * spoilMul() * 100).toFixed(1)}%</b></div><div><small class="muted">이번 주 폐기</small><b>${man(S.wk.waste)}</b></div>${ap ? `<div><small class="muted">외상 매입금</small><b>${man(ap)}</b></div>` : ''}</div>
     <p class="small muted">재료는 보관 기간이 길수록 폐기가 늘고, ${O.oldAt}일을 넘기면 손님 만족이 하락합니다. 대량 주문은 단가가 낮지만 보관 기간이 길어집니다. 소량·다빈도 주문은 신선하지만 최소 주문 금액과 배송비 부담이 있습니다.</p>
     <div class="of-box"><h4 class="sub-title">발주서</h4>
       <div class="form-grid"><label>어디에 주문할까요<select id="oSup">${supList().map(s => `<option value="${s.id}" ${s.id === sup.id ? 'selected' : ''}>${esc(s.name)}${s.id === main.id ? ' (주 거래처)' : ''}</option>`).join('')}</select></label>
       <label>여유 재고 목표 (도착 후 며칠 치를 남길지)<select id="odays">${[1, 2, 3, 4, 5, 7].map(d => `<option ${d === S.ops.days ? 'selected' : ''} value="${d}">${d}일 치</option>`).join('')}</select></label></div>
-      <p class="small">하루 평균 사용 <b>${man(r.est)}</b> · 지금 주문하면 <b>${dayLabel(r.arrive)}</b> 도착${r.late ? ' (오늘 주문 마감이 지남)' : ''}, 내일 주문하면 ${dayLabel(r.next)} 도착 · 그때까지 버틸 양과 여유분을 합친 추천량 <b>${man(Math.max(r.need, 0))}</b>${r.need <= 0 ? ' (지금은 주문하지 않아도 됩니다)' : ''}</p>
+      <p class="small">하루 평균 사용 <b>${man(r.est)}</b> · 지금 주문하면 <b>${dayLabel(r.arrive)}</b> 도착${r.late ? ' (오늘 주문 마감이 지남)' : ''}, 다음에 접수하면 ${dayLabel(r.next)} 도착 · 여유분을 포함한 추천량 <b>${man(Math.max(r.need, 0))}</b></p>
       <p class="small">${ev ? `<span class="tag tag-orange">${esc(ev)}</span> ` : ''}${hol ? `<span class="tag tag-blue">${esc(hol)}</span> ` : ''}<span class="tag">내일 예보 ${WXN[S.wxFc][0]}</span> 수요 증가가 예상되면 주문량을 늘리고, 감소가 예상되면 줄이세요.</p>
       <div class="segmented of-k">${[[.5, '절반'], [.75, '조금 적게'], [1, '추천량'], [1.25, '조금 넉넉히'], [1.5, '넉넉히'], [2, '두 배']].map(([k, n]) => `<button class="button" data-b="ofK" data-v="${k}" aria-pressed="${OF.k === k}">${n}</button>`).join('')}</div>
       <div class="stat-row"><div><small class="muted">주문 금액</small><b>${man(amt)}</b></div><div><small class="muted">결제 금액</small><b>${man(q.cost)}</b></div><div><small class="muted">결제</small><b>${PAYN(sup)}</b></div><div><small class="muted">도착 뒤 재고</small><b class="${over || under ? 'negative' : ''}">${days.toFixed(1)}일 치</b></div></div>
@@ -3484,7 +3551,7 @@ orderSection = dc => {
     ${S.orders.length ? `<ul class="small">${S.orders.map(o => `<li>${esc(o.sup)} · ${man(o.amt)} · ${dayLabel(o.arrive)} 도착 예정${o.paid ? ' · 선결제함' : ''}</li>`).join('')}</ul>` : ''}
     <h4 class="sub-title">${esc(sup.name)} 납품 달력 (10일)</h4><div class="cal">${cal}</div>
     <div class="segmented"><button class="button" data-op="order" data-v="auto" aria-pressed="${S.ops.order === 'auto'}">매일 아침 자동 발주</button><button class="button" data-op="order" data-v="manual" aria-pressed="${S.ops.order === 'manual'}">직접 발주</button></div>
-    <p class="small ${delegate('order') ? 'positive' : 'muted'}">${delegate('order') ? `발주 담당: <b>${esc(delegate('order').name)} ${rankName(delegate('order'))}</b>. 매일 아침 재고를 보고 주 거래처에 주문하고, 납품 검수도 맡습니다.` : S.ops.order === 'auto' ? '발주 담당 없음: 매일 아침 정해진 양만 주 거래처에 자동으로 주문합니다 (거래처 휴무 계산 안 함).' : '발주 담당 없음: 발주서를 보낼 때만 주문합니다.'}</p>
+    <p class="small ${delegate('order') ? 'positive' : 'muted'}">${delegate('order') ? `발주 담당: <b>${esc(delegate('order').name)} ${rankName(delegate('order'))}</b>. 매일 아침 재고를 보고 주 거래처에 주문하고, 납품 검수도 맡습니다.` : S.ops.order === 'auto' ? '담당자 없는 자동 발주는 기본 납기와 여유 재고 목표를 사용합니다. 마감과 휴무로 납품이 늦어지면 이번 발주량을 직접 검토하세요.' : '발주 담당 없음: 발주서를 보낼 때만 주문합니다.'}</p>
     <h4 class="sub-title">거래처 비교</h4><div class="facility-grid sup-grid">${supList().map(s => supCard(s, s.id === main.id)).join('')}</div>
     <p class="small muted">품질·납기·단가 인상 성향은 조사 (사장 시간) 하거나 여러 차례 거래해야 확인됩니다. 납품 시 주문서와 대조하는 검수가 필요합니다. 영업 시작 전에 사장이 직접 하거나, 출근한 직원이 숙련도에 따라 수행합니다. 마트 구매는 즉시 입고되지만 ${F('ops.martPremium')}% 비쌉니다. ${esc(ECON.suppliersNote)}</p>`;
 };
@@ -3591,8 +3658,8 @@ document.addEventListener('click', ev => {
     case 'jobStop': S.job = null; addLog('채용 공고를 내렸습니다.'); save(); render(true); break;
     case 'supQ': supLook(id, 'q'); break;
     case 'supR': supLook(id, 'r'); break;
-    case 'ofK': OF.k = +b.dataset.v; renderPanel(); break;
-    case 'order30': { const sup = supList().find(s => s.id === OF.sid) || supOf(), r = recFor(sup), amt = realOrderAmount(r.need,OF.k); if (placeOrder(amt, '사장 직접', sup.id)) { OF.k = 1; save(); render(true); } break; }
+    case 'ofK': OF.k = b.dataset.v==='gap'?'gap':+b.dataset.v; renderPanel(); break;
+    case 'order30': { const sup = supList().find(s => s.id === OF.sid) || supOf(), r = recFor(sup), amt = orderFormAmount(sup,r,OF.k); if (placeOrder(amt, '사장 직접', sup.id)) { OF.k = 1; save(); render(true); } break; }
   }
 });
 
@@ -4510,14 +4577,18 @@ function csDiag(skill, n) { const L = [], add = (lv, t, f) => L.push({ lv, t, f 
   for (const e of W.filter(e => e.loyalty < 35 || e.mood < 30).slice(0, 2)) add(2, `${e.name} 씨가 그만둘 조짐이 보입니다 (기분 ${Math.round(e.mood)}, 충성도 ${Math.round(e.loyalty)}).`, e.pay < (e.ask || e.pay) * .97 ? '급여가 본인이 바라는 수준보다 낮습니다. 면담에서 급여 이야기를 먼저 꺼내 보세요.' : '면담으로 사정을 듣고, 근무 시간이나 맡은 일을 조정해 보세요.');
   if (W.length) { const t = W.reduce((s, e) => s + (e.ot == null ? 50 : e.ot), 0) / W.length; if (t < 40) add(1, `직원들이 사장을 믿는 정도가 낮습니다 (평균 신뢰 ${Math.round(t)}).`, '급여를 제때 주고, 한 약속은 날짜에 지키는 것부터 하세요.'); }
   if (typeof lab === 'function' && S.lab && S.lab.st !== 'calm') add(2, '직원들 사이에 단체로 요구하려는 움직임이 있습니다.', '「직원」 탭 맨 위의 노사 상황을 보고, 불만 원인부터 줄이세요.');
-  if (y && y.srv) { const srv = y.srv.reduce((a, b) => a + b, 0), lost = y.lost.reduce((a, b) => a + b, 0); if (lost > 3 && lost / Math.max(1, srv + lost) > .12) { const pk = y.lost.indexOf(Math.max(...y.lost)); add(2, `어제 손님 ${lost}명이 기다리다 돌아갔습니다. ${pk}시 전후에 인력이 부족합니다.`, '그 시간대에 근무자를 한 명 더 세우거나 근무 시간을 옮기세요.'); } }
+  if (y?.pressure) add(2,'어제 응대가 어려웠던 시간',opsPressureText(y.pressure));
   if (S.phase !== 'prep' && S.clean < 50) add(2, `매장 청결이 ${Math.round(S.clean)}입니다. 손님 만족과 위생 점검에 바로 영향을 줍니다.`, '청소 담당을 정하거나 마감 청소 시간을 늘리세요.');
-  if (S.phase !== 'prep' && S.stock < estDailyCogs() * .8) add(2, '재고가 하루 치도 남지 않았습니다.', '발주가 늦으면 내일 판매할 재고가 부족합니다. 발주 목표 일수를 확인하세요.');
+  if (S.phase!=='prep') {
+    const t=orderTarget({holidays:false}), short=opsShortBefore(t.arrive,estDailyCogs());
+    if (short>0) add(2,`지금 주문해도 입고 전 재료가 ${won(short)} 부족할 수 있습니다.`,'입고일과 예약 물량을 대조하고 더 일찍 납품하는 거래처를 확인하세요.');
+  }
   if (S.phase !== 'prep' && S.rep < 45) add(2, `가게 평판이 ${Math.round(S.rep)}로 낮습니다.`, '새 손님을 부르는 홍보보다 지금 오는 손님의 불만 (기다림, 청결, 응대)을 먼저 줄이세요.');
   const lm = S.months && S.months[S.months.length - 1]; if (lm && lm.profit < 0) add(2, `지난달 ${man(-lm.profit)} 적자였습니다.`, '「장부」 탭에서 가장 큰 지출 항목부터 보세요. 인건비와 재료비가 매출의 몇 %인지가 기준입니다.');
   if (ms.idx > 1.15) add(1, `가격이 주변 시세보다 ${Math.round((ms.idx - 1) * 100)}% 높습니다.`, '손님이 가격표를 보고 나가는 일이 늘 수 있습니다. 잘 안 팔리는 것부터 값을 조정해 보세요.');
   else if (ms.idx < .92 && S.rep > 60) add(1, `평판에 비해 가격이 낮습니다 (시세의 ${Math.round(ms.idx * 100)}%).`, '잘 팔리는 것 한두 가지는 값을 조금 올려도 손님이 줄지 않을 가능성이 큽니다.');
-  if (S.wk && S.phase !== 'prep' && S.wk.waste > estDailyCogs() * 7 * .06) add(1, `이번 주 폐기가 ${man(S.wk.waste)}로 많습니다.`, '발주 목표 일수를 줄이고, 남는 재료는 그날 할인으로 돌리세요.');
+  if (S.wk && S.phase!=='prep' && Math.round(S.wk.natural)>Math.round(S.wk.spoilBase))
+    add(1,`이번 주 자연 폐기 ${won(S.wk.natural)} · 업종 기준 ${won(S.wk.spoilBase)}`,opsWasteText(S.wk.natural,S.wk.spoilBase,S.wk.shortages));
   try { for (const t of taxCalendar().filter(x => x.idx - S.day <= 14 && x.amt > 0).slice(0, 2)) add(1, `${fmtDate(dateOf(t.idx))} ${t.name} 예상 ${man(t.amt)}.`, '그만큼은 통장에 남겨 두세요. 세금은 늦으면 가산세가 붙습니다.'); } catch (err) { /* 달력 계산 실패는 진단에서 뺀다 */ }
   if (S.phase !== 'prep' && !(S.mkt || []).some(m => m.id !== 'cons' && m.demand > 0)) add(0, '지금 돌아가는 홍보가 없습니다.', '평판이 괜찮을 때 하는 홍보가 효과가 큽니다. 「운영」 탭의 마케팅을 보세요.');
   L.sort((a, b) => b.lv - a.lv); let out = L;
@@ -5095,7 +5166,7 @@ const dlRiderCost = () => { const R = DLX().rider, r = dl().rider; return R.wage
 { const _dh = deliveryHour; deliveryHour = (lam, cap, srv, ms, exVat, serviceable=srv) => { if (!ECON.v38) return _dh(lam, cap, srv, ms, exVat);
   if (!S.dl.on || prof().noDelivery || !ms.on.length) return; const T = B2().delivery, q = dl(), own = dlOwn(), n = poisson(lam * dlScn() * (prof().dlBoost || T.baseBoost) / 100 * (.6 + rating() / 10) * dlF());
   if (!n) return; const per = ms.on.reduce((s, m) => s + wt(m) * mcost(m), 0) / ms.P * ms.k * T.ticketMult, D = S.ds; let sD = Math.max(0, Math.min(n, Math.floor(cap - srv), per > 0 ? Math.floor(S.stock / per) : n)); if (own) sD = Math.min(sD, DLX().rider.cap);
-  if (hqAccount()) {
+  {
     // 매장 품절 손님에게 이미 배정한 조리 가능 인원을 배달에 중복 배정하지 않는다.
     const capacity=Math.max(0,Math.min(n,Math.floor(cap-serviceable),own?DLX().rider.cap:n));
     D.hqLostSupply=(D.hqLostSupply||0)+Math.max(0,capacity-sD);
@@ -5941,10 +6012,10 @@ const PFE = {
       [`제값을 ${H.inst.m}개월 분할로 받기로 하고 넘긴다 (${man(base)})`, '매출이 부진하면 전액 받지 못할 수 있습니다.', () => gxSell(base, '직원에게 승계 (분할)', { e, inst: true })],
       ['아직은 내가 한다고 한다', '', () => { boAdd(e, H.refuse.t, 0, '가게를 맡고 싶다는 부탁을 거절당했다'); if (Math.random() < H.refuse.quitP) e.loyalty = clamp((e.loyalty || 50) - 15, 0, 100); pfNote(`${e.name}에게 아직은 가게를 넘길 생각이 없다고 했습니다.`); }]] }); },
   renew(manual) { const R = GXX().renew, q = pf(); if (!S.fitout || S.cl || (!manual && (S.day - (S.openDay || 0) < R.minDays || S.day - q.renewAt < R.gap))) return false; q.renewAt = S.day;
-    const go = (X, nm) => { const c = pfR(S.fitout * X.pct / 100, 1e5); rpPay(c); S.suspend = Math.max(S.suspend || 0, X.close); q.renewUntil = S.day + X.close; ecFx('pfold', '', 0, 0); ecFx('pfrenew', '새로 단장한 매장', X.dem, X.days + X.close); pfNote(`${nm}: ${man(c)}을 투자해 ${X.close}일 동안 문을 닫고 공사합니다.`); };
-    ask({ title: manual ? '매장 리뉴얼' : '매장이 낡았다는 말이 들립니다', body: `${manual ? '' : '"음식은 괜찮은데 가게가 낡았다"는 후기가 늘었습니다. '}처음 인테리어에 ${man(S.fitout)}을 썼습니다. 공사하는 동안은 문을 닫아야 합니다. 비용과 효과는 가정입니다.`, opts: [
-      [`전면 리뉴얼 (${man(pfR(S.fitout * R.full.pct / 100, 1e5))}, ${R.full.close}일 휴업)`, `${R.full.days}일 동안 손님이 ${R.full.dem}% 늘어납니다.`, () => go(R.full, '전면 리뉴얼')],
-      [`도색과 조명만 바꾼다 (${man(pfR(S.fitout * R.part.pct / 100, 1e5))}, ${R.part.close}일 휴업)`, `${R.part.days}일 동안 손님이 ${R.part.dem}% 늘어납니다.`, () => go(R.part, '부분 리뉴얼')]].concat(manual ? [['그만둔다', '', () => {}]] : [
+    const go = (X, nm) => { const c = opsRenewCost(X); rpPay(c); S.suspend = Math.max(S.suspend || 0, X.close); q.renewUntil = S.day + X.close; ecFx('pfold', '', 0, 0); ecFx('pfrenew', '새로 단장한 매장', X.dem, X.days + X.close); pfNote(`${nm}: ${man(c)}을 투자해 ${X.close}일 동안 문을 닫고 공사합니다.`); };
+    ask({ title: manual ? '매장 리뉴얼' : '매장이 낡았다는 말이 들립니다', body: `${manual ? '' : '"음식은 괜찮은데 가게가 낡았다"는 후기가 늘었습니다. '}처음 인테리어에 ${man(S.fitout)}을 썼습니다. 공사하는 동안은 문을 닫아야 합니다. 비용과 효과는 가정입니다.`, html: opsRenewNote(R), opts: [
+      [`전면 리뉴얼 (${man(opsRenewCost(R.full))}, ${R.full.close}일 휴업)`, `${R.full.days}일 동안 손님이 ${R.full.dem}% 늘어납니다.`, () => go(R.full, '전면 리뉴얼')],
+      [`도색과 조명만 바꾼다 (${man(opsRenewCost(R.part))}, ${R.part.close}일 휴업)`, `${R.part.days}일 동안 손님이 ${R.part.dem}% 늘어납니다.`, () => go(R.part, '부분 리뉴얼')]].concat(manual ? [['그만둔다', '', () => {}]] : [
       ['그대로 둔다', `낡은 인상 때문에 ${R.old.days}일 동안 손님이 ${-R.old.dem}% 줄어듭니다.`, () => { ecFx('pfold', '낡은 매장', R.old.dem, R.old.days); pfNote('매장이 낡았다는 말이 있지만 그대로 두기로 했습니다.'); }]]) }); },
 };
 
@@ -6353,7 +6424,8 @@ function stInit() { if (!$('stTitle') || ST.on) return; ST.on = true;
   $('stArt').innerHTML = stArt(); { const im = $('stArt').querySelector('img'); if (im) im.onerror = () => { $('stArt').innerHTML = stArtOld(); }; } $('stBasis').textContent = ECON.meta.basisDate;
   document.querySelectorAll('#stTitle [data-ic]').forEach(i => { i.innerHTML = ic2(+i.dataset.ic, 34); });
   $('stNav').innerHTML = ST.steps.map((s, i) => `<button type="button" data-st="${i}" aria-selected="${i === 0}">${stIc(s[2], s[3], 26)}<span>${s[0]}<em>${i + 1}단계</em></span></button>`).join('');
-  const res = () => { const r = $('resumeBtn'), b = $('stResume'); b.hidden = r.hidden; b.querySelector(':scope > span').innerHTML = `이어하기<small>${esc(r.textContent.replace(/^저장된 게임 이어하기\s*/, '').replace(/^\(|\)$/g, ''))}</small>`; };
+  const res = () => { const r = $('resumeBtn'), b = $('stResume'), t = r.textContent, m = /^(계정에 )?저장된 게임 이어하기\s*\((.*)\)$/.exec(t); // 계정에 저장된 게임은 첫 줄에 표시하고, 둘째 줄은 이 기기의 저장과 같이 가게 이름과 날짜만 적는다
+    b.hidden = r.hidden; b.querySelector(':scope > span').innerHTML = `이어하기${m && m[1] ? '<small class="st-acct"> · 계정 저장</small>' : ''}<small>${esc(m ? m[2] : t.replace(/^저장된 게임 이어하기\s*/, ''))}</small>`; };
   res(); new MutationObserver(res).observe($('resumeBtn'), { attributes: true, childList: true, characterData: true, subtree: true });
   $('stNew').onclick = () => stShow(true); $('stBack').onclick = () => stShow(false); $('stResume').onclick = () => $('resumeBtn').click(); $('stHelp').onclick = () => $('helpBtn').click(); $('stGo').onclick = () => $('startBtn').click();
   $('stHall').onclick = () => { const b = $('stHallBox'); b.hidden = !b.hidden; if (!b.hidden) b.innerHTML = `<h3 class="section-title">지난 게임 결과</h3>${(lsGet(LS_RES) || []).length ? resultTable() : '<p class="empty">아직 끝낸 게임이 없습니다. 가게를 닫거나 넘기면 여기에 기록이 남습니다.</p>'}<p style="margin-top:10px"><button type="button" class="button" id="stHallX">닫기</button></p>`; const x = $('stHallX'); if (x) x.onclick = () => { b.hidden = true; }; };
@@ -6384,14 +6456,15 @@ function ofCard(s, o) {
 }
 orderSection = dc => {
   const main = supOf(), L = supList(), sup = L.find(s => s.id === OF.sid) || main, r = recFor(sup), dn = '일월화수목금토', O = V30().order;
-  const base = r.need, amtOf = k => realOrderAmount(base,k), amt = amtOf(OF.k), q = quote30(sup, amt), left = Math.max(0, S.stock + transit() - r.est * (r.arrive - S.day)) + hqIncoming(), after = left + amt, days = after / Math.max(r.est, 1), age = S.sAge || 0, want = r.next - r.arrive + S.ops.days, over = days > want + 1.5, under = days < want - 1;
+  const amtOf = k => orderFormAmount(sup,r,k), gap=orderTarget({gap:true},sup,r), gapCost=quote30(sup,amtOf('gap')).cost, amt = amtOf(OF.k), q = quote30(sup, amt), left = Math.max(0, S.stock + transit() - r.est * (r.arrive - S.day)) + hqIncoming(), after = left + amt, days = after / Math.max(r.est, 1), age = S.sAge || 0, want = r.next - r.arrive + S.ops.days, over = days > want + 1.5, under = days < want - 1;
   const cmp = L.map(s => ({ s, r: recFor(s), q: quote30(s, amt) })), fast = Math.min(...cmp.map(c => c.r.arrive)), cheap = Math.min(...cmp.map(c => c.q.cost)), sameA = cmp.every(c => c.r.arrive === fast), sameC = cmp.every(c => c.q.cost === cheap);
   const cal = Array.from({ length: 10 }, (_, i) => S.day + i).map(d => { const open = supOpen(sup, d), hn = holidayName(d), arr = S.orders.filter(o => o.arrive === d).reduce((a, o) => a + o.amt, 0);
     return `<div class="cal-day ${open ? '' : 'closed'} ${arr ? 'arrive' : ''}" title="${hn || ''}"><small>${dateOf(d).getMonth() + 1}/${dateOf(d).getDate()} ${dn[dateOf(d).getDay()]}</small><b>${arr ? '입고 ' + man(arr) : open ? (sup.days ? '배송' : '영업') : hn ? esc(hn) : '휴무'}</b></div>`; }).join('');
   const c = typeof cri === 'function' && cri().cur, ev = c ? `${criDef(c.id).name} ${Math.max(0, c.at - S.day)}일 뒤` : '', hol = [1, 2, 3, 4, 5].map(i => holidayName(S.day + i) ? `${dayLabel(S.day + i)} ${holidayName(S.day + i)}` : '').filter(Boolean).join(', ');
   const ap = (S.ap || []).reduce((a, x) => a + x.cost, 0);
   return `<h3 class="section-title">재고·발주 <span class="tag tag-red">거래처 조건·신선도 효과 가정</span></h3>
-    <div class="stat-row"><div><small class="muted">재고</small><b class="${S.stock < dc * .8 ? 'negative' : ''}">${man(S.stock)}</b></div><div><small class="muted">며칠 치</small><b>${(S.stock / Math.max(dc, 1)).toFixed(1)}일</b></div><div><small class="muted">오는 중</small><b>${man(transit())}</b></div><div><small class="muted">평균 보관</small><b class="${age > O.oldAt ? 'negative' : ''}">${age.toFixed(1)}일</b></div><div><small class="muted">하루 폐기율</small><b>${(spoilRate() * spoilMul() * 100).toFixed(1)}%</b></div><div><small class="muted">이번 주 폐기</small><b>${man(S.wk.waste)}</b></div>${ap ? `<div><small class="muted">외상 매입금</small><b>${man(ap)}</b></div>` : ''}</div>
+    <div class="stat-row"><div><small class="muted">재고</small><b class="${opsShortBefore(r.arrive,dc)>0 ? 'negative' : ''}">${man(S.stock)}</b></div><div><small class="muted">며칠 치</small><b>${(S.stock / Math.max(dc, 1)).toFixed(1)}일</b></div><div><small class="muted">오는 중</small><b>${man(transit())}</b></div><div><small class="muted">평균 보관</small><b class="${age > O.oldAt ? 'negative' : ''}">${age.toFixed(1)}일</b></div><div><small class="muted">하루 폐기율</small><b>${(spoilRate() * spoilMul() * 100).toFixed(1)}%</b></div><div><small class="muted">이번 주 폐기</small><b>${man(S.wk.waste)}</b></div>${ap ? `<div><small class="muted">외상 매입금</small><b>${man(ap)}</b></div>` : ''}</div>
+    <p class="small">${r.late?'오늘 주문 마감이 지났습니다. ':''}지금 주문하면 ${dayLabel(r.arrive)} 입고 · 다음 접수 시 ${dayLabel(r.next)} 입고<br>입고 전 예상 부족액 <b>${won(opsShortBefore(r.arrive,r.est))}</b> · 평균 사용액과 예약, 예정 입고 기준</p>
     <p class="small muted">재료는 보관 기간이 길수록 폐기가 늘고, ${O.oldAt}일을 넘기면 손님 만족이 하락합니다. 대량 주문은 단가가 낮지만 보관 기간이 길어집니다. 소량·다빈도 주문은 신선하지만 최소 주문 금액과 배송비 부담이 있습니다.</p>
     ${hqIncoming() ? '<p class="small">개점일 입고 예정 · 초도 상품 ' + won(hqIncoming()) + ' (선결제 완료, 권장 발주량에서 제외)</p>' : ''}
     <div class="of-box"><h4 class="sub-title of-step"><span>1</span> 어디에 주문할까요 <small>카드를 선택하면 해당 거래처의 발주서로 전환됩니다</small></h4>
@@ -6399,16 +6472,18 @@ orderSection = dc => {
       <p class="small muted">결제 금액은 아래에서 고른 양(${man(amt)}어치)을 거래처마다 주문했을 때의 금액입니다. 품질·납기·단가 인상 성향은 조사 (사장 시간) 하거나 여러 차례 거래해야 확인됩니다.</p>
       <h4 class="sub-title of-step"><span>2</span> 얼마나 주문할까요 <small>${esc(sup.name)}에 넣는 주문</small></h4>
       <div class="form-grid"><label>여유 재고 목표 (도착 후 며칠 치를 남길지)<select id="odays">${[1, 2, 3, 4, 5, 7].map(d => `<option ${d === S.ops.days ? 'selected' : ''} value="${d}">${d}일 치</option>`).join('')}</select></label></div>
-      <p class="small">하루 평균 사용 <b>${man(r.est)}</b> · 지금 주문하면 <b>${dayLabel(r.arrive)}</b> 도착${r.late ? ' (오늘 주문 마감이 지남)' : ''}, 내일 주문하면 ${dayLabel(r.next)} 도착 · 그때까지 버틸 양과 여유분을 합친 추천량 <b>${man(Math.max(r.need, 0))}</b>${r.need <= 0 ? ' (지금은 주문하지 않아도 됩니다)' : ''}</p>
+      <p class="small">하루 평균 사용 <b>${man(r.est)}</b> · 지금 주문하면 <b>${dayLabel(r.arrive)}</b> 도착${r.late ? ' (오늘 주문 마감이 지남)' : ''}, 다음에 접수하면 ${dayLabel(r.next)} 도착 · 여유분을 포함한 추천량 <b>${man(Math.max(r.need, 0))}</b>${amtOf('gap')>amtOf(1) ? ' (입고 시점과 예약을 고려하면 부족합니다. 납품 공백 반영 금액을 확인하세요.)' : ''}</p>
       <p class="small">${ev ? `<span class="tag tag-orange">${esc(ev)}</span> ` : ''}${hol ? `<span class="tag tag-blue">${esc(hol)}</span> ` : ''}<span class="tag">내일 예보 ${WXN[S.wxFc][0]}</span> 수요 증가가 예상되면 주문량을 늘리고, 감소가 예상되면 줄이세요.</p>
       <div class="segmented of-k">${[[.5, '절반'], [.75, '조금 적게'], [1, '추천량'], [1.25, '조금 넉넉히'], [1.5, '넉넉히'], [2, '두 배']].map(([k, n]) => `<button class="button" data-b="ofK" data-v="${k}" aria-pressed="${OF.k === k}"><b>${n}</b><small>${man(amtOf(k))} · 도착 뒤 ${((left + amtOf(k)) / Math.max(r.est, 1)).toFixed(1)}일 치</small></button>`).join('')}</div>
+      <div class="small"><button class="button" data-b="ofK" data-v="gap" aria-pressed="${OF.k==='gap'}">납품 공백 반영 · ${won(gapCost)} 결제 예정</button>
+      <p>기본 납기와 여유 재고의 합, 다음 납품까지 걸리는 기간 중 긴 쪽(${gap.cover}일)을 적용합니다. 재고와 예약, 날짜별 입고를 반영합니다. 오래 보관하면 폐기가 늘 수 있습니다. 발주서를 보낼 때만 주문하며 자동 발주 설정은 유지합니다.</p></div>
       <div class="stat-row"><div><small class="muted">주문 금액</small><b>${man(amt)}</b></div><div><small class="muted">결제 금액</small><b>${man(q.cost)}</b></div><div><small class="muted">결제</small><b>${PAYN(sup)}</b></div><div><small class="muted">도착 뒤 재고</small><b class="${over || under ? 'negative' : ''}">${days.toFixed(1)}일 치</b></div></div>
       <p class="small ${q.fee || over || under ? 'negative' : 'muted'}">${q.txt ? q.txt + '. ' : ''}${over ? `다음 납품까지 필요한 양(약 ${want}일 치)보다 많습니다. 보관 기간이 길어져 폐기량이 늘어납니다.` : under ? `다음 납품까지 필요한 양에 못 미칩니다(필요 약 ${want}일 치). 손님이 몰리면 품절됩니다.` : '양은 적당합니다.'}${sup.reg === false ? ' 처음 거래하는 곳이라 사업자등록증과 계좌 등록에 하루가 더 걸립니다.' : ''}${sup.bulkAt && amt < sup.bulkAt ? ` ${man(sup.bulkAt)} 이상 주문하면 ${sup.bulkDisc}% 할인됩니다.` : ''}</p>
       <div class="button-row"><button class="button button-primary" data-b="order30" ${amt > 0 ? '' : 'disabled'}>${esc(sup.name)}에 발주서 보내기: ${man(amt)}</button><button class="button" data-a="mart">마트에서 급히 사오기 (하루 치 ${man(dc * (1 + F('ops.martPremium') / 100))})</button></div></div>
     ${S.orders.length ? `<ul class="small">${S.orders.map(o => `<li>${esc(o.sup)} · ${man(o.amt)} · ${dayLabel(o.arrive)} 도착 예정${o.paid ? ' · 선결제함' : ''}</li>`).join('')}</ul>` : ''}
     <h4 class="sub-title">${esc(sup.name)} 납품 달력 (10일)</h4><div class="cal">${cal}</div>
     <div class="segmented"><button class="button" data-op="order" data-v="auto" aria-pressed="${S.ops.order === 'auto'}">매일 아침 자동 발주</button><button class="button" data-op="order" data-v="manual" aria-pressed="${S.ops.order === 'manual'}">직접 발주</button></div>
-    <p class="small ${delegate('order') ? 'positive' : 'muted'}">${delegate('order') ? `발주 담당: <b>${esc(delegate('order').name)} ${rankName(delegate('order'))}</b>. 매일 아침 재고를 보고 주 거래처에 주문하고, 납품 검수도 맡습니다.` : S.ops.order === 'auto' ? '발주 담당 없음: 매일 아침 정해진 양만 주 거래처에 자동으로 주문합니다 (거래처 휴무 계산 안 함).' : '발주 담당 없음: 발주서를 보낼 때만 주문합니다.'}</p>
+    <p class="small ${delegate('order') ? 'positive' : 'muted'}">${delegate('order') ? `발주 담당: <b>${esc(delegate('order').name)} ${rankName(delegate('order'))}</b>. 매일 아침 재고를 보고 주 거래처에 주문하고, 납품 검수도 맡습니다.` : S.ops.order === 'auto' ? '담당자 없는 자동 발주는 기본 납기와 여유 재고 목표를 사용합니다. 마감과 휴무로 납품이 늦어지면 이번 발주량을 직접 검토하세요.' : '발주 담당 없음: 발주서를 보낼 때만 주문합니다.'}</p>
     <p class="small muted">납품 시 주문서와 대조하는 검수가 필요합니다. 영업 시작 전에 사장이 직접 하거나, 출근한 직원이 숙련도에 따라 수행합니다. 마트 구매는 즉시 입고되지만 ${F('ops.martPremium')}% 비쌉니다. ${esc(ECON.suppliersNote)}</p>`;
 };
 document.addEventListener('click', ev => { if (!S) return; const c = ev.target.closest('[data-ofsup]'); if (!c) return;
@@ -8386,26 +8461,78 @@ function hqExit(rows) {
 const HQ_WINDOW = 7;
 const HQ_DAYS = [1,2,3,4,5,7];
 const hqFields = ['rev','cogs','waste','shortages','served','lost','wait'];
+// 마감 때 확정한 재고·대기 자료만 읽는다. 개인 점포에는 본사 계약이나 결제 기능을 만들지 않는다.
+function opsPeak(a,b) {
+  if (!b || !Number.isInteger(b.hour) || b.hour<0 || b.hour>23 || !(b.excess>0) ||
+      ![b.excess,b.slots,b.queue].every(v=>Number.isFinite(v)&&v>=0) || (b.load!=null&&!Number.isFinite(b.load))) return a;
+  return !a || b.excess>a.excess ? b : a;
+}
+function opsPressureText(peak) {
+  if (!opsPeak(null,peak)) return '기록된 시간에 조리·좌석·대기 한도를 넘겨 놓친 손님이 없습니다.';
+  const why={staff:'응대 인력이 없습니다. 근무표와 휴게 시간을 확인하세요.',
+    seat:'빈 좌석이 부족했습니다. 좌석 회전과 단체 예약 시간을 확인하세요.',
+    kitchen:'조리 여력이 부족했습니다. 교대 시간과 메뉴별 준비 시간을 확인하세요.'};
+  return peak.hour+'시 이탈 '+peak.excess+'명 · '+(Object.hasOwn(why,peak.reason)?why[peak.reason]:'영업 기록을 확인하세요.');
+}
+function opsWasteText(natural,baseline,shortages) {
+  if (natural==null) return '이전 기록에서 폐기 원인을 구분할 수 없습니다. 수량 판단을 보류합니다.';
+  if (Math.round(natural)>Math.round(baseline))
+    return shortages ? '품절과 자연 폐기 초과가 겹쳤습니다. 수량 변경 전 입고 요일과 재료별 소진 순서를 대조하세요.' :
+      '자연 폐기가 업종 기준을 넘었습니다. 보관 상태와 입고 단위를 확인하세요.';
+  if (shortages) return '품절이 있었습니다. 납품 마감 시각과 예약용 재료를 확인하세요.';
+  return '자연 폐기가 업종 기준 이내입니다. 준비 잔량·불량 등은 별도로 확인하세요.';
+}
+function opsReview() {
+  const rows=hqRecent(hqAccount()||S.opsReview||{});
+  const n=rows.length, shortages=rows.reduce((v,r)=>v+r.shortages,0);
+  const peak=rows.reduce((v,r)=>opsPeak(v,r.pressure),null);
+  const measured=rows.every(r=>Number.isFinite(r.stock)&&Number.isFinite(r.natural)&&r.natural>=0&&r.natural<=r.waste);
+  const natural=measured ? rows.reduce((v,r)=>v+r.natural,0) : null;
+  const baseline=measured ? rows.reduce((v,r)=>v+r.stock*spoilRate(),0) : null;
+  const other=measured ? rows.reduce((v,r)=>v+r.waste-r.natural,0) : null;
+  const pressureKnown=rows.every(r=>Object.hasOwn(r,'pressure') && (r.pressure===null||opsPeak(null,r.pressure)));
+  return {n,shortages,natural,baseline,other,peak,pressureKnown};
+}
+function opsReviewBox() {
+  const x=opsReview(), peak=x.peak, ops=ECON.ops[S.cfg.ind], ms=menuStats();
+  const p=spoilRate()*100;
+  const status=x.n===HQ_WINDOW;
+  const summary=status ? opsWasteText(x.natural,x.baseline,x.shortages) :
+    '마감 기록 '+x.n+' / 7일 · 일주일을 마감한 뒤 비교합니다.';
+  return `<section class="hq-card ops-review" data-ops-review>
+    <strong>${esc(industry(S.cfg.ind).name)} · 재고와 대기</strong>
+    <p>${summary}</p>
+    ${status?`<dl class="hq-grid"><dt>최근 7일 품절</dt><dd>${x.shortages}일</dd>
+    ${x.natural==null?'':`<dt>자연 폐기 / 기준</dt><dd>${won(x.natural)} / ${won(x.baseline)}</dd><dt>그 밖의 폐기</dt><dd>${won(x.other)}</dd>`}</dl>
+    <p>${x.pressureKnown?opsPressureText(peak):'이전 기록에 시간별 이탈 자료가 없어 비교를 보류합니다.'}</p>`:''}
+    <details><summary>업종별 계산 기준</summary>
+      <p>게임 가정 · 하루 폐기율 ${+p.toFixed(3)}%, 체류 ${ops.stayMin}분, 포장 ${ops.takeout}%, 대기 한계 ${F('rule.patienceMin')}분입니다. 현재 메뉴 기준 손님당 준비 시간은 ${(ms.prep*ms.k).toFixed(1)}분입니다.</p>
+      <p>매일 폐기 전 재고에 업종 폐기율을 곱해 합산합니다. 준비 잔량·검수 불량·기한 경과로 따로 버린 재료와 예약 불참 폐기는 기준 비교에서 뺍니다.</p>
+      <p>마감한 7일에서 이탈이 가장 컸던 한 시간을 봅니다. 예약 몫을 뺀 조리 여력과 좌석·포장 조건에 다음 시간까지 기다릴 수 있는 인원을 더합니다. 품절 시간은 제외하며 영업 마지막 시간에는 대기를 넘기지 않습니다.</p>
+      ${x.pressureKnown&&peak?`<p>해당 시간 응대 한도 ${peak.slots}명 · 대기 한도 ${peak.queue}명 · ${peak.load==null?'응대 불가':'한도 대비 수요 '+peak.load+'%'}</p>`:''}
+    </details></section>`;
+}
+
 function hqDiscard(amount, previous=false) {
-  const a=hqAccount();
-  if (!a || !(amount>0)) return;
+  const a=hqAccount()||S.opsReview;
+  if (!(amount>0)) return;
   // 준비 잔량은 날짜가 바뀐 뒤 확정된다. 마감한 전날에만 합산한다.
   if (previous) {
-    const row=Array.isArray(a.reviews) && a.reviews.find(r=>r?.day===S.day-1);
+    const row=Array.isArray(a?.reviews) && a.reviews.find(r=>r?.day===S.day-1);
     if (row) { row.waste+=amount; row.leftover=(row.leftover||0)+amount; }
   } else if (S.ds) S.ds.hqDiscard=(S.ds.hqDiscard||0)+amount;
 }
 function hqReviewDay(D, waste) {
-  const a = hqAccount();
-  if (!a || S.over || S.openDay == null || S.day < S.openDay) return;
+  if (S.over || S.openDay == null || S.day < S.openDay) return;
+  const contract=hqAccount(), a=contract || (S.opsReview ||= {});
   const sum = arr => arr.reduce((v,x) => v+x,0);
   const row = {day:S.day, rev:D.rev, cogs:Math.max(0,(D.realCogs || 0)-waste), natural:waste, waste:waste+(D.hqDiscard||0),
     stock:S.stock+waste, shortages:D.so || D.hqLostSupply ? 1 : 0, served:sum(D.srv)+(D.dl||0),
     lost:sum(D.lost)+(D.dlLost||0), wait:D.wait, waitN:D.waitN, card:(D.realCard||0)+(D.hqRetailCard||0),
     dlFee:D.dlFee||0, retailCost:D.hqRetailCogs||0,
-    lostSupply:D.hqLostSupply||0, late:D.hqLate||0, lateSid:D.hqLateSid};
+    pressure:D.pressure||null, lostSupply:D.hqLostSupply||0, late:D.hqLate||0, lateSid:D.hqLateSid};
   a.reviews = [row,...hqRecent(a).filter(x=>x.day>S.day-HQ_WINDOW)];
-  if ((S.day-S.openDay+1)%HQ_WINDOW===0 && a.reviews.length===HQ_WINDOW)
+  if (contract && (S.day-S.openDay+1)%HQ_WINDOW===0 && a.reviews.length===HQ_WINDOW)
     addLog('본사 정기 점검 · 「운영」에서 지난 7일 기록과 추천을 확인하세요. 승인 전에는 설정이 바뀌지 않습니다.','ev');
 }
 function hqRecent(a) {
@@ -8740,7 +8867,7 @@ function hqOpen(mode='review',message='') {
 document.addEventListener('click',ev=>{ if (ev.target.closest('[data-hq-open]')) hqOpen(); });
 {
   const baseOps=renderOps;
-  renderOps=p=>{ baseOps(p); const entry=hqEntry(); if (entry) p.insertAdjacentHTML('afterbegin',entry); };
+  renderOps=p=>{ baseOps(p); p.insertAdjacentHTML('afterbegin',hqEntry()+opsReviewBox()); };
 }
 
 function hqBooks() {
@@ -9011,6 +9138,7 @@ function realCancel(b,why,h=null,count=b.left!=null?b.left:b.n) {
   R.rejected+=count;
   if(refund){S.cash-=b.deposit;b.deposit=0;}
   if(h!=null && S.ds){S.ds.arr[h]+=count;S.ds.lost[h]+=count;S.ds.dem+=count;S.ds.sat+=15*count*.4;S.ds.satN+=count*.4;}
+  if(h!=null && S.ds && why==='재고 부족') S.ds.hqLostSupply=(S.ds.hqLostSupply||0)+count;
   b.cut=before+count; repAdd(-(Math.min(2,b.cut/10)-Math.min(2,before/10)));
   addLog(b.label+' '+count+'명 미이행: '+why+realBrokenWhy(b,why,h)+(refund?' · 예약금 반환':''),'ev red');
   if(b.customerId){const c=cxFind(b.customerId);if(c)bondAdd(c,-3*count/b.n);}
@@ -9307,7 +9435,7 @@ function realGroupLines(){
 }
 function realOpsBox(){
   const R=realState(), B=plannedGroups().sort((a,b)=>a.day-b.day||a.hour-b.hour), L=realGroupLines(), y=S.yday, n=y?y.srv.reduce((a,b)=>a+b,0):0, lost=y?y.lost.reduce((a,b)=>a+b,0):0;
-  const targets=recFor(supList().find(s=>s.id===OF.sid)||supOf()),need=realOrderAmount(targets.need,OF.k), staff=active().filter(e=>e.fatigue>75||e.stress>75);
+  const supplier=supList().find(s=>s.id===OF.sid)||supOf(),targets=recFor(supplier),need=orderFormAmount(supplier,targets,OF.k), staff=active().filter(e=>e.fatigue>75||e.stress>75);
   return `<section class="real-card"><h3 class="section-title">예약·운영 리스크</h3><div class="stat-row"><div><small>예약 이행</small><b>${R.served}명</b></div><div><small>미이행</small><b>${R.rejected}명</b></div><div><small>오늘 권장 발주</small><b>${man(need)}</b></div><div><small>어제 놓친 고객</small><b>${NPercent(lost,n+lost)}</b></div><div><small>과로 위험 직원</small><b>${staff.length}명</b></div><div><small>발주 위임</small><b>${delegate('order')?esc(delegate('order').name):'미지정'}</b></div><div><small>사장 피로</small><b>${Math.round(own().fat||0)}/100</b></div></div>
   ${L.length?'<ul class="small grp-list">'+L.join('')+'</ul>':'<p class="small muted">대기 중인 예약 없음</p>'}
   ${groupWarning(B,targets)}<p class="small muted">예약 손님은 시간대별 조리 능력·좌석·재고를 일반 손님과 함께 쓰고 먼저 응대받습니다. 단체는 머무는 시간에 나눠 조리하며 좌석은 도착할 때 전원분을 씁니다. 가능 여부는 지금 근무표 기준이고, 재료 부족은 예약 목록 아래의 경고로 따로 표시합니다. 이행한 인원만 매출로 기록하고, 한 명도 이행하지 못하면 예약금을 전액 반환합니다.</p></section>`;
@@ -9316,7 +9444,7 @@ function NPercent(x,total){return total?Math.round(x/total*100)+'%':'—';}
 function realMarketBox(){return flowCard();}
 {const base=netWorth;netWorth=()=>base()+realAR()-realDepositTotal()+shopFacilities.refundTotal();}
 {const base=monthly;monthly=d=>{const n0=S.months.length, ret=base(d);if(S.months.length>n0)stampLabor(S.months.at(-1));realMarketMonth();return ret;};}
-{const base=renderBooks;renderBooks=p=>{base(p);p.insertAdjacentHTML('afterbegin',realFlowBox()+laborCard());};}
+{const base=renderBooks;renderBooks=p=>{base(p);p.insertAdjacentHTML('afterbegin',realFlowBox()+opsCashBox()+laborCard());};}
 {const base=renderCust;renderCust=p=>{base(p);p.insertAdjacentHTML('afterbegin',realCustomersBox());};}
 {const base=renderOps;renderOps=p=>{base(p);p.insertAdjacentHTML('afterbegin',realOpsBox());};}
 {const base=renderTown;renderTown=p=>{base(p);p.insertAdjacentHTML('afterbegin',realMarketBox());};}
@@ -9351,6 +9479,78 @@ function groupWarning(list,target){
     if(used>available)return '<p class="v2-warn">'+fmtDate(dateOf(b.day))+' 예약까지 재료 '+won(Math.ceil(used-available))+' 부족 · '+(target.arrive>b.day?'지금 발주하면 예약일 뒤에 입고됩니다. 「운영」 탭의 마트 구매로 보충하세요.':'예약분을 포함해 미리 발주하세요.')+' 일반 손님 사용분은 별도입니다.</p>';
   }return '';
 }
+// 자금 안내는 장부와 지급 계획만 읽는다. 월 정산·발주·공사는 기존 경로에서만 실행한다.
+const CASH_FORECAST_DAYS = 28; // 기존 현금 예정표의 최장 기간
+function opsAsSalary() {
+  return S.cfg.biz==='corp' && S.pf?.corp?.st==='on';
+}
+function opsCash(cost=0, close=0) {
+  const m=S.months.at(-1), draw=S.owner?.draw || 0;
+  const net=m ? m.profit-(m.tax||0) : null;
+  const taken=Number.isFinite(m?.drawPaid) ? m.drawPaid : null;
+  const today=dateOf(S.day);
+  const first=S.day+new Date(today.getFullYear(),today.getMonth()+1,0).getDate()-today.getDate()+1;
+  const end=Math.max(first,S.day+CASH_FORECAST_DAYS,S.day+close);
+  // 입금 전 정산대금은 오늘 쓸 수 없다. 미이행 예약·선수금은 반환에 대비해 남겨 둔다.
+  const held=realDepositTotal(), now=S.cash-cost;
+  const payments=new Map();
+  function reserve(day,amount) {
+    const due=Math.max(S.day,day);
+    payments.set(due,(payments.get(due)||0)+amount);
+  }
+  for (const x of S.ap||[]) reserve(x.due,x.cost);
+  // 검수 전 발주는 주문 당시 금액으로 추정한다. 검수 결과와 납품 지연은 예측하지 않는다.
+  function order(o,arrival) {
+    if (!o || o.paid) return;
+    const supplier=S.sups?.find(v=>v.id===o.sid);
+    reserve(arrival+(supplier?.pay==='net' ? supplier.netDays : 0),o.cost);
+  }
+  for (const o of S.orders||[]) order(o,o.arrive);
+  for (const d of S.dock||[]) order(d.o,S.day);
+  let available=now-held-(payments.get(S.day)||0), low=available, lowDay=S.day;
+  for (let day=S.day+1;day<=end;day++) {
+    for (const r of S.realism.receivable) if (r.due===day) available+=r.amount;
+    available-=payments.get(day)||0;
+    const items=dueBudget(day,available);
+    // 장부에서 계산한 세금 환급 예상액은 확정 입금으로 보지 않는다.
+    for (const [,amount] of items) available-=Math.max(0,amount);
+    if (day===first) {
+      // 현금 부족 시 실제 인출은 생략된다. 계획액이 모자란 경우도 안내에는 포함한다.
+      if (!items.some(([key])=>key==='생활비')) available-=draw;
+      if (opsAsSalary()) available-=pfR(draw*GXX().corp.ins/100,1e3);
+    }
+    if (available<low) { low=available; lowDay=day; }
+  }
+  return {cash:S.cash,now,held,net,taken,draw,salary:!!m?.drawSalary,
+    planned:m?.drawPlan??null,first,end,low,lowDay,defer:low<0};
+}
+function opsCashBox() {
+  const x=opsCash();
+  const last=x.net==null ? '첫 결산 전입니다.' :
+    '직전 결산 순손익 <b>'+won(x.net)+'</b> · 실제 '+(x.salary?'대표 급여':'생활비 인출')+' '+
+    (x.taken==null?'기록 없음':'<b>'+won(x.taken)+'</b>')+
+    (x.taken!=null && x.taken<x.planned?' (계획 '+won(x.planned)+' 중 잔액 부족)':'');
+  return `<section data-ops-cash class="real-card"><strong>생활비와 운영자금</strong>
+    <p class="small">${last}</p>
+    <p class="small">현재 현금 <b>${won(x.cash)}</b> · 다음 1일 생활비 계획 ${won(x.draw)}</p>
+    <p class="${x.defer?'v2-warn':'v2-note'}">${fmtDate(dateOf(x.end))}까지 예상 최저 여유 자금 <b>${won(x.low)}</b>${x.defer?' · 지출 전에 「사장 생활」에서 생활비 계획을 검토하세요.':''}</p>
+    <details><summary>계산 기준</summary><p class="small muted">직전 순손익은 영업이익에서 장부상 세금을 뺀 값입니다. 개인사업자의 생활비는 현금 인출이며 전환 법인의 대표 급여는 장부 비용에 포함됩니다. 예약금·선수금 ${won(x.held)}을 남겨 두고 정산일별 입금과 외상·기발주 대금, 월초 급여·임차료, 생활비 계획, 세금·계약 비용을 반영합니다. 새 매출·발주와 미확정 환급은 제외합니다.</p></details></section>`;
+}
+function opsRenewCost(option) {
+  return pfR(S.fitout*option.pct/100,1e5);
+}
+function opsRenewNote(R=GXX().renew) {
+  const line=(name,option)=>{
+    const cost=opsRenewCost(option), x=opsCash(cost,option.close);
+    const warning=x.defer?' · <b>공사 보류 권고</b>':'';
+    return `<p class="${x.defer?'v2-warn':'v2-note'}"><b>${name}</b> · 공사비 ${won(cost)}${warning}<br>
+      지급 직후 현금 ${won(x.now)} · ${fmtDate(dateOf(x.end))}까지 예상 최저 여유 자금 ${won(x.low)}</p>`;
+  };
+  return `<div data-ops-renew><strong>현재 현금 ${won(S.cash)}</strong>
+    ${line('전면 공사',R.full)}${line('부분 공사',R.part)}
+    <p class="small muted">예약금·선수금을 남겨 두고 정산 예정 입금, 외상·기발주 대금, 월초 생활비·급여·임차료와 세금·계약 비용을 반영했습니다. 새 매출·발주와 공사 후 매출 증가는 제외한 추정입니다.</p></div>`;
+}
+
 function dueBudget(day,cash){
   const date=dateOf(day), dd=date.getDate(), mm=date.getMonth()+1, items=[], add=(name,v)=>{if(v)items.push([name,v])};
   shopFacilities.budget(day, add);
@@ -9383,7 +9583,7 @@ function dueBudget(day,cash){
 }
 function realCashForecast(days=7){
   const R=realState(), out=[];let confirmed=S.cash, cash=S.cash;
-  for(let d=S.day+1;d<=S.day+Math.min(days,28);d++){
+  for(let d=S.day+1;d<=S.day+Math.min(days,CASH_FORECAST_DAYS);d++){
     const inAmt=R.receivable.filter(x=>x.due===d).reduce((a,x)=>a+x.amount,0);
     const outAmt=(S.ap||[]).filter(x=>x.due===d).reduce((a,x)=>a+(x.cost||0),0);
     confirmed+=inAmt-outAmt; cash+=inAmt-outAmt;
@@ -9908,10 +10108,29 @@ initSetup=function(){
 
 
 /* 마감 중의 저장은 마감이 모두 끝난 뒤에 한 번 한다.
-   기본 마감의 정기 저장이 뒤에 덧붙인 마감 처리(예약·사건·세무 등)보다 먼저 실행되어, 저장 직후 앱이 닫히면 그날의 뒤쪽 처리가 빠진 상태로 이어지던 순서를 바로잡는다. */
+   기본 마감의 정기 저장이 뒤에 덧붙인 마감 처리(예약·사건·세무 등)보다 먼저 실행되어, 저장 직후 앱이 닫히면 그날의 뒤쪽 처리가 빠진 상태로 이어지던 순서를 바로잡는다.
+   하루 마감 뒤의 계정 저장도 마감이 모두 끝난 뒤에 한다. 마감 도중의 상태가 이전 저장 시각을 단 채 계정에 올라가던 순서를 바로잡는다.
+   계정에 올릴 때는 이 기기에도 저장하므로, 올린 날에는 정기 저장을 따로 하지 않는다. 휴무일은 closedDay가 휴무 표시를 되돌린 뒤에 올린다.
+   마감이 오류로 중단되면 계정에 올리지 않는다. */
 { const _ed = endDay, _sv = save; let closing = 0, wanted = false;
   save = function () { if (closing) { wanted = true; return; } return _sv.apply(this, arguments); };
-  endDay = function () { closing++; try { return _ed.apply(this, arguments); } finally { if (!--closing && wanted) { wanted = false; _sv(); } } }; }
+  endDay = function () { let done = false; closing++;
+    try { const out = _ed.apply(this, arguments); done = true; return out; }
+    finally {
+      if (!--closing) {
+        const periodic = wanted;
+        wanted = false;
+        if (!done) {
+          failedClose = S;
+          CL.dirty = false;
+          setSpeed(0);
+          saveInfo();
+        } else if (S && !S.closedToday && !cloudPush() && periodic) _sv();
+        // 휴무일의 기기 저장과 계정 저장은 closedDay가 휴무 표시를 해제한 뒤 처리한다.
+      }
+    }
+  };
+}
 
 // Bundled inside the engine's lexical scope. Keep player state out of window.
 function webReady() {
@@ -9961,7 +10180,7 @@ function webReady() {
   delete window.ssimInstallUpdate;
 }
 
-fetch('data/economy.json?v=da6f691bf5077d212e01', {integrity:'sha256-ZgDzMMSSY6/2+UX3+MHQUGIZ3cOETDYA1ZX7/YdNz1A='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=79606aef1838c19af66e', {integrity:'sha256-ZgDzMMSSY6/2+UX3+MHQUGIZ3cOETDYA1ZX7/YdNz1A='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
