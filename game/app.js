@@ -167,9 +167,9 @@ const hc5 = () => active().length + (S.brs || []).reduce((a, b) => a + (b.st ===
 function sched(e) { if (!e.sched) e.sched = Array.from({ length: 7 }, (_, d) => (e.offs || []).includes(d) ? 'off' : e.shift); return e.sched; }
 const shiftOn = (e, dow) => sched(e)[dow];
 const workH = e => e.type === 'full' ? 8 : Math.max(3, Math.round(e.weekly / 5));
-function shiftSpan(e, dow) { // [시작, 끝) 시각, 휴게 시각
+function shiftSpan(e, dow, hours=S.hours) { // [시작, 끝) 시각, 휴게 시각
   const sh = dow == null || shiftOn(e, dow) === 'off' ? e.shift : shiftOn(e, dow);
-  const o = S.hours.open, c = S.hours.close, wh = workH(e), span = wh + (wh >= 8 ? 1 : wh >= 4 ? 0.5 : 0);
+  const o = hours.open, c = hours.close, wh = workH(e), span = wh + (wh >= 8 ? 1 : wh >= 4 ? 0.5 : 0);
   const len = Math.ceil(span); let st = sh === 'open' ? o : sh === 'close' ? c - len : Math.round((o + c - len) / 2);
   st = clamp(st, Math.min(o, c - len), Math.max(o, c - len));
   return { st, en: st + len, brk: wh >= 4 ? st + Math.floor(len / 2) : -1 };
@@ -182,12 +182,12 @@ function onDuty(e, h, dow, staff=S.emps) {
   return rosterOn(e, h, dow, staff);
 }
 // 근무표만 본 근무 여부. 오늘의 결근·지각·대근은 따지지 않으므로 다른 날의 근무 예정을 볼 때 쓴다.
-function rosterOn(e, h, dow, staff=S.emps) {
+function rosterOn(e, h, dow, staff=S.emps, hours=S.hours) {
   if (!(e.status === 'work' || e.status === 'notice') || shiftOn(e, dow) === 'off') return false;
-  const s = shiftSpan(e, dow); if (!(h >= s.st && h < s.en)) return false;
+  const s = shiftSpan(e, dow, hours); if (!(h >= s.st && h < s.en)) return false;
   if (h !== s.brk) return true;
   // 휴게 시간: 교대해 줄 사람이 있을 때만 자리를 비움. 혼자면 손님 없는 틈에 나눠 쉬는 것으로 봄 (가정)
-  return !staff.some(o => { if (o === e || !(o.status === 'work' || o.status === 'notice') || shiftOn(o, dow) === 'off') return false; const t = shiftSpan(o, dow); return h >= t.st && h < t.en && h !== t.brk; });
+  return !staff.some(o => { if (o === e || !(o.status === 'work' || o.status === 'notice') || shiftOn(o, dow) === 'off') return false; const t = shiftSpan(o, dow, hours); return h >= t.st && h < t.en && h !== t.brk; });
 }
 function gapInfo(dow, staff=S.emps, owner=shiftIncludes) { // 근무자가 없는 시각과 이유
   const hs = []; for (let h = S.hours.open; h < S.hours.close; h++) if (!(dow === dateOf(S.day).getDay() && owner(h)) && !staff.some(e => onDuty(e, h, dow, staff))) hs.push(h);
@@ -8688,18 +8688,60 @@ function rhBase(c) {
     ptax:mv('재산세'),taxIndex:(6-firstMonth+12)%12,debtPay:schedule[0].payment,
     interest:schedule[0].interest,dep:(q.fitout||0)/60,frPct:c.shopType==='franchise'?hqPercent(c)/100:0};
 }
-// 첫해는 현재 엔진의 월 결산으로 추정하고 2~3년 차는 이전 장기 실험의 상대 변화만 유지한다.
+// 내 가게를 같은 초기 조건에서 다시 연다는 가정. 조회 시점 이후의 매출·사건·결근은 입력하지 않는다.
+// sched()가 근무표를 채우므로 직원은 복사한다. 오늘의 단발성 대근·결근도 제외한다.
+function rhTeamMetrics(B,employees,avgSkill,highSkill,mood=F('rhTeam.mood')){
+  const team=employees.filter(working).map(e=>({...e,sched:e.sched?.slice()}));
+  if(!team.length||team.some(e=>!roleOf(e)||!Number.isFinite(e.skill)||!(e.pay>0)))return null;
+  const cv=ECON.hourCurves[B.ind.id],sum=cv.reduce((s,x)=>s+x,0);
+  const dayRate=tType(S.town?.type)?.dow;
+  // 기본 메뉴로 열었을 때의 시간당 방문 수와 조리시간. 실제 영업 중의 가격·품절·피로 누적과 구분한다.
+  const menu=ECON.menus[B.ind.id],total=menu.reduce((x,m)=>x+m.pop,0);
+  const mean=k=>menu.reduce((x,m)=>x+m.pop*m[k],0)/total;
+  const per=ECON.industryProfile[B.ind.id].perHead||1,prep=mean('prep')*per;
+  const arrivals=B.pot/30/(mean('ref')*per)*indNorm()/sum;
+  function week(list,hours){
+    const {open:o,close:c}=hours;
+    let available=0,demand=0,covered=0,gaps=0,quality=0,night=0;
+    for(let d=0;d<7;d++)for(let h=o;h<c;h++){
+      const w=arrivals*cv[h]*DOW[d]*(dayRate?.[d]||1);
+      demand+=w;
+      const here=list.filter(e=>rosterOn(e,h,d,list,hours));
+      if(list.length>=5&&(h>=22||h<6))night+=here.reduce((s,e)=>s+hourlyOf(e),0);
+      if(!here.length){gaps++;continue;}
+      // 같은 기분·피로 조건에서 직무와 숙련만 비교한다. 실제 근무자의 일시적인 가산은 제외한다.
+      const cap=here.reduce((s,e)=>s+empEff({...e,mood,fatigue:0})*dutyOf(e).cap,0)*60/prep;
+      const served=Math.min(w,cap);
+      covered+=w;
+      available+=served;
+      quality+=served*here.reduce((s,e)=>s+e.skill*roleOf(e).skillBonus,0)/here.length;
+    }
+    return {available,quality:available?quality/available:0,gaps,miss:demand?1-covered/demand:0,night:night*4.345*pct('rule.nightPremium')};
+  }
+  const now=week(team,S.hours),standard=ECON.ops[B.ind.id];
+  const usual=S.hours.open===standard.open&&S.hours.close===standard.close?now:week(team,standard);
+  const reference=skill=>week(Array.from({length:B.staff},(_,i)=>{
+    const off=Math.floor(i*7/B.staff);
+    return {status:'work',type:'full',role:'staff',skill,pay:rhReferencePay(skill),shift:['open','mid','close'][i%3],offs:[off,(off+1)%7]};
+  }),ECON.ops[B.ind.id]);
+  const pay=team.reduce((s,e)=>s+monthlyWage(e),0);
+  const cost=pay+team.reduce((s,e)=>s+empIns(e),0);
+  return {now,usual,av:reference(avgSkill),sk:reference(highSkill),pay,cost,n:team.length,
+    managers:team.filter(e=>rankIdx(e)>=2).length,weekly:team.reduce((s,e)=>s+wkH(e),0)};
+}
+// 첫해는 본편 월 결산으로 추정하고 2~3년 차는 이전 장기 실험의 상대 변화만 유지한다.
 function rhP(B,lv) {
   const id=B.c.ind,old=RHX().ind[id][lv],k='rh.'+id+'.';
   // 같은 업종의 관측 구간 밖에서는 경계값을 쓴다. 수요에 비해 인력이 부족할수록 판매 비율이 낮아진다.
   const low=Math.min(F(k+'low'),F(k+'high')),high=Math.max(F(k+'low'),F(k+'high'));
   const perStaff=clamp(B.pot/B.staff,low,high);
-  const factor=Math.pow(Math.sqrt(low*high)/perStaff,pct('rh.pressure'));
+  const hours=clamp(B.labH/B.needH,Math.min(pct('rh.hoursMin'),pct('rh.hoursMax')),Math.max(pct('rh.hoursMin'),pct('rh.hoursMax')));
+  const factor=Math.pow(Math.sqrt(low*high)/perStaff,pct('rh.pressure'))*Math.pow(hours,pct('rh.hours'));
   const rf=[1,2,3,4].map(m=>pct(k+lv+'.m'+m)*factor);
   rf.push(...old.rf.slice(4).map(x=>rf[3]*x/old.rf[3]));
   const lm=old.lm.map(x=>pct('rh.'+lv+'.labor')*x/old.lm[0]);
   return {rf,lm,cg:pct(k+'cg'),cd:pct('op.cardShare')*cardRate(B.pot*12)*(B.c.biz==='simple'?1:1+pct('tax.vat')),
-    ot:pct('rh.otherRate'),fixed:F('rh.otherBase')};
+    ot:pct('rh.otherRate'),fixed:F(k+'otherBase')};
 }
 // 기본 경로와 반복 경로가 동일한 비용·채무 일정을 사용한다. 세전 손익과 월말 현금 지출을 구분한다.
 function rhMonthsPlan(B,P,T){
@@ -8727,16 +8769,18 @@ function rhMonthsPlan(B,P,T){
   return rows;
 }
 const rhYear1=(B,lv)=>rhMonthsPlan(B,rhP(B,lv),12).reduce((s,x)=>s+x.profit,0);
-function rhRun(B,lv,yrs,live,n,seed){
-  const P=rhP(B,lv),N=RHX().noise,T=yrs*12,months=rhMonthsPlan(B,P,T);
+function rhRun(B,lv,yrs,live,n,seed,P=rhP(B,lv)){
+  const N=RHX().noise,T=yrs*12,months=rhMonthsPlan(B,P,T);
   const cm=Array.from({length:T},()=>[]),steady=[],steadyRev=[],fail=[],end=[],flow=[],year=[],revenue=[],low=[];
   for(let i=0;i<n;i++){
     // 같은 판의 첫 12개월은 조회 기간·생활비·상환 방법에 따라 다시 추첨하지 않는다.
-    const r=rhRng(seed+i),eRun=Math.max(.5,1+N.run*rhNorm(r));
+    // 같은 난수의 양·음 경로를 짝지어 업종별 400회 표본의 우연한 쏠림을 줄인다.
+    const r=rhRng(seed+Math.floor(i/2)),sign=i%2?-1:1,draw=()=>sign*rhNorm(r);
+    const eRun=Math.max(.5,1+N.run*draw());
     let cash=B.q.left,f=cash<0?1:0,sp=0,sr=0,sf=0,first=0,sold=0,least=cash;
     for(let t=0;t<T;t++){
-      const m=months[t],rev=Math.max(0,m.sales*eRun*(1+N.mon*rhNorm(r)));
-      const oth=(P.fixed+rev*P.ot)*Math.exp(N.oth*rhNorm(r)-N.oth*N.oth/2);
+      const m=months[t],rev=Math.max(0,m.sales*eRun*(1+N.mon*draw()));
+      const oth=(P.fixed+rev*P.ot)*Math.exp(N.oth*draw()-N.oth*N.oth/2);
       const profit=rev*m.margin-m.fixed-oth, cashFlow=profit+m.cashAdj-live;
       cash+=cashFlow;cm[t].push(cash);
       if(t<12){first+=profit;sold+=rev;least=Math.min(least,cash);}
@@ -8839,6 +8883,66 @@ function rhClosedMonths(B) {
     ${d.getDate()>1?'월 중간에 개업한 달은 제외했습니다. ':''}
     ${rows.length<12?'12개월 결산 전입니다. 첫해 예상 합계와 기간이 다릅니다.':'실제 근무표·채용 시점·사건과 리허설 가정에 따라 차이가 납니다.'}</p>`+(B?rhBreakdown(B,rows):'');
 }
+function rhReferencePay(skill){
+  const job=ECON.roles.find(r=>r.id==='staff');
+  return r10(minMonthly()*(job.payMin+(job.payMax-job.payMin)*(skill-25)/70),'full');
+}
+// 현재 인력으로 첫해를 다시 시작하는 조건부 예상. 원래 두 기준과 과거 결산액은 바꾸지 않는다.
+function rhTeam(B,employees=S.emps){
+  const a=F('rhTeam.av'),b=F('rhTeam.sk');
+  if(!(b>a))return null;
+  const m=rhTeamMetrics(B,employees,a,b);
+  if(!m||!m.now.available||!m.av.available||!m.sk.available)return null;
+  const low=Math.min(a,F('rhTeam.min')),high=Math.max(b,F('rhTeam.max'));
+  const q=clamp(m.now.quality,low,high),t=clamp((q-a)/(b-a),0,1);
+  const blend=(x,y)=>x*(1-t)+y*t;
+  const ref=blend(m.av.available,m.sk.available);
+  // 직원 배치 효과는 훈련과 같은 업종 기본 영업시간끼리 비교한다.
+  // 같은 팀이 영업시간만 바꾸면 응대 가능한 수요 비율을 한 번만 적용한다.
+  const teamScale=m.usual.available>0?
+    Math.pow(m.usual.available/ref,pct('rhTeam.capacity'))*(m.now.available/m.usual.available):
+    m.now.available/ref;
+  const scale=teamScale*Math.exp((q-blend(a,b))*pct('rhTeam.skill'));
+  const av=rhP(B,'av'),sk=rhP(B,'sk');
+  // 직무별 실제 임금·보험으로 교체한다. 기존 수당·퇴직금 배수에 들어간 기준 임금 차이는 제거한다.
+  function ratio(skill){
+    const pay=rhReferencePay(skill);
+    return rhStaffCost()/(pay+employerIns(pay));
+  }
+  const ar=ratio(a),br=ratio(b);
+  // 기준 직무의 야간 가산을 제외한 뒤 실제 근무표의 가산만 반영한다.
+  const night=m.now.night-blend(m.av.night,m.sk.night);
+  const p={...av,rf:av.rf.map((r,i)=>blend(r,sk.rf[i])*scale),
+    lm:av.lm.map((x,i)=>Math.max(0,blend(x*ar,sk.lm[i]*br)+night/m.cost))};
+  if(![...p.rf,...p.lm].every(Number.isFinite))return null;
+  const base={...B,lab0:m.cost};
+  const run=rhRun(base,'team',1,0,RHX().n,rhSeed(B.c),p);
+  return {...m,run,monthly:m.cost*p.lm[0],outside:q!==m.now.quality};
+}
+function rhTeamBox(B){
+  if(!RH.game||!S||S.cfg!==B.c)return '';
+  const heading='<b>현재 근무표로 개업할 경우</b>';
+  const t=rhTeam(B);
+  if(!t){
+    const reason=F('rhTeam.av')>=F('rhTeam.sk')?'수치·출처에서 평균 숙련을 능숙한 운영보다 낮게 설정하십시오.':
+      '영업시간에 근무할 직원이 있어야 계산할 수 있습니다. 입사 대기·휴직 중인 직원과 사장 근무는 제외합니다.';
+    return '<p class="rh-n" data-rh-team>'+heading+'<br>'+reason+'</p>';
+  }
+  const r=t.run,range=(x,fmt)=>fmt(x[0])+' ~ '+fmt(x[2]);
+  const rates='직원 '+t.n+'명(매니저 '+t.managers+'명) · 주 '+t.weekly+'시간';
+  const line=(label,amount)=>'<div><dt>'+label+'</dt><dd>'+amount+'</dd></div>';
+  const est=(k,x,fmt)=>'<tr><td class="rh-h">'+k+'</td><td class="r"><b>'+fmt(x[1])+'</b><small>'+range(x,fmt)+'</small></td></tr>';
+  return '<section class="rh-n" data-rh-team>'+heading+
+    '<p>'+rates+'</p><dl>'+line('근무 공백','주 '+t.now.gaps+'시간')+
+    line('월 급여',man(t.pay))+line('월 인건비 예상',man(t.monthly))+'</dl>'+
+    '<div class="table-wrap"><table class="data-table rh-t"><thead><tr><th>항목</th><th>중앙값과 10~90% 범위</th></tr></thead><tbody>'+
+    est('첫해 매출',r.firstSales,man)+est('첫해 손익',r.first,rhSign)+'</tbody></table></div>'+
+    '<details class="rh-how"><summary>근무표 반영 기준</summary><p class="small">근무 공백 시간대의 예상 방문 비중은 약 '+rhPc(t.now.miss)+'입니다. '+
+    '요일·시간대별 수요와 근무자의 직무·숙련·교대·휴게를 반영합니다. 급여는 인건비에 포함되며 매출을 직접 높이지 않습니다. 월 인건비에는 보험·수당과 퇴직 관련 비용도 포함합니다. '+
+    '현재 일주일 근무표가 반복되고 퇴직 시 같은 조건으로 즉시 충원하는 가정입니다. 입사 대기·휴직·사장 근무와 일시적인 대근·결근은 제외합니다. '+
+    '기본 메뉴와 개업 자금 기준입니다. 근무표를 변경한 뒤 다시 열면 새 조건으로 계산합니다. 실제로 남은 기간의 매출을 예측하지 않습니다.'+
+    (t.outside?' 직무를 반영한 숙련은 관측 범위의 경곗값으로 계산했습니다.':'')+'</p></details></section>';
+}
 function rhPlan(c, B) { const X = RHX(), R = rhBoth(c), q = B.q, ind = B.ind, T = RH.yrs * 12, short = q.left < 0;
   const cell = (r, f) => `<td class="r">${f(r)}</td>`, row = (name, f, help) => `<tr><td class="rh-h">${name}${help ? `<small>${help}</small>` : ''}</td>${cell(R.av, f)}${cell(R.sk, f)}</tr>`;
   const beTxt = r => r.beM ? `개업 ${rhMonths(r.beM)}째` + (r.reY ? `<small>${r.reY}년 차부터 다시 적자</small>` : '') : '기간 안에 도달하지 못함';
@@ -8855,6 +8959,8 @@ function rhPlan(c, B) { const X = RHX(), R = rhBoth(c), q = B.q, ind = B.ind, T 
   return `
     <div class="rh-ctl">${rhSeg('yrs', [[1, '1년'], [2, '2년'], [3, '3년']], RH.yrs, '기간')}${rhLive()}</div>
     ${short ? `<p class="rh-warn"><b>자금이 ${man(-q.left)} 부족합니다.</b> 이 조건으로는 개업할 수 없습니다. 자본금·대출을 늘리거나 아래 지역 비교에서 개업 비용이 낮은 지역을 확인하세요.</p>` : `
+    ${rhTeamBox(B)}
+    ${RH.game?'<h3 class="section-title">정직원 기준 비교</h3>':''}
     <p class="rh-verdict">${rhVerdict(R)}</p>
     <div class="table-wrap"><table class="data-table rh-t"><thead><tr><th>항목</th><th class="r">평균적인 운영</th><th class="r">능숙한 운영</th></tr></thead><tbody>
       ${row('첫해 누적 매출', r => man(r.firstSales[1])+'<small>'+man(r.firstSales[0])+' ~ '+man(r.firstSales[2])+'</small>', '개업 후 12개월 · 부가세 제외')}
@@ -8869,7 +8975,7 @@ function rhPlan(c, B) { const X = RHX(), R = rhBoth(c), q = B.q, ind = B.ind, T 
       ${row(`${RH.yrs}년 뒤 자금`, r => r.end < 0 ? `<b class="negative">자금 고갈</b><small>부족액 ${man(-r.end)}</small>` : `<b class="positive">${man(r.end)}</b>`, '중앙값')}
     </tbody></table></div>
     ${rhClosedMonths(B)}
-    <p class="small rh-n">게임 모형의 중앙값과 10~90% 범위입니다. 첫해는 개업 초기 6개월도 포함합니다. 본편과 오차가 있으며 업종 간 우열을 뜻하지 않습니다. 안정기는 7개월째부터 선택한 기간의 마지막 달까지입니다. 하루 필요 근무 ${R.B.needH.toFixed(1)}시간을 주 40시간 직원 ${R.B.staff}명으로 환산했습니다. 하루 평균 근무는 ${R.B.labH.toFixed(1)}시간입니다. 실제 구인 공백·결근·예약 취소와 월중 지급일에 따라 달라집니다.</p>
+    <p class="small rh-n">게임 모형의 중앙값과 10~90% 범위입니다. 첫해는 개업 초기 6개월도 포함합니다. 본편과 오차가 있으며 업종 간 우열을 뜻하지 않습니다. 안정기는 7개월째부터 선택한 기간의 마지막 달까지입니다. 두 기준은 하루 필요 근무 ${R.B.needH.toFixed(1)}시간을 주 40시간 정직원 ${R.B.staff}명으로 환산하고 휴무를 분산했습니다. 하루 평균 근무는 ${R.B.labH.toFixed(1)}시간입니다. 실제 구인 공백·결근·예약 취소와 월중 지급일에 따라 달라집니다.</p>
     <p class="small rh-n">첫해 대출 이자 ${won(R.B.schedule.slice(0,12).reduce((s,x)=>s+x.interest,0))} · 원금 상환 ${won(R.B.schedule.slice(0,12).reduce((s,x)=>s+x.principal,0))}. 원금은 현금에서만 차감합니다.${hqTerm(c)?' 가맹 비용은 계약상 월 부담 기준입니다. 다음 달 출금 시차와 물류 실적에 따른 면제는 반영하지 않습니다.':''}</p>
     <h3 class="section-title">월별 보유 자금</h3>${rhChart(R, T)}
     <h3 class="section-title">비용 구조 <small>안정기 매출 대비</small></h3>
@@ -8895,7 +9001,7 @@ function rhDraw() { const c = RH.c, B = rhBase(c), q = B.q, loc = locById(c.loc)
   const card = shOpen(`<header class="sheet-head"><div><p class="modal-kicker">창업 리허설</p><h2 class="modal-title">${esc(B.ind.name)} · ${esc(loc.name)} · ${c.area}㎡</h2></div><button type="button" class="button" data-sh="close">닫기</button></header>
     <div class="sheet-body">
     <div class="rh-tabs" role="tablist" aria-label="창업 리허설">${RHTAB.map(t => `<button type="button" role="tab" data-rh="tab" data-v="${t[0]}" aria-selected="${RH.tab === t[0]}">${t[1]}</button>`).join('')}</div>
-    <p class="rh-cond">자본금 <b>${man(c.capital)}</b>${c.loanAmt + borrowOf(c) ? ` · 대출 <b>${man(c.loanAmt + borrowOf(c))}</b>` : ''} · 개업 비용 <b>${man(q.total)}</b> · 개업 시 남는 자금 <b class="${short ? 'negative' : ''}">${man(q.left)}</b>${short ? '' : ` (월 고정 지출과 생활비의 약 ${run.toFixed(1)}개월분)`}${RH.game ? '<br><span class="muted">창업 당시의 조건으로 계산합니다. 진행 중인 영업 기록은 바뀌지 않습니다.</span>' : ''}</p>
+    <p class="rh-cond">자본금 <b>${man(c.capital)}</b>${c.loanAmt + borrowOf(c) ? ` · 대출 <b>${man(c.loanAmt + borrowOf(c))}</b>` : ''} · 개업 비용 <b>${man(q.total)}</b> · 개업 시 남는 자금 <b class="${short ? 'negative' : ''}">${man(q.left)}</b>${short ? '' : ` (월 고정 지출과 생활비의 약 ${run.toFixed(1)}개월분)`}${RH.game ? '<br><span class="muted">개업 자금과 월 고정 지출은 창업 당시의 조건으로 계산합니다. 진행 중인 영업 기록은 바뀌지 않습니다.</span>' : ''}</p>
     ${RH.tab === 'lab' ? labBody(c, B) : rhPlan(c, B)}
     <div class="sheet-foot"><button type="button" class="button button-primary" data-sh="close">닫기</button></div></div>`, 'rh-sheet');
   card.onclick = ev => { const b = ev.target.closest && ev.target.closest('[data-rh]'); if (!b) return; const a = b.dataset.rh, v = b.dataset.v; labSeed();
@@ -9734,6 +9840,11 @@ const realCfg = () => ECON.realism;
 // 기본값은 그 자리의 값(× div)이다. 화면에서 고친 값(OVR)은 min~max 안으로 맞춘 뒤 그 자리에 다시 적어, 그 값을 읽는 계산이 그대로 따라온다.
 const figNum = x => +x.toPrecision(12), figUse = (f, v) => Math.min(f.max ?? Infinity, Math.max(f.min ?? -Infinity, f.int ? Math.round(v) : v));
 function realSync() {
+  // 이전판에서 월 기본분을 직접 지정한 경우 업종별로 넘긴다. 별도로 지정한 업종은 보존한다.
+  if(Object.hasOwn(OVR,'rh.otherBase')){
+    for(const {id} of ECON.industries)OVR['rh.'+id+'.otherBase']??=OVR['rh.otherBase'];
+    delete OVR['rh.otherBase'];
+  }
   // Keep the published values separate from changes in 수치·출처.
   if (!hqSources) hqSources = Object.values(ECON.franchiseCases).map(r => ({...r}));
   for (const [k, f] of Object.entries(ECON.figures)) {
@@ -11063,7 +11174,7 @@ function webReady() {
   delete window.ssimInstallUpdate;
 }
 
-fetch('data/economy.json?v=72656af5dd90a64a1fdc', {integrity:'sha256-bMNriimRY4MRD7qYM9NqQk/c9dMpT6pIyL7QmsYx//M='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=60c9914781d981d7ae8d', {integrity:'sha256-4Ex2ChFN5OT2yZ+UQGH710ejO/Bkl8j7ZWUzkW/Glk8='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
