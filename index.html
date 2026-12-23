@@ -329,6 +329,186 @@ footer b{color:var(--mut)}
 .hero-grid .hero-card .k{font-size:13px;letter-spacing:.02em;color:#c1dbee}
 .hero-grid .hero-card .d{word-break:keep-all;line-height:1.6}
 @media(max-width:850px){.work-log{grid-template-columns:1fr}}
+/* Portfolio / warm paper */
+:root {
+  --bg:#f8f6ef; --card:#fffef9; --ink:#24231f; --navy:#211f1a; --navy2:#403c32;
+  --mut:#555248; --mut2:#6c685e; --line:#ccc7bb; --line2:#e2ded3;
+  --acc:#a2341c; --acc-soft:#f7e9df; --ok:#285c49; --ok-soft:#e5eee5;
+  --warn:#835310; --warn-soft:#f8efda; --bad:#a42d21; --bad-soft:#f9e6de;
+  --shadow:none; --paper-dim:#efede4; --rule:#aaa495;
+  --book:"Iowan Old Style",Georgia,"Noto Serif CJK KR","Noto Serif KR","NanumMyeongjo","나눔명조","AppleMyungjo","Batang","바탕",serif;
+  --sans:Pretendard,"Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;
+}
+body {font-family:var(--sans);letter-spacing:-.012em;line-height:1.68}
+::selection {color:var(--ink);background:#f2c6ac}
+a {text-underline-offset:.23em;text-decoration-thickness:1px}
+a:hover {color:#7c2411}
+button {font-family:inherit}
+:is(a,button):focus-visible {outline:2px solid var(--acc);outline-offset:3px}
+.tab:focus-visible,.hero-card:focus-visible {outline-offset:-3px}
+img {max-width:100%}
+:is(h2,h3,h4,.top,.lead,.note,.field-proof,.play-banner,.fig-frame figcaption,.poko-viewer .cap,.step,.pipe,.acc,.safe,.lever,.spec,.kpi,.ba,.tl,.stat) {
+  word-break:keep-all;overflow-wrap:anywhere
+}
+:is(.reco,.agent,.poko-2col,.fig-grid,.work-log,.kpis,.accs,.stats,.safes,.levers,.specs,.pipe,.flow,.split2,.ba,.play-banner-in,.sec-head,.spread,.row,.log .ln)>* {min-width:0}
+:is(.card,.kpi,.acc,.safe,.lever,.case,.stat,.spec,.fig-card,.fig-frame,.banner,.banner .icon,.play-banner,.poko-viewer,.thumb-link,.lb img,.chart-box,.tbl-wrap,.log,.safe .steps,.step,.ba-col,.pipe .p,.work-log article,.badge,.ba-tag,.btn,.chip,.tab,.pill,.hero-card,.top .links a,.legend i) {
+  border-radius:0;box-shadow:none
+}
+.panel img[style*="border-radius"] {border-radius:0!important}
+
+/* Masthead and three project summaries */
+.top {padding:30px 0 0;background:var(--bg);color:var(--ink)}
+.brand {align-items:center;gap:18px}
+.logo {font:700 38px/1.22 var(--book);letter-spacing:-.05em;gap:13px}
+.logo .mark {
+  width:36px;height:36px;background:var(--acc);color:var(--card);border-radius:1px;
+  outline:1px solid #fff4df;outline-offset:-4px;letter-spacing:0;
+  font:700 23px/1 Georgia,"Times New Roman",serif
+}
+.brand .sub {padding:0 0 0 18px;color:var(--mut);border-left:1px solid var(--rule);font-size:14px;line-height:1.35}
+.pill {margin-left:auto;border:0;background:none;padding:0;color:var(--mut);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+.hash {color:var(--mut);font-size:15px;line-height:1.75;margin:14px 0 21px}
+.hero-grid {gap:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);margin:0;padding:19px 0}
+.hero-grid .hero-card {
+  background:none;border:0;padding:0 24px;gap:6px;color:var(--ink);transition:color .15s
+}
+.hero-grid .hero-card+.hero-card {border-left:1px solid var(--line)}
+.hero-grid .hero-card:first-child {padding-left:0}
+.hero-grid .hero-card:last-child {padding-right:0}
+.hero-grid .hero-card .k {color:var(--acc);font-size:13px;font-weight:700;letter-spacing:0}
+.hero-card .v {font:700 clamp(21px,2.3vw,25px)/1.38 var(--book);color:var(--ink);letter-spacing:-.04em}
+.hero-card .v small {font-size:.78em;font-weight:600;color:var(--navy2);letter-spacing:-.03em;margin-left:2px}
+.hero-grid .hero-card .d {color:var(--mut);font-size:13.5px;line-height:1.72}
+.hero-card .go {color:var(--ink);font-size:12.5px;padding-top:6px;font-weight:700}
+.hero-card:hover :is(.go,.v) {color:var(--acc)}
+.hero-card:hover .go {text-decoration:underline}
+.top .links {gap:4px 21px;margin:0;padding:9px 0;align-items:center}
+.top .links a {border:0;color:var(--mut);padding:4px 0;font-weight:500}
+.top .links a:last-child {margin-left:auto;color:var(--acc);font-weight:700}
+.top .links a:hover {color:var(--acc);text-decoration:underline;background:none}
+
+/* Section index */
+nav.tabs {background:var(--bg);backdrop-filter:none;border-top:1px solid var(--ink);border-bottom:1px solid var(--line);margin-bottom:30px}
+nav.tabs .wrap {padding:0 20px;justify-content:space-between;gap:20px;overscroll-behavior-inline:contain}
+.tab {flex:0 0 auto;gap:7px;border-bottom:3px solid transparent;padding:14px 0 11px;color:var(--mut);font-weight:600}
+.tab .no {font:500 11px/1 ui-monospace,Consolas,monospace;color:var(--mut2)}
+.tab:hover,.tab[aria-selected="true"] {background:transparent;color:var(--acc)}
+.tab[aria-selected="true"] {border-bottom-color:var(--acc);font-weight:800}
+.tab[aria-selected="true"] .no {color:var(--acc)}
+.panel {animation:none}
+.eyebrow,.play-kicker,.case h3 .n,.pipe .p .n {font:700 11.5px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.08em}
+.sec-head {align-items:flex-end}
+.sec-head h2 {font:700 26px/1.4 var(--book);letter-spacing:-.04em}
+.lead {font-size:14.5px;line-height:1.8}
+.note,.fig-frame figcaption,.poko-viewer .cap {font-size:12.5px;line-height:1.7}
+.badge,.ba-tag {padding:2px 7px;font-size:11.5px;font-weight:600;background:var(--paper-dim);color:var(--mut)}
+.badge.gray {background:var(--paper-dim);color:var(--mut)}
+.sec-head>.badge {padding:3px 0;background:none;font-size:12px}
+.dot {border-radius:0;width:6px;height:6px}
+.btn,.btn.ghost,.chip {background:transparent;color:var(--ink);border:1px solid var(--rule);text-decoration:none}
+.btn:hover,.btn.ghost:hover,.chip:hover {background:var(--acc-soft);border-color:var(--acc);color:var(--acc)}
+.btn.primary {background:var(--acc);border-color:var(--acc);color:var(--card)}
+.btn.primary:hover {background:#7c2411;border-color:#7c2411;color:white}
+.chip[aria-pressed="true"] {background:var(--ink);border-color:var(--ink);color:var(--card)}
+
+/* Data and demonstrations */
+.acc,.banner,.safe,.lever,.case,.spec,.fig-card,.tbl-wrap,.chart-box,.ba-col,.poko-viewer,.work-log article {background:var(--card)}
+.kpis,.specs,.stats {gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.kpi,.stat,.spec {border:none;background:var(--bg)}
+.stat {background:var(--card)}
+.kpi .v,.stat .v,.spec .v {font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l,.stat .l,.spec .l {font-size:12.5px}
+.banner.warn {background:var(--warn-soft);border-color:#d2bb8d}
+.banner.warn .t {color:var(--warn)}
+.acc .meta,.lever .kv,.poko-list li {border-style:solid;border-width:0}
+.acc .meta,.lever .kv {border-top:1px solid var(--line2)}
+.poko-list li:not(:last-child) {border-bottom:1px solid var(--line2)}
+.tbl-wrap,.chart-box {overflow-x:auto;scrollbar-color:var(--rule) transparent}
+th,.safe .steps,.poko-viewer .stage,.thumb-link,.fig-frame {background:var(--paper-dim)}
+tbody tr:hover,tr.hl td {background:#f6f2e8}
+tr.hl:hover td {background:#eee7d8}
+.log {background:#282722;color:#f5f2e8;overflow-wrap:anywhere}
+.log .head {color:#ffe2bf}
+.log .ts,.log .dim {color:#bfb9ab}
+.log .ok {color:#a3d7b7}
+.log .warn {color:#f2c082}
+.safe .steps [style*="15, 157, 116"] {color:var(--ok)!important}
+.safe .steps [style*="200, 134, 42"] {color:var(--warn)!important}
+#oosChart {min-width:740px}
+#oosChart text {fill:var(--mut)}
+#oosChart text[font-weight] {fill:var(--ink)}
+#oosChart line {stroke:var(--line2)}
+#oosChart #hatch line,.chart-box rect[stroke] {stroke:var(--line)}
+#oosChart rect[fill="#173A5E"] {fill:var(--acc)}
+#oosChart rect[fill="#9FB1C6"] {fill:#827d70}
+.legend span:nth-child(1) i {background:var(--acc)!important}
+.legend span:nth-child(2) i {background:#827d70!important}
+.legend span:nth-child(3) i {background:var(--line)!important}
+.case {border-left-width:1px;border-top:2px solid var(--ink)}
+.case h3 .n {flex:none}
+.step,.pipe .p {background:var(--card)}
+.step:hover {border-color:var(--acc)}
+.step.done,.ba-col.after {border-color:#d5baaa;background:#fbf2ea}
+.step.done .k,.ba-col.after .ba-tag,.work-log span {color:var(--acc)}
+.step .arrow {color:var(--mut2)}
+.tl li::before {border-radius:0;background:var(--card)}
+.fig-frame figcaption {background:var(--card)}
+.lb {background:rgba(29,27,22,.92);backdrop-filter:none}
+.lb figcaption {color:var(--bg)}
+.play-banner,.field-proof {background:var(--paper-dim);border:0;border-left:2px solid var(--acc)}
+.play-banner h3,.fig-card h3 {font-size:16px}
+.work-log article,.work-log article:last-child {border:1px solid var(--line);border-top:2px solid var(--ink)}
+.work-log p,.field-proof {color:var(--navy2)}
+footer {border-top-color:var(--ink)}
+
+@media(max-width:900px) {
+  .top {padding-top:22px}
+  .hero-grid {padding:0}
+  .hero-grid .hero-card {padding:13px 0;gap:4px}
+  .hero-grid .hero-card+.hero-card {border-left:0;border-top:1px solid var(--line)}
+  .hero-card .go {padding-top:2px}
+  .hero-card .v {font-size:21px}
+  .top .links {column-gap:16px}
+  nav.tabs {margin-bottom:23px}
+  .brand {gap:10px 14px}
+  .logo {font-size:32px}
+  .hash {margin:10px 0 15px;font-size:14px}
+  .spec,.stat,.kpi {padding:12px}
+  .kpis.k5>.kpi:last-child:nth-child(odd) {grid-column:1/-1}
+}
+@media(max-width:640px) {
+  .brand {display:grid;grid-template-columns:1fr auto;gap:5px 8px}
+  .brand .sub {border:0;padding:0;grid-column:1/-1;font-size:13px}
+  .brand .pill {grid-column:2;grid-row:1;font-size:11px;letter-spacing:0}
+  .logo {font-size:30px;gap:10px}
+  .logo .mark {width:30px;height:30px;font-size:19px}
+  .hash {font-size:13.5px}
+  .top .links {gap:0 14px}
+  .top .links a {padding:6px 0;font-size:12px}
+  .top .links a:last-child {margin-left:0}
+  .tab {padding-block:12px 9px}
+  .sec-head {gap:4px 10px}
+  .sec-head h2 {font-size:22px}
+  .lead {font-size:14px}
+  .fig-card,.pad,.case,.play-banner,.ba-col,.banner {padding:14px}
+  .btn,.chip {min-height:40px}
+  .btn.play-btn {white-space:normal;justify-content:center;text-align:center;max-width:100%}
+  .play-banner-in {gap:10px}
+  .kpi .v,.spec .v,.stat .v {font-size:20px}
+  .case h3 {flex-wrap:wrap;gap:4px 8px}
+  .lb {padding:10px}
+  .lb img {max-height:76dvh}
+}
+@media(max-width:560px) {
+  nav.tabs .wrap {padding-inline:14px}
+}
+@media(max-width:340px) {
+  .brand .pill {grid-column:1/-1;grid-row:auto;margin:0}
+  .kpi,.spec,.stat {padding:9px}
+}
+@media(prefers-reduced-motion:reduce) {
+  html {scroll-behavior:auto}
+}
 </style>
 </head>
 <body>
