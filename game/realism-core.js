@@ -392,5 +392,39 @@
     return {hour,slots,queue,excess,reason,load};
   }
 
-  return { serviceSlots, servicePressure, franchise: franchiseLedger(), shiftStory, paired, calendar, calendarLevel, trialLevels, trial, policies, loanSchedule, dueBusinessDay, paymentSplit, addReceivable, settle, groupFit, groupStayHours, groupShare, portionMultiple, meanOverWait, customerExperience, demandFactor, rivalWeek };
+  // 시간당 필요 인원은 max(1, ceil(load − allowance)). 수요를 같은 비율로 키울 때
+  // 바로 전·다음 구간의 중점을 찾는다. 동시에 바뀌는 시간대는 한 경계로 센다.
+  function demandNeighbor(loads,allowance) {
+    const steps=new Map();
+    for(const x of loads){
+      if(!(x>0&&Number.isFinite(x)))continue;
+      const count=Math.max(1,Math.ceil(x-allowance));
+      // 양옆 구간의 중점에는 각 방향으로 가까운 경계 두 개씩만 필요하다.
+      for(const n of [count-2,count-1,count,count+1]){
+        if(n<1)continue;
+        const at=(n+allowance)/x;
+        steps.set(at,(steps.get(at)||0)+1);
+      }
+    }
+    // 같은 인원 경계도 곱셈과 나눗셈의 반올림 탓에 마지막 몇 비트가 다를 수 있다.
+    // 현재 인원 계산과 같은 방향에 놓인 경계만 합친다.
+    const ordered=[];
+    for(const at of [...steps.keys()].sort((a,b)=>a-b)){
+      const prior=ordered.at(-1);
+      if(prior!==undefined&&(prior<1)===(at<1)&&at-prior<=4*Number.EPSILON*at){
+        steps.set(prior,steps.get(prior)+steps.get(at));
+      }else ordered.push(at);
+    }
+    const i=ordered.findIndex(x=>x>=1);
+    if(i<0)return null;
+    const left=ordered[i-1]||0,right=ordered[i],center=(left+right)/2;
+    if(center===1||(!left&&center>1))return null;
+    const lower=center>1;
+    const other=lower?((ordered[i-2]||0)+left)/2:(right+ordered[i+1])/2;
+    const weight=(1-center)/(other-center);
+    if(!Number.isFinite(weight)||weight<=0)return null;
+    return {change:lower?-steps.get(left):steps.get(right),weight:Math.min(1,weight)};
+  }
+
+  return { demandNeighbor, serviceSlots, servicePressure, franchise: franchiseLedger(), shiftStory, paired, calendar, calendarLevel, trialLevels, trial, policies, loanSchedule, dueBusinessDay, paymentSplit, addReceivable, settle, groupFit, groupStayHours, groupShare, portionMultiple, meanOverWait, customerExperience, demandFactor, rivalWeek };
 });
