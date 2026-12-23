@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "build": "752b6e6daa0291acd373",
+  "build": "7fd0e023c8938e53bf78",
   "version": "2.1.0",
   "files": {
-    "app.js": "sha256-aWzQSKYGA9nd0OchCdCZjHH/2oCzqOP9BsFyuFW0BcU=",
+    "app.js": "sha256-GcuBcIEjxDL5FnIkyPrTCoNOtt4Ckf7G2/40KBA3dYs=",
     "realism-core.js": "sha256-PvSDiyIMLbPrAu1tnoCpqyKWzaZWucsHrkchpIKXNmc=",
-    "data/economy.json": "sha256-d9M6EgK9cTP7WxT9AoaimKlCTXBCZeXiz5ZPiygwwsQ=",
-    "index.html": "sha256-xBShPEVorRULDlZx2VzHIgcN1Excd2/2FZUbHAn6L18="
+    "data/economy.json": "sha256-xWZLvtQ3+QYwq5F8W7ECMN/YJGV966M6nH79Fw1xAXM=",
+    "index.html": "sha256-obJnohqvA+2jHWg4ElxBBcQf5vjeCvcY+oJZRSwnVDM="
   }
 }

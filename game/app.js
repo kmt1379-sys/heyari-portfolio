@@ -331,12 +331,17 @@ function tick() {
 }
 
 /* ===== 하루 마감 ===== */
+// 마감과 리허설이 공유하는 업무량 기준. 본편은 실제 수요, 리허설은 개점 전 예상 수요를 사용한다.
+function dailyStaffRatio(capacity,demand){
+  return demand>0?Math.min(capacity,demand*2)/demand*.6:1.2;
+}
+const dailyStaffLoad=ratio=>1/Math.max(ratio,.3);
 function endDay() {
   realExpireBookings();
   dayEndInterviews();
   const c = S.cfg, D = S.ds;
   if (S.suspend > 0) { S.suspend--; if (!S.suspend) addLog(`${jo(suspName(), '이', '가')} 끝났습니다.`, 'ev'); }
-  const ratio = D.dem > 0 ? Math.min(D.cap, D.dem * 2) / D.dem * .6 : 1.2;
+  const ratio = dailyStaffRatio(D.cap,D.dem);
   const avgSat = D.satN ? D.sat / D.satN : S.rep;
   S.rep = clamp(S.rep + (avgSat - S.rep) * .05 + gauss() * .3, 0, 100);
   S.salesHist.push(D.rev); if (S.salesHist.length > 90) S.salesHist.shift();
@@ -389,7 +394,7 @@ function empDay(e, ratio) {
   if (S.closedToday) { e.fatigue = Math.max(0, e.fatigue - 5); e.stress = Math.max(0, e.stress - 2); return; }
   if (['sick', 'injured', 'leave', 'absent'].includes(e.status)) { if (--e.sdays <= 0) { e.status = e.notice ? 'notice' : 'work'; addLog(`${e.name} 복귀.`); } else { e.fatigue = Math.max(0, e.fatigue - 6); e.stress = Math.max(0, e.stress - 3); } return; }
   const dow = dateOf(S.day).getDay(), worked = shiftOn(e, dow) !== 'off';
-  const load = 1 / Math.max(ratio, .3), N = e.t.N / 100, C = e.t.C / 100, A = e.t.A / 100;
+  const load = dailyStaffLoad(ratio), N = e.t.N / 100, C = e.t.C / 100, A = e.t.A / 100;
   const sp = shiftSpan(e, dow), len = worked ? sp.en - sp.st : 0;
   if (worked && e.pref && shiftOn(e, dow) !== e.pref) e.mood = clamp(e.mood - .25, 0, 100);
   e.fatigue = clamp(e.fatigue + (worked ? (load - 1) * 4 * len / 8 + len * .35 - 2.4 : -6), 0, 100);
@@ -8720,23 +8725,39 @@ function rhTeamMetrics(B,employees,avgSkill,highSkill,mood=F('rhTeam.mood')){
   const standard=ECON.ops[B.ind.id];
   function week(list,hours){
     const {open:o,close:c}=hours;
+    const days=Array.from({length:7},()=>({capacity:0,demand:0,slots:0}));
     let available=0,demand=0,covered=0,gaps=0,quality=0,night=0,slots=0,single=0;
+    let peak=null,unserved=0;
     for(let d=0;d<7;d++)for(let h=o;h<c;h++){
       const w=arrivals*cv[h]*DOW[d]*(dayRate?.[d]||1);
       demand+=w;
+      days[d].demand+=w;
       const here=list.filter(e=>rosterOn(e,h,d,list,hours));
       if(list.length>=5&&(h>=22||h<6))night+=rhHourlyPay(here);
       if(!here.length){gaps++;continue;}
       // 같은 기분·피로 조건에서 직무와 숙련만 비교한다. 실제 근무자의 일시적인 가산은 제외한다.
       const cap=here.reduce((s,e)=>s+empEff({...e,mood,fatigue:0})*dutyOf(e).cap,0)*60/prep;
       const served=Math.min(w,cap);
+      days[d].capacity+=cap;
+      days[d].slots+=here.length;
+      // 무인 시간은 근무 공백으로 따로 센다. 예약·이월·품절 이전의 시간당 조리 여력이다.
+      if(w>cap){
+        const excess=w-cap;
+        unserved+=excess;
+        if(!peak||excess>peak.excess)peak={d,h,excess,staff:here.length};
+      }
       covered+=w;
       available+=served;
       slots+=here.length;
       if(here.length===1)single+=served;
       quality+=served*here.reduce((s,e)=>s+e.skill*roleOf(e).skillBonus,0)/here.length;
     }
-    return {available,slots,single:available?single/available:0,quality:available?quality/available:0,gaps,miss:demand?1-covered/demand:0,night:rhNightPay(night)};
+    // 실제 근무자 수로 시간마다 가중한다. 근무자가 전혀 없는 날에는 피로가 쌓이지 않는다.
+    const pressure=slots?days.reduce((sum,day)=>{
+      const load=dailyStaffLoad(dailyStaffRatio(day.capacity,day.demand));
+      return sum+day.slots*Math.max(0,load-1);
+    },0)/slots:0;
+    return {available,slots,pressure,peak,overflow:demand?unserved/demand:0,single:available?single/available:0,quality:available?quality/available:0,gaps,miss:demand?1-covered/demand:0,night:rhNightPay(night)};
   }
   const now=week(team,S.hours);
   const usual=S.hours.open===standard.open&&S.hours.close===standard.close?now:week(team,standard);
@@ -8908,8 +8929,8 @@ function rhReferencePay(skill){
   const job=ECON.roles.find(r=>r.id==='staff');
   return r10(minMonthly()*(job.payMin+(job.payMax-job.payMin)*(skill-25)/70),'full');
 }
-// 현재 인력으로 첫해를 다시 시작하는 조건부 예상. 원래 두 기준과 과거 결산액은 바꾸지 않는다.
-function rhTeam(B,employees=S.emps){
+// 기준 예상과 현재 근무표의 차이. 마감 업무량 효과를 추정할 때도 똑같은 기존 예상을 사용한다.
+function rhTeamBasis(B,employees){
   const a=F('rhTeam.av'),b=F('rhTeam.sk');
   if(!(b>a))return null;
   const m=rhTeamMetrics(B,employees,a,b);
@@ -8922,7 +8943,7 @@ function rhTeam(B,employees=S.emps){
   const bound=(key,x)=>clamp(x,pct('rhTeam.'+key+'Min'),pct('rhTeam.'+key+'Max'));
   const service=bound('service',m.usual.available/ref),slots=bound('slots',m.usual.slots/m.av.slots);
   const ops=ECON.ops[B.ind.id],extended=S.hours.open<ops.open||S.hours.close>ops.close;
-  // 단축 영업은 기존의 수요 비율만 사용한다. 연장하면 기존 교대조도 이동하므로 하루 전체를 다시 본다.
+  // 기존 공백·단독 응대 조정은 연장 시에만 변경 영업시간을 쓴다. 마감 업무량은 항상 변경된 하루를 본다.
   const load=extended?m.now:m.usual;
   const single=clamp(load.single-blend(m.av.single,m.sk.single),0,pct('rhTeam.singleMax'));
   const gap=bound('gap',load.miss-m.av.miss);
@@ -8940,9 +8961,22 @@ function rhTeam(B,employees=S.emps){
   const p={...av,night:m.now.night,rf:av.rf.map((r,i)=>blend(r,sk.rf[i])*scale),
     lm:av.lm.map((x,i)=>Math.max(0,blend((x-av.night/B.lab0)*ar,(sk.lm[i]-sk.night/B.lab0)*br)+m.now.night/m.cost))};
   if(![...p.rf,...p.lm].every(Number.isFinite))return null;
-  const base={...B,lab0:m.cost};
-  const run=rhRun(base,'team',1,0,RHX().n,rhSeed(B.c),p);
-  return {...m,run,extended,monthly:m.cost*p.lm[0],outside:q!==m.now.quality};
+  const pressure=Math.max(0,m.now.pressure-blend(m.av.pressure,m.sk.pressure));
+  const limited=service!==m.usual.available/ref||slots!==m.usual.slots/m.av.slots||
+    load.single-blend(m.av.single,m.sk.single)>pct('rhTeam.singleMax')||gap!==load.miss-m.av.miss;
+  return {...m,p,pressure,extended,limited,monthly:m.cost*p.lm[0],outside:q!==m.now.quality};
+}
+// 현재 인력으로 첫해를 다시 시작하는 조건부 예상. 기존 기준팀과 장부는 변경하지 않는다.
+function rhTeam(B,employees=S.emps){
+  const basis=rhTeamBasis(B,employees);
+  if(!basis)return null;
+  const {p,...m}=basis;
+  // 시간별 응대 한도를 반영한 뒤에도 남는 첫해 매출 차이만 추정한다. 인상 요구 수락을 가정하지 않는다.
+  const extra=Math.min(m.pressure,F('rhPeak.max'));
+  const factor=Math.exp(-extra*pct('rhPeak.loss'));
+  const adjusted={...p,rf:p.rf.map(x=>x*factor)};
+  const run=rhRun({...B,lab0:m.cost},'team',1,0,RHX().n,rhSeed(B.c),adjusted);
+  return {...m,run,limited:m.limited||extra<m.pressure};
 }
 function rhTeamBox(B){
   if(!RH.game||!S||S.cfg!==B.c)return '';
@@ -8957,13 +8991,20 @@ function rhTeamBox(B){
   const rates='직원 '+t.n+'명(매니저 '+t.managers+'명) · 주 '+t.weekly+'시간';
   const line=(label,amount)=>'<div><dt>'+label+'</dt><dd>'+amount+'</dd></div>';
   const est=(k,x,fmt)=>'<tr><td class="rh-h">'+k+'</td><td class="r"><b>'+fmt(x[1])+'</b><small>'+range(x,fmt)+'</small></td></tr>';
+  const peak=t.now.peak;
+  const share=x=>x>0&&x<.01?'1% 미만':rhPc(x);
+  const pressure=peak?'<p class="small" data-rh-peak><b>조리 여력 부족 · '+DN[peak.d]+'요일 '+peak.h+'~'+(peak.h+1)+'시</b><br>'+
+    '근무자 '+peak.staff+'명으로 예상 주문을 처리하기 가장 어려운 시간입니다. 교대와 휴게 시각을 확인하십시오.</p>':'';
   return '<section class="rh-n" data-rh-team>'+heading+
     '<p>'+rates+'</p><dl>'+line('근무 공백','주 '+t.now.gaps+'시간')+line('단독 응대 비중',rhPc(t.now.single))+
-    line('월 급여',man(t.pay))+line('월 인건비 예상',man(t.monthly))+'</dl>'+
+    line('월 급여',man(t.pay))+line('월 인건비 예상',man(t.monthly))+'</dl>'+pressure+
     '<div class="table-wrap"><table class="data-table rh-t"><thead><tr><th>항목</th><th>중앙값과 10~90% 범위</th></tr></thead><tbody>'+
     est('첫해 매출',r.firstSales,man)+est('첫해 손익',r.first,rhSign)+'</tbody></table></div>'+
-    '<details class="rh-how"><summary>근무표 반영 기준</summary><p class="small">근무 공백 시간대의 예상 방문 비중은 약 '+rhPc(t.now.miss)+'입니다. '+
+    '<details class="rh-how"><summary>근무표 반영 기준</summary><p class="small">근무 공백 시간대의 예상 방문 비중은 약 '+share(t.now.miss)+'입니다. '+
     '단독 응대 비중은 응대 가능한 손님 중 직원 한 명이 근무할 때 방문하는 손님의 비율입니다. '+
+    '직원이 있어도 조리 여력이 부족해 바로 응대하기 어려운 손님은 전체 예상 방문의 '+share(t.now.overflow)+'입니다. 예약·이월·품절은 제외합니다. '+
+    '기준 근무표보다 하루 업무가 몰리면 피로와 대기 누적에 따른 매출 감소 가능성을 반영합니다. 임금 인상 요구의 수락 여부는 반영하지 않습니다. '+
+    (t.limited?'관측 범위를 벗어난 근무 조건은 경곗값을 적용했습니다. ':'')+
     (t.extended?'영업을 연장하면 교대 시각이 바뀌어 기존 영업시간에도 근무 공백이나 단독 응대가 늘 수 있습니다. ':'')+
     '요일·시간대별 수요와 근무자의 직무·숙련·교대·휴게를 반영합니다. 급여는 인건비에 포함되며 매출을 직접 높이지 않습니다. 월 인건비에는 보험·수당과 퇴직 관련 비용도 포함합니다. '+
     '현재 일주일 근무표가 반복되고 퇴직 시 같은 조건으로 즉시 충원하는 가정입니다. 입사 대기·휴직·사장 근무와 일시적인 대근·결근은 제외합니다. '+
@@ -11201,7 +11242,7 @@ function webReady() {
   delete window.ssimInstallUpdate;
 }
 
-fetch('data/economy.json?v=752b6e6daa0291acd373', {integrity:'sha256-d9M6EgK9cTP7WxT9AoaimKlCTXBCZeXiz5ZPiygwwsQ='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=7fd0e023c8938e53bf78', {integrity:'sha256-xWZLvtQ3+QYwq5F8W7ECMN/YJGV966M6nH79Fw1xAXM='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
