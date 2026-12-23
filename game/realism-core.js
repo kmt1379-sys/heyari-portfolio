@@ -199,8 +199,9 @@
       profit+=rev-fee-expenses-staff-(base.rent+base.util+base.dep+service.interest)/30;
       hours+=owner;spent+=staff;
       payments[d+wait]+=split.pending;delayed+=split.pending-payments[d];cash+=payments[d]+split.immediate-expenses;
-      earned+=rev-fee-expenses-staff-(base.rent+base.util+service.interest+service.principal)/30;
-      if(day%30===0){cash-=spent+base.rent+base.util+base.draw+service.interest+service.principal;spent=0;}
+      const cashExtra=base.cashExtras?.[t]||0;
+      earned+=rev-fee-expenses-staff-(base.rent+base.util+cashExtra+service.interest+service.principal)/30;
+      if(day%30===0){cash-=spent+base.rent+base.util+cashExtra+base.draw+service.interest+service.principal;spent=0;}
       if(cash<0&&!first)first=day;worst=Math.min(worst,cash);
       if(!paidBack&&earned>=base.invested&&day%30===0)paidBack=t+1;
       below=cash<0?below+1:0;if(below>=c.stopDays&&!closed)closed=day;
