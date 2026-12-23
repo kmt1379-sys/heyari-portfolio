@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="game-build" content="50606441ca33729790f2">
+<meta name="game-build" content="2c34d509db96273f55dc">
 <title>창업 시뮬레이터</title>
 <meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점·강아지 카페 11개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1078,6 +1078,15 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 .hq-controls .button{flex:1 1 132px}
 @media(max-width:420px){.hq-body{padding:10px;gap:10px}.hq-body .hq-card{padding:12px}.hq-body .hq-grid{font-size:14px}.hq-body .hq-controls{display:grid;grid-template-columns:minmax(0,1fr)}}
 .hq-card #hqSource,.hq-card small,.hq-card #hqLimits{font-size:13px;color:#69513d}
+.ops-recap{font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.ops-recap p{margin:5px 0}
+.ops-recap .button{min-height:44px;margin:4px 0}
+.ops-recap details,.ops-recap dl>div,.ops-recap .ops-pair{border-top:1px solid #e4cfb2;margin-top:6px}
+.ops-recap dl{margin:0}
+.ops-recap dl>div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;padding:5px 0}
+.ops-recap dt{font-weight:600}
+.ops-recap dd{margin:0 0 0 auto;font-variant-numeric:tabular-nums;text-align:right}
+.ops-recap .ops-pair p:last-child{background:#f8ead7;border-radius:8px;padding:6px}
 .hq-card .hq-disclaimer{border-left:3px solid #a75820;padding:3px 9px;font-weight:600}
 .hq-card strong,.hq-card .form-label,.hq-card #hqDue{font-size:16px;font-weight:750}
 .hq-card select,.hq-card input[type=number]{min-width:0;width:100%;min-height:44px;font:inherit;color:inherit;background:#fff;border:1px solid #ba9979;border-radius:8px;padding:7px;box-sizing:border-box}
@@ -1100,6 +1109,53 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 .hq-month span{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
 #hqReadOnly{color:#922e1b;font-weight:700}
 @media(max-width:480px){.hq-card{padding:12px}.hq-card select,.hq-card input[type=number]{font-size:16px}.hq-grid dd{max-width:130px}.hq-card .hq-grid{column-gap:6px}}
+
+/* 날짜와 다음 일정을 한 덩어리로 유지하되 긴 면접 시각과 이름은 끝까지 표시한다. */
+body:not(.in-game) #homeBtn,.of-confirm,#vitSpeed,#vitTabs{display:none}
+.vit-readout{display:contents}
+body.in-game .status-inner{flex-wrap:wrap}
+body.in-game .status-item.date-status{max-width:100%;border-radius:16px}
+body.in-game #tTime{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;font-size:12px;line-height:1.45}
+body.in-game .date-status .status-label,body.in-game #tDate{flex:none}
+body.in-game .header-actions{max-width:100%;flex-wrap:wrap}
+body.in-game .save-indicator{white-space:normal;color:#fff6ea;font-size:12px}
+body.in-game .save-indicator:has(.warn) .status-dot{background:#ffd9c9}
+@media (max-width:700px) and (orientation:portrait){
+ body.in-game .status-inner{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:7px 8px}
+ body.in-game .status-item{grid-column:span 2;gap:5px;justify-content:center;padding:5px 6px;white-space:normal}
+ body.in-game .status-item:nth-child(2),body.in-game .status-item:nth-child(3){grid-column:span 3}
+ body.in-game .status-item.date-status,body.in-game .speed-control,body.in-game .header-actions{grid-column:1/-1}
+ body.in-game .status-item.date-status{justify-content:flex-start;padding:6px 10px}
+ body.in-game #tTime{max-width:none}
+ body.in-game .header-actions{display:grid;grid-template-columns:auto auto auto auto;gap:5px}
+ body.in-game .header-actions .button{padding:5px 2px;min-height:44px;font-size:13px}
+ body.in-game .save-indicator{display:flex;grid-column:1/-1;justify-content:center;font-size:13px;line-height:1.4;margin:0}
+ body.in-game .header-actions .status-dot{background:#bbefbd}
+ body.in-game .header-actions .save-indicator:has(.warn) .status-dot{background:#ffb196}
+ body.in-game #tabs,body.in-game .management-panel,#phaseBar,#ofAmount,#ofCheck{scroll-margin-top:8px}
+ body.in-game #tabs [role=tab]{padding-inline:2px;gap:3px}
+ body.vit-on #game :is(button,select,input,a,summary,textarea){scroll-margin-bottom:calc(var(--vit-h,100px) + 8px)}
+ .of-confirm{display:flex;gap:5px;align-items:center;justify-content:space-between}
+ .of-confirm .button{flex:none;min-height:44px;padding:5px 8px}
+ .of-confirm + .stat-row{grid-template-columns:repeat(2,minmax(0,1fr));padding:9px 5px}
+ .of-confirm + .stat-row b{font-size:15px;word-break:keep-all;overflow-wrap:anywhere}
+ body.brief #panel .of-confirm + .stat-row + p.small.muted:not(.open){display:block;overflow:visible;cursor:default}
+ .of-step small{width:100%;font-size:13px;color:#58371e;font-weight:700}
+ .of-card .button-row .button.of-pick{min-height:44px}
+ .vit-hud{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:4px 6px;padding:4px 8px calc(5px + env(safe-area-inset-bottom))}
+ .vit-hud:not(.has-acts){gap:4px 6px}
+ .vit-hud .vit-v{grid-area:1/1;min-height:44px;gap:5px;flex-wrap:wrap}
+ .vit-hud .vit-i{gap:4px}
+ .vit-hud .vit-i small,.vit-hud.has-st .vit-bar{display:none}
+ .vit-hud .vit-acts{grid-area:2/1/3/-1;gap:4px}
+ .vit-hud:has(#vitSpeed:not([hidden])) .vit-acts{grid-column:1}
+ .vit-hud .vit-acts .button,.vit-duty{min-height:44px;min-width:0;padding:5px 6px;font-size:13px;line-height:1.25;white-space:normal;word-break:keep-all}
+ .vit-ph{padding:5px 6px;font-size:12px}
+ #vitTabs,#vitSpeed:not([hidden]){display:block;grid-area:1/2;min-height:44px;padding:5px 2px;border-radius:12px;border:1px solid #bb8b61;background:#fffaf2;color:#58371e;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+ #vitSpeed:not([hidden]){grid-row:2;background:#934511;color:#fff;border-color:#733307}
+ #vitSpeed[data-paused=true]{background:#28623b;border-color:#194a2a}
+ #vitTabs:disabled,#vitSpeed:disabled{opacity:.5;cursor:not-allowed}
+}
 </style>
 <style>
 .fp-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));align-items:start;gap:12px}
@@ -1133,7 +1189,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
       <svg class="brand-logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="18" width="40" height="26" rx="4" fill="#fff3e2"/><path d="M2 18 8 6h32l6 12z" fill="#e8622c"/><path d="M8 18v-3m8 3v-3m8 3v-3m8 3v-3m8 3v-3" stroke="#fffdf8" stroke-width="2"/><rect x="10" y="26" width="12" height="18" rx="2" fill="#b8835d"/><rect x="26" y="26" width="13" height="10" rx="2" fill="#7293b2" opacity=".55"/></svg>
       <div><h1 class="brand-title" data-gname>창업 시뮬레이터</h1><p class="brand-subtitle">KOREAN STARTUP SIMULATOR</p></div>
     </div>
-    <div class="header-actions"><button class="button" id="helpBtn" type="button">도움말·용어</button><button class="button" id="saveBtn" type="button">저장</button><button class="button" id="backupBtn" type="button">백업</button><span class="save-indicator"><span class="status-dot"></span><span id="saveInfo">자동 저장</span><span class="basis">· 수치 기준일 <b id="basisDate"></b></span></span></div>
+    <div class="header-actions"><button class="button" id="helpBtn" type="button">도움말·용어</button><button class="button" id="saveBtn" type="button">저장</button><button class="button" id="backupBtn" type="button">백업</button><button class="button" id="homeBtn" type="button">처음 화면으로</button><span class="save-indicator"><span class="status-dot"></span><span id="saveInfo">자동 저장</span><span class="basis">· 수치 기준일 <b id="basisDate"></b></span></span></div>
   </div>
 </header>
 
@@ -1346,6 +1402,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
       const after = engine.resume(raw);
       if (progress(after) !== before || !unchanged() || !engine.playing()) throw Error('migration');
       put(local, SAVE, after);
+      engine.saved?.(after);
       try { local.setItem(STAMP, build); } catch (_) { /* optional marker */ }
       return true;
     } catch (err) {
@@ -1384,9 +1441,11 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
     '<strong id="game-update-title"></strong><div id="game-update-status" role="status"></div>' +
     '<footer><button type="button" id="game-update-apply">저장 후 업데이트</button>' +
     '<button type="button" id="game-update-recover">백업 파일 받기</button>' +
+    '<button type="button" id="game-update-original">저장 원본 받기</button>' +
     '<button type="button" id="game-update-later">나중에 하기</button></footer>';
   document.body.appendChild(ui);
   const apply = $('game-update-apply'), later = $('game-update-later'), recover = $('game-update-recover');
+  const originalFile = $('game-update-original');
   function read(key) {
     try { return localStorage.getItem(key); } catch (_) { return null; }
   }
@@ -1397,22 +1456,25 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
     apply.disabled = applying;
     later.disabled = applying;
     recover.hidden = !backup || !read(BACKUP);
+    originalFile.hidden = !backup || !read(SAVE);
     later.textContent = offer ? '나중에 하기' : '닫기';
     ui.hidden = false;
   }
   function failure() {
     show('자동으로 이어갈 수 없습니다', '기존 저장을 확인한 뒤 이어하기를 눌러 주세요. 백업 파일은 게임의 백업 메뉴에 붙여 넣을 수 있습니다.', false, true);
   }
-  function exportBackup() {
-    const data = read(BACKUP);
+  function exportFile(key, name) {
+    const data = read(key);
     if (!data) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], {type:'text/plain;charset=utf-8'}));
-    a.download = 'my-shop-before-update.txt';
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 20000);
   }
+  const exportBackup = () => exportFile(BACKUP,'my-shop-before-update.txt');
   recover.onclick = exportBackup;
+  originalFile.onclick = () => exportFile(SAVE,'my-shop-original.txt');
   later.onclick = () => {
     if (offered) snoozed = {id:offered.build, until:Date.now() + 3600000};
     ui.hidden = true;
@@ -1565,7 +1627,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
       }
     } catch (_) { failure(); }
     window.addEventListener('storage', ev => {
-      if ((ev.key !== SAVE && ev.key !== null) || stale) return;
+      if ((ev.key !== SAVE && ev.key !== null) || stale || engine.changed?.() === false) return;
       stale = true;
       engine.pause();
       engine.freeze(true);
@@ -1588,7 +1650,7 @@ body.in-game.v-tab .store-column #v2Bar{display:none}
 })();
 
 </script>
-<script src="realism-core.js?v=50606441ca33729790f2" integrity="sha256-nOfGKncRi/UU6m5JibGlNCGAskAS5MpmzJLqLNIiwvA="></script>
-<script src="app.js?v=50606441ca33729790f2" integrity="sha256-JlT1gK7+2wJT5nhI2u52qsMIxrCDEu7XwTM1CZQR/KE="></script>
+<script src="realism-core.js?v=2c34d509db96273f55dc" integrity="sha256-nOfGKncRi/UU6m5JibGlNCGAskAS5MpmzJLqLNIiwvA="></script>
+<script src="app.js?v=2c34d509db96273f55dc" integrity="sha256-p5a+crkg6MlDtXTfBkaDzZwJZVLl+wVpelDsMuzbero="></script>
 </body>
 </html>
