@@ -347,7 +347,7 @@ function endDay() {
   finishShift(D,avgSat);
   S.queue = 0; for (const m of S.menu) m.soldD = 0;
   S.yday = D; S.ds = newDay();
-  S.day++; S.hour = S.hours.open; if (S.phase !== 'prep') S.phase = S.autoOpen ? 'open' : 'morning'; dayStart(); if (S.phase !== 'prep') morningOrder();
+  S.day++; S.hour = S.hours.open; if (S.phase !== 'prep') S.phase = S.autoOpen ? 'open' : 'morning'; dayStart(); if (S.phase !== 'prep') morningOrder(true);
   const d = dateOf(S.day);
   if (d.getDate() === 1) monthly(d);
   const facilityChanged = shopFacilities.advance();
@@ -1104,14 +1104,16 @@ function orderFormAmount(sup,r,k) {
   // 원 미만의 소수 오차가 최소 주문액으로 바뀌지 않게 발주서의 원 단위 금액을 사용한다.
   return k==='gap' ? realOrderAmount(Math.round(orderTarget({gap:true},sup,r).need),1) : realOrderAmount(r.need,k);
 }
-function morningOrder() {
+// 하루를 시작할 때 예약된 발주만 아침 접수다. 개점 직후 추가 발주와 영업 중 위임은 현재 시각을 쓴다.
+function morningOrder(scheduled=false) {
   if ((S.ops.order !== 'auto' && !delegate('order')) || S.suspend > 0) return; // 담당자가 있으면 「직접 발주」여도 담당자가 주문
   const dow = dateOf(S.day).getDay(), d = delegate('order'); let who = d, noise = .3, holidays = false, label = '자동(담당자 없음)';
   if (d && shiftOn(d, dow) === 'off' && rankIdx(d) >= 2) { noise = .12; holidays = true; label = `${d.name} ${rankName(d)}(쉬는 날, 미리 넣어 둔 주문)`; }
   else if (d && shiftOn(d, dow) === 'off') { who = S.emps.find(e => e !== d && working(e) && rankIdx(e) >= 1 && shiftOn(e, dow) !== 'off'); if (!who) { noise = .3; holidays = false; label = `${d.name} ${rankName(d)}(쉬는 날, 전날 어림잡아 넣어 둔 주문)`; } else { noise = .2; holidays = rankIdx(who) >= 2; label = `${who.name} ${rankName(who)}(대리)`; } }
   else if (d) { const tired = d.stress > 75 || d.fatigue > 80; noise = (rankIdx(d) >= 2 ? .04 : .15) + (tired ? .2 : 0) + (100 - d.t.C) / 1000; holidays = true; label = `${d.name} ${rankName(d)}`; }
-  let { need } = orderTarget({ holidays }); need *= rnd(1 - noise, 1 + noise);
-  if (need > estDailyCogs() * .3) placeOrder(need, label);
+  const sup=supOf();
+  let { need } = orderTarget({ holidays },sup,recFor(sup,scheduled)); need *= rnd(1 - noise, 1 + noise);
+  if (need > estDailyCogs() * .3) placeOrder(need, label, sup.id, scheduled);
 }
 function autoClaim(who, why, tk) { const d = delegate('claim'); if (!d || shiftOn(d, dateOf(S.day).getDay()) === 'off') return false;
   const ok = Math.random() < .45 + d.skill / 200 + d.t.A / 400; S.cash -= tk; S.acc.other += tk; d.stress = clamp(d.stress + 4, 0, 100);
@@ -3707,9 +3709,12 @@ function quote30(sup, amt) {
   if (pm) t.push(`단가 ${pm > 0 ? '+' : ''}${Math.round(pm * 10) / 10}%`); if (bulk) t.push(`대량 할인 ${bulk}%`); if (fee) t.push(`최소 주문 미달 배송비 ${man(fee)}`);
   return { cost: Math.round(amt * (1 + (pm - bulk) / 100)) + fee, fee, bulk, pm, txt: t.join(', ') };
 }
-placeOrder = (amt, why, sid) => {
+function orderLate(sup,scheduled) {
+  return !scheduled && S.phase === 'open' && sup.cutoff != null && S.hour >= sup.cutoff;
+}
+placeOrder = (amt, why, sid, scheduled=false) => {
   amt = Math.round(amt); if (amt <= 0) return false; const sup = (sid && supList().find(s => s.id === sid)) || supOf();
-  const late = S.phase === 'open' && sup.cutoff != null && S.hour >= sup.cutoff, from = S.day + (late ? 1 : 0), arrive = arrivalDay(sup, from), q = quote30(sup, amt), credit = sup.credit || 0;
+  const late = orderLate(sup,scheduled), from = S.day + (late ? 1 : 0), arrive = arrivalDay(sup, from), q = quote30(sup, amt), credit = sup.credit || 0;
   const o = { amt: amt + credit, cost: q.cost, shipping: q.fee || 0, arrive, sup: sup.name, sid: sup.id };
   if (sup.pay === 'pre') { S.cash -= o.cost; o.paid = true; }
   S.orders.push(o); if (sup.reg === false) sup.reg = true; if (credit) sup.credit = 0;
@@ -3808,7 +3813,7 @@ const OF = { sid: null, k: 1 };
 const v30Spoil = () => { if (!S) return 1; const O = V30().order; return clamp(O.ageBase + O.agePer * (S.sAge || 0), O.ageMin, O.ageMax) * (1.25 - (S.sQ == null ? 60 : S.sQ) / 240); };
 const v30Sat = () => { if (!S) return 0; const O = V30().order; return ((S.sQ == null ? 60 : S.sQ) - 60) / O.qSat - Math.min(6, Math.max(0, (S.sAge || 0) - O.oldAt) * O.oldSat); };
 const v30Cap = () => { const m = S && S.mr; if (!m || m.day !== S.day || !m.P) return 1; return S.ds.srv.reduce((a, b) => a + b, 0) > m.P ? V30().open.overCap : 1; };
-function recFor(sup) { const est = estDailyCogs(), late = S.phase === 'open' && sup.cutoff != null && S.hour >= sup.cutoff, from = S.day + (late ? 1 : 0), arrive = arrivalDay(sup, from), next = arrivalDay(sup, from + 1), cover = Math.max(arrive, next) - S.day + S.ops.days;
+function recFor(sup,scheduled=false) { const est = estDailyCogs(), late = orderLate(sup,scheduled), from = S.day + (late ? 1 : 0), arrive = arrivalDay(sup, from), next = arrivalDay(sup, from + 1), cover = Math.max(arrive, next) - S.day + S.ops.days;
   return { est, arrive, next, cover, late, need: realOrderNeed(cover,est) }; }
 orderSection = dc => {
   const main = supOf(), sup = supList().find(s => s.id === OF.sid) || main, r = recFor(sup), dn = '일월화수목금토', O = V30().order;
@@ -8663,44 +8668,109 @@ function rhRng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B
 function rhHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const rhNorm = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307 * r()); };
 const rhPct = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y), i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+// 월 기본급과 사업주 보험을 포함한다. 숙련·초과근무 등과의 차이는 결산 자료의 배수로 한 번만 반영한다.
+function rhStaffCost(){
+  const role=ECON.roles.find(r=>r.id==='staff'),pay=r10(minMonthly()*(role.payMin+role.payMax)/2,'full');
+  return pay+employerIns(pay);
+}
 /* 조건 c에서 달라지지 않는 값 */
-function rhBase(c) { const q = setupQuote(c), ind = industry(c.ind), fr = c.shopType === 'franchise' ? ECON.biz2.franchise : null, mv = k => (q.monthly.find(x => x[0].indexOf(k) === 0) || [0, 0])[1];
-  const schedule=realLoanSchedule(c,36), lab=indLabor(ind,q.potential);
-  // 계약상 정액 출금은 부가세 포함이다. 장부 손익과 현금에서 각각 한 번만 센다.
-  const terms=hqTerm(c), grossFee=mv('본사 정액')+mv('본사 부대비');
-  const feeCredit=terms&&c.biz!=='simple'?grossFee*(1-1/(1+pct('tax.vat'))):0;
-  return { c, q, ind, feeCredit, schedule, rent: q.monthlyRent || 0, util: mv('공과금') + mv('본사 정액') + mv('본사 부대비'), ptax: mv('재산세') / 12, debtPay: schedule[0].payment, interest: schedule[0].interest, dep: (q.fitout || 0) / 60, pot: q.potential, lab0: lab.cost, labH: lab.h, frPct: fr ? hqPercent(c) / 100 : 0 }; }
-const rhP = (B, lv) => { const X = RHX(); return (X.ind[B.c.ind] || X.ind.korean)[lv]; };
-/* 변동이 없을 때의 월별 손익 (매출·그 밖의 비용이 계수 그대로인 경로) */
-function rhDet(B, P, T) { const N = RHX().noise, det = []; let rent = B.rent; for (let t = 0; t < T; t++) { const y = Math.min(2, Math.floor(t / 12)), rf = t < 3 ? P.rf[t] : P.rf[3 + y]; if (t && t % 12 === 0) rent *= 1 + N.rentUp / 100; const rev = B.pot * rf; det.push(rev * (1 - P.cg - P.cd - B.frPct - P.ot) - B.lab0 * P.lm[y] - rent - B.util + B.feeCredit - B.ptax - (B.schedule[t]?.interest||0) - B.dep); } return det; }
-/* 첫해 손익: 운영 전략 비교의 「직원 전담」이 견주는 기준 */
-const rhYear1 = (B, lv) => rhDet(B, rhP(B, lv), 12).reduce((a, v) => a + v, 0);
-/* n번 반복해 월별 자금·손익 분포를 낸다 */
-function rhRun(B, lv, yrs, live, n, seed) { const X = RHX(), P = rhP(B, lv), N = X.noise, T = yrs * 12, r = rhRng(seed);
-  const cm = Array.from({ length: T }, () => []), steady = [], steadyRev = [], fail = [], end = [], flow = [], year=[], revenue=[], low=[];
-  for (let i = 0; i < n; i++) { const eRun = Math.max(.5, 1 + N.run * rhNorm(r)); let cash = B.q.left, f = cash < 0 ? 1 : 0, rent = B.rent, sp = 0, sr = 0, sn = 0, sf = 0, first=0, sold=0, least=cash;
-    for (let t = 0; t < T; t++) { const y = Math.min(2, Math.floor(t / 12)), rf = t < 3 ? P.rf[t] : P.rf[3 + y]; if (t && t % 12 === 0) rent *= 1 + N.rentUp / 100;
-      const rev = Math.max(0, B.pot * rf * eRun * (1 + N.mon * rhNorm(r))), oth = rev * P.ot * Math.exp(N.oth * rhNorm(r) - N.oth * N.oth / 2), lab = B.lab0 * P.lm[y];
-      const debt = B.schedule[t] || {interest:0,principal:0}; const profit = rev * (1 - P.cg - P.cd - B.frPct) - lab - rent - B.util + B.feeCredit - B.ptax - oth - debt.interest - B.dep;
-      if(t<12){first+=profit;sold+=rev;}
-      const cashFlow = profit - B.feeCredit + B.dep - debt.principal - live + rev * (P.lk || 0); cash += cashFlow; cm[t].push(cash); if(t<12)least=Math.min(least,cash); if (!f && cash < 0) f = t + 1;
-
-      if (t >= Math.min(6, T - 6)) { sp += profit; sr += rev; sf += cashFlow; sn++; } }
-    year.push(first); revenue.push(sold); low.push(least);
-    steady.push(sp / sn); steadyRev.push(sr / sn); fail.push(f); end.push(cash); flow.push(sf / sn); }
-  const det = rhDet(B, P, T);
-  let beM = 0; for (let t = 0; t < T && !beM; t++) { const w = det.slice(t, t + 6); if (det[t] >= 0 && w.reduce((a, v) => a + v, 0) >= 0) beM = t + 1; }
-  /* 손익분기에 닿은 뒤 인건비·임대료 인상으로 다시 적자가 되는 해 */
-  let reY = 0; if (beM) for (let yy = Math.floor((beM - 1) / 12) + 1; yy < yrs && !reY; yy++) { if (det.slice(yy * 12, yy * 12 + 12).reduce((a, v) => a + v, 0) < 0) reY = yy + 1; }
-  const failBy = m => fail.filter(f => f && f <= m).length / n, fl = fail.filter(f => f), rv = rhPct(steadyRev, .5), y = Math.min(2, yrs - 1), lab = B.lab0 * P.lm[Math.min(y, 1)];
-  const range=xs=>[.1,.5,.9].map(p=>rhPct(xs,p));
-  return { lv, n, T, first:range(year), firstSales:range(revenue), firstLow:range(low), prof: [rhPct(steady, .1), rhPct(steady, .5), rhPct(steady, .9)], rev: rv, revR: [rhPct(steadyRev, .1), rhPct(steadyRev, .9)], flow: rhPct(flow, .5), fail: [failBy(12), failBy(24), failBy(36)].slice(0, yrs), failAll: fl.length / n, failMed: fl.length ? Math.round(rhPct(fl, .5)) : 0,
-    beM, reY, end: rhPct(end, .5), cash: cm.map(a => [rhPct(a, .1), rhPct(a, .5), rhPct(a, .9)]),
-    sh: rv > 0 ? { cogs: (P.cg + B.frPct) * 100, labor: lab / rv * 100, rent: (B.rent + B.ptax) / rv * 100, etc: (P.cd + P.ot) * 100 + (B.util - B.feeCredit + B.schedule.slice(0,T).reduce((s,d)=>s+d.interest,0)/T + B.dep) / rv * 100 } : null }; }
-const rhKey = (c, x) => JSON.stringify([c.capital, c.loanAmt, c.loanRate, c.loanMonths, c.loanType, c.ind, c.loc, c.area, c.tenure, c.interior, c.shopType, c.chain, c.picks, x]);
-/* 설정 화면의 월매출 범위: 창업 리허설 창과 같은 조건(기간·생활비)으로 계산한 평균적인 운영의 안정기 월 매출 10~90% */
-function rhSetupRange(c) { const X = RHX(); if (!X) return null; const live = RH.live == null ? B3().owner.living : RH.live, B = rhBase(c); return rhRun(B, 'av', RH.yrs, live, X.n, rhHash(rhKey(c, [RH.yrs, live, 'av']))).revR; }
-function rhBoth(c, n) { const B = rhBase(c), X = RHX(), R = { B }; for (const lv of ['av', 'sk']) R[lv] = rhRun(B, lv, RH.yrs, RH.live, n || X.n, rhHash(rhKey(c, [RH.yrs, RH.live, lv]))); return R; }
+function rhBase(c) {
+  const q=setupQuote(c),ind=industry(c.ind),mv=k=>(q.monthly.find(x=>x[0].startsWith(k))||[0,0])[1];
+  const schedule=realLoanSchedule(c,36),needH=indLabor(ind,q.potential).h;
+  const staff=Math.max(1,Math.round(needH*7/40)), labH=staff*40/7;
+  const grossFee=mv('본사 정액')+mv('본사 부대비'),simple=c.biz==='simple';
+  const feeCredit=hqTerm(c)&&!simple?grossFee*(1-1/(1+pct('tax.vat'))):0;
+  const rent=q.monthlyRent||0, rentVat=rent*pct('lease.rentVat');
+  const start=dateOf(S&&S.cfg===c&&Number.isInteger(S.openDay)?S.openDay:0);
+  const firstMonth=(start.getMonth()+(start.getDate()>1?1:0))%12;
+  return {c,q,ind,feeCredit,schedule,staff,needH,labH,lab0:staff*rhStaffCost(),pot:q.potential,
+    rent:rent+(simple?rentVat:0),rentCredit:simple?0:rentVat,util:mv('공과금')+grossFee,
+    ptax:mv('재산세'),taxIndex:(6-firstMonth+12)%12,debtPay:schedule[0].payment,
+    interest:schedule[0].interest,dep:(q.fitout||0)/60,frPct:c.shopType==='franchise'?hqPercent(c)/100:0};
+}
+// 첫해는 현재 엔진의 월 결산으로 추정하고 2~3년 차는 이전 장기 실험의 상대 변화만 유지한다.
+function rhP(B,lv) {
+  const id=B.c.ind,old=RHX().ind[id][lv],k='rh.'+id+'.';
+  // 같은 업종의 관측 구간 밖에서는 경계값을 쓴다. 수요에 비해 인력이 부족할수록 판매 비율이 낮아진다.
+  const low=Math.min(F(k+'low'),F(k+'high')),high=Math.max(F(k+'low'),F(k+'high'));
+  const perStaff=clamp(B.pot/B.staff,low,high);
+  const factor=Math.pow(Math.sqrt(low*high)/perStaff,pct('rh.pressure'));
+  const rf=[1,2,3,4].map(m=>pct(k+lv+'.m'+m)*factor);
+  rf.push(...old.rf.slice(4).map(x=>rf[3]*x/old.rf[3]));
+  const lm=old.lm.map(x=>pct('rh.'+lv+'.labor')*x/old.lm[0]);
+  return {rf,lm,cg:pct(k+'cg'),cd:pct('op.cardShare')*cardRate(B.pot*12)*(B.c.biz==='simple'?1:1+pct('tax.vat')),
+    ot:pct('rh.otherRate'),fixed:F('rh.otherBase')};
+}
+// 기본 경로와 반복 경로가 동일한 비용·채무 일정을 사용한다. 세전 손익과 월말 현금 지출을 구분한다.
+function rhMonthsPlan(B,P,T){
+  const rows=[];
+  let rent=B.rent,rentCredit=B.rentCredit,unsettled=0;
+  for(let t=0;t<T;t++){
+    const y=Math.min(2,Math.floor(t/12)),rf=t<3?P.rf[t]:P.rf[3+y];
+    if(t&&t%12===0){
+      const rise=1+RHX().noise.rentUp/100;
+      rent*=rise;rentCredit*=rise;
+    }
+    const sales=B.pot*rf,labor=B.lab0*P.lm[y],debt=B.schedule[t];
+    const tax=t%12===B.taxIndex?B.ptax:0;
+    // 본편 1·7월 정산을 월 단위로 근사한다. 이번 달 말 지급분은 다음 반기에 공제한다.
+    const offset=t%6===B.taxIndex%6?unsettled:0;
+    const vatPaid=rentCredit+B.feeCredit;
+    unsettled+=vatPaid-offset;
+    const cashExtra=tax+vatPaid-offset;
+    const fixed=labor+rent+B.util-B.feeCredit+debt.interest+B.dep;
+    const margin=1-P.cg-P.cd-B.frPct;
+    const profit=sales*margin-fixed-P.fixed-sales*P.ot;
+    rows.push({sales,labor,rent,fixed,margin,profit,interest:debt.interest,
+      cashExtra,cashAdj:B.dep-debt.principal-cashExtra});
+  }
+  return rows;
+}
+const rhYear1=(B,lv)=>rhMonthsPlan(B,rhP(B,lv),12).reduce((s,x)=>s+x.profit,0);
+function rhRun(B,lv,yrs,live,n,seed){
+  const P=rhP(B,lv),N=RHX().noise,T=yrs*12,months=rhMonthsPlan(B,P,T);
+  const cm=Array.from({length:T},()=>[]),steady=[],steadyRev=[],fail=[],end=[],flow=[],year=[],revenue=[],low=[];
+  for(let i=0;i<n;i++){
+    // 같은 판의 첫 12개월은 조회 기간·생활비·상환 방법에 따라 다시 추첨하지 않는다.
+    const r=rhRng(seed+i),eRun=Math.max(.5,1+N.run*rhNorm(r));
+    let cash=B.q.left,f=cash<0?1:0,sp=0,sr=0,sf=0,first=0,sold=0,least=cash;
+    for(let t=0;t<T;t++){
+      const m=months[t],rev=Math.max(0,m.sales*eRun*(1+N.mon*rhNorm(r)));
+      const oth=(P.fixed+rev*P.ot)*Math.exp(N.oth*rhNorm(r)-N.oth*N.oth/2);
+      const profit=rev*m.margin-m.fixed-oth, cashFlow=profit+m.cashAdj-live;
+      cash+=cashFlow;cm[t].push(cash);
+      if(t<12){first+=profit;sold+=rev;least=Math.min(least,cash);}
+      if(!f&&cash<0)f=t+1;
+      if(t>=6){sp+=profit;sr+=rev;sf+=cashFlow;}
+    }
+    year.push(first);revenue.push(sold);low.push(least);
+    steady.push(sp/(T-6));steadyRev.push(sr/(T-6));fail.push(f);end.push(cash);flow.push(sf/(T-6));
+  }
+  const det=months.map(m=>m.profit);
+  let beM=0,reY=0;
+  for(let t=0;t<T&&!beM;t++)if(det[t]>=0&&det.slice(t,t+6).reduce((a,v)=>a+v,0)>=0)beM=t+1;
+  if(beM)for(let y=Math.ceil(beM/12);y<yrs&&!reY;y++)if(det.slice(y*12,y*12+12).reduce((a,v)=>a+v,0)<0)reY=y+1;
+  const failBy=m=>fail.filter(f=>f&&f<=m).length/n,fl=fail.filter(Boolean),rv=rhPct(steadyRev,.5);
+  const range=xs=>[.1,.5,.9].map(p=>rhPct(xs,p)),avg=k=>months.slice(6).reduce((s,m)=>s+m[k],0)/(T-6);
+  return {lv,n,T,first:range(year),firstSales:range(revenue),firstLow:range(low),prof:range(steady),rev:rv,
+    revR:[rhPct(steadyRev,.1),rhPct(steadyRev,.9)],flow:rhPct(flow,.5),
+    fail:[failBy(12),failBy(24),failBy(36)].slice(0,yrs),failAll:fl.length/n,failMed:fl.length?Math.round(rhPct(fl,.5)):0,
+    beM,reY,end:rhPct(end,.5),cash:cm.map(range),
+    sh:rv>0?{cogs:P.cg*100,labor:avg('labor')/rv*100,rent:avg('rent')/rv*100,
+      etc:(P.cd+P.ot+B.frPct)*100+(P.fixed+B.util-B.feeCredit+avg('interest')+B.dep)/rv*100}:null};
+}
+// 같은 업종과 입지에서 자금 조달·가맹 비용·면적을 비교할 때 같은 수요 충격을 쓴다.
+const rhSeed=c=>rhHash(JSON.stringify([c.ind,c.loc]));
+function rhSetupRange(c){
+  const X=RHX();
+  if(!X)return null;
+  return rhRun(rhBase(c),'av',RH.yrs,RH.live??B3().owner.living,X.n,rhSeed(c)).revR;
+}
+function rhBoth(c,n){
+  const B=rhBase(c),R={B};
+  for(const lv of ['av','sk'])R[lv]=rhRun(B,lv,RH.yrs,RH.live??B3().owner.living,n||RHX().n,rhSeed(c));
+  return R;
+}
 /* 화면 위에 따로 뜨는 종이 한 장 (결정 창 대기열과 무관) */
 function shOpen(html, cls) { let el = $('sheet'); if (!el) { el = document.createElement('div'); el.id = 'sheet'; el.className = 'sheet'; el.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true" tabindex="-1"></div>'; document.body.appendChild(el);
     el.addEventListener('click', ev => { if (ev.target === el || (ev.target.closest && ev.target.closest('[data-sh="close"]'))) shClose(); }); }
@@ -8728,8 +8798,32 @@ const rhSeg = (k, vals, cur, lab) => `<div class="rh-seg" role="group" aria-labe
 const rhLive = () => rhSeg('live', B3().owner.options.map(v => [v, v ? man(v).replace('원', '') : '없음']), RH.live, '월 생활비 인출');
 /* 「1~3년 예상」 탭: 월 단위로 계산한 자금·손익 분포와 지역 비교 */
 // 개업한 달이 온전하지 않으면 그 달까지의 장부는 비교에서 제외한다.
-function rhClosedMonths() {
-  if (!RH.game || !S || !Number.isInteger(S.openDay) || !S.months?.length) return '';
+// 400회 중앙값은 항목을 더해도 일치하지 않는다. 장부 대조에는 변동 없는 같은 기간의 경로를 사용한다.
+function rhBreakdown(B,rows=[]){
+  const count=rows.length||12;
+  const plan=lv=>{
+    const p=rhP(B,lv),ms=rhMonthsPlan(B,p,count),sum=k=>ms.reduce((v,m)=>v+m[k],0);
+    const sales=sum('sales'),labor=sum('labor'),rent=sum('rent'),profit=sum('profit'),cogs=sales*p.cg;
+    return {sales,early:ms.slice(0,3).reduce((v,m)=>v+m.sales,0),labor,rent,profit,cogs};
+  };
+  const cols=[plan('av'),plan('sk')];
+  if(rows.length){
+    const sum=k=>rows.every(m=>Number.isFinite(m[k]))?rows.reduce((v,m)=>v+m[k],0):NaN;
+    cols.push({sales:sum('revenue'),early:rows.slice(0,3).reduce((v,m)=>v+m.revenue,0),
+      labor:sum('payroll')+sum('ins')+sum('severance'),rent:sum('rent'),profit:sum('profit'),cogs:sum('cogs')});
+  }
+  for(const x of cols)x.rest=x.sales-x.profit-x.labor-x.rent-x.cogs;
+  const line=(label,k)=>'<tr><td class="rh-h">'+label+'</td>'+cols.map(x=>'<td class="r">'+
+    (!Number.isFinite(x[k])?'—':k==='profit'?rhSign(x[k]):man(x[k]))+'</td>').join('')+'</tr>';
+  return `<details class="rh-how" data-rh-ledger><summary>손익 항목 비교 · ${count}개월</summary>
+    <p class="small">같은 기간의 변동 없는 예상액입니다. 위의 중앙값과 다를 수 있습니다. 인건비에는 사업주 보험과 퇴직금, 그 밖의 비용에는 카드 수수료·공과금·가맹 비용·이자·감가상각 등을 포함합니다.</p>
+    <div class="table-wrap"><table class="data-table rh-t"><thead><tr><th>항목</th><th>평균적인 운영</th><th>능숙한 운영</th>${rows.length?'<th>내 가게 장부</th>':''}</tr></thead>
+    <tbody>${line('매출','sales')}${count>3?line('매출 중 첫 3개월','early'):''}${line('재료비','cogs')}${line('인건비','labor')}${line('임차료','rent')}${line('그 밖의 비용','rest')}${line('손익','profit')}</tbody></table></div>
+    <p class="small">반올림에 따라 합계가 달라질 수 있습니다. 기록이 없는 항목은 —로 표시합니다.</p></details>`;
+}
+function rhClosedMonths(B) {
+  const initial=()=>B?rhBreakdown(B):'';
+  if (!RH.game || !S || !Number.isInteger(S.openDay) || !S.months?.length) return initial();
   const d=dateOf(S.openDay), first=d.getFullYear()*12+d.getMonth()+(d.getDate()>1?1:0);
   const rows=[];
   for(let j=0;j<12;j++){
@@ -8738,19 +8832,14 @@ function rhClosedMonths() {
     if(!row || !Number.isFinite(row.profit) || !Number.isFinite(row.revenue)) break;
     rows.push(row);
   }
-  if(!rows.length)return '';
+  if(!rows.length)return initial();
   const total=k=>rows.reduce((s,m)=>s+m[k],0);
   return `<p class="rh-n"><b>내 가게 장부 · ${rows[0].ym}~${rows.at(-1).ym} (${rows.length}개월)</b><br>
     매출 ${won(total('revenue'))} · 손익 ${rhSign(total('profit'))}.
     ${d.getDate()>1?'월 중간에 개업한 달은 제외했습니다. ':''}
-    ${rows.length<12?'12개월 결산 전입니다. 첫해 예상 합계와 기간이 다릅니다.':'실제 근무표·채용 시점·사건과 리허설 가정에 따라 차이가 납니다.'}</p>`;
+    ${rows.length<12?'12개월 결산 전입니다. 첫해 예상 합계와 기간이 다릅니다.':'실제 근무표·채용 시점·사건과 리허설 가정에 따라 차이가 납니다.'}</p>`+(B?rhBreakdown(B,rows):'');
 }
 function rhPlan(c, B) { const X = RHX(), R = rhBoth(c), q = B.q, ind = B.ind, T = RH.yrs * 12, short = q.left < 0;
-  // 첫해는 선택한 조회 기간을 바꾸어도 같은 경로를 사용한다.
-  if(RH.yrs!==1)for(const level of ['av','sk']){
-    const first=rhRun(B,level,1,RH.live,X.n,rhHash(rhKey(c,[1,RH.live,level])));
-    for(const key of ['first','firstSales','firstLow']) R[level][key]=first[key];
-  }
   const cell = (r, f) => `<td class="r">${f(r)}</td>`, row = (name, f, help) => `<tr><td class="rh-h">${name}${help ? `<small>${help}</small>` : ''}</td>${cell(R.av, f)}${cell(R.sk, f)}</tr>`;
   const beTxt = r => r.beM ? `개업 ${rhMonths(r.beM)}째` + (r.reY ? `<small>${r.reY}년 차부터 다시 적자</small>` : '') : '기간 안에 도달하지 못함';
   const payTxt = r => { const cf = r.prof[1] + B.dep, m = cf > 0 ? Math.max(1, Math.round(q.total / cf)) : 0; return r.prof[1] <= 0 || !m ? '회수하지 못함' : m > 180 ? '15년 넘게 걸림' : `약 ${rhMonths(m)}`; };
@@ -8779,8 +8868,8 @@ function rhPlan(c, B) { const X = RHX(), R = rhBoth(c), q = B.q, ind = B.ind, T 
       ${row('자금 고갈 위험', riskTxt, '추가 대출이 없을 때 자금이 0원 아래로 내려갈 확률')}
       ${row(`${RH.yrs}년 뒤 자금`, r => r.end < 0 ? `<b class="negative">자금 고갈</b><small>부족액 ${man(-r.end)}</small>` : `<b class="positive">${man(r.end)}</b>`, '중앙값')}
     </tbody></table></div>
-    ${rhClosedMonths()}
-    <p class="small rh-n">게임 모형의 중앙값과 10~90% 범위입니다. 첫해는 개업 초기 6개월도 포함합니다. 본편과 오차가 있으며 업종 간 우열을 뜻하지 않습니다. 안정기는 7개월째부터 선택한 기간의 마지막 달까지입니다. 하루 ${R.B.labH.toFixed(1)}시간의 직원 근무를 가정합니다. 실제 구인 공백·결근·예약 취소와 월중 지급일에 따라 달라집니다.</p>
+    ${rhClosedMonths(B)}
+    <p class="small rh-n">게임 모형의 중앙값과 10~90% 범위입니다. 첫해는 개업 초기 6개월도 포함합니다. 본편과 오차가 있으며 업종 간 우열을 뜻하지 않습니다. 안정기는 7개월째부터 선택한 기간의 마지막 달까지입니다. 하루 필요 근무 ${R.B.needH.toFixed(1)}시간을 주 40시간 직원 ${R.B.staff}명으로 환산했습니다. 하루 평균 근무는 ${R.B.labH.toFixed(1)}시간입니다. 실제 구인 공백·결근·예약 취소와 월중 지급일에 따라 달라집니다.</p>
     <p class="small rh-n">첫해 대출 이자 ${won(R.B.schedule.slice(0,12).reduce((s,x)=>s+x.interest,0))} · 원금 상환 ${won(R.B.schedule.slice(0,12).reduce((s,x)=>s+x.principal,0))}. 원금은 현금에서만 차감합니다.${hqTerm(c)?' 가맹 비용은 계약상 월 부담 기준입니다. 다음 달 출금 시차와 물류 실적에 따른 면제는 반영하지 않습니다.':''}</p>
     <h3 class="section-title">월별 보유 자금</h3>${rhChart(R, T)}
     <h3 class="section-title">비용 구조 <small>안정기 매출 대비</small></h3>
@@ -8793,15 +8882,16 @@ function rhPlan(c, B) { const X = RHX(), R = rhBoth(c), q = B.q, ind = B.ind, T 
     ${rows.length ? `<div class="table-wrap"><table class="data-table rh-t rh-cmp"><thead><tr><th>지역</th><th class="r">개업 비용</th><th class="r">월세</th><th class="r">월 매출</th><th class="r">월 순이익 <br>평균 운영</th><th class="r">월 순이익 <br>능숙한 운영</th><th class="r">자금 고갈 위험 <br>평균 / 능숙</th><th></th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table></div>
     <p class="small muted rh-n">${sido ? '시·도 이름을 누르면 그 지역의 상권별 결과가 표시됩니다. ' : RH.game ? '' : '「선택」을 누르면 창업 조건의 지역이 바뀌고 결과를 다시 계산합니다. '}자금 고갈 위험은 ${RH.yrs}년 기준입니다.</p>` : '<p class="small muted rh-n">지역 자료를 불러오지 못했습니다.</p>'}
     <details class="rh-how"><summary>계산 방법과 한계</summary><ul class="small">
-      <li>게임 엔진을 업종마다 3년씩 자동 실행한 결과 (${esc(X.basis)}) 에 맞춘 월 단위 계산입니다. ${X.n}회 반복한 중앙값과 10~90% 범위를 표시합니다. 개업 비용, 월세, 잠재 매출, 필요 인력은 게임과 같은 계산식을 사용합니다.</li>
-      <li><b>평균적인 운영</b>: ${esc(X.lv.av)}</li><li><b>능숙한 운영</b>: ${esc(X.lv.sk)}</li>
+      <li>첫해는 11개 업종 개인점의 본편 결산으로 추정합니다. 1월에 바로 영업한 점포의 가정으로 개업 준비 기간은 제외합니다. 2~3년 차는 기존 장기 시험의 변화율을 적용합니다. ${X.n}회 반복한 중앙값과 10~90% 범위를 표시합니다. 개업 비용, 월세, 잠재 매출, 필요 인력은 게임과 같은 계산식을 사용합니다.</li>
+      <li>직원의 초기 숙련도는 평균적인 운영 54, 능숙한 운영 80입니다. 휴무를 나누고 결원은 바로 충원합니다. 직원당 잠재 매출에 따른 조정은 업종별 시험 범위 안에서만 적용합니다. 가맹점은 같은 업종의 개인점 매출에 계약 비용을 반영합니다. 실제 브랜드의 실적을 예측하지 않습니다.</li>
+      <li>재산세는 7월 현금에서 차감합니다. 월세와 정액 가맹 비용은 일반과세 장부에 공급가액, 출금에 부가세 포함액을 반영합니다. 월세·정액 가맹 비용의 매입세액은 1·7월에 전월까지의 금액을 정산한다고 가정합니다. 매출·재료비의 부가세 납부 시차는 제외합니다.</li>
       <li>포함하지 않은 항목: 종합소득세, 추가 대출, 폐업 때 돌려받는 보증금·권리금, 임대차 갱신 때의 보증금 인상, 지점 확장. 실제 플레이 결과는 선택과 사건에 따라 달라집니다.</li>
       <li>실제 통계 (${esc(S0.src)}): 창업 후 생존율 1년 ${S0.all[0]}%, 3년 ${S0.all[1]}%, 5년 ${S0.all[2]}%. 3년 생존율은 ${S0.by.map(x => `${esc(x[0])} ${x[1]}%`).join(', ')}입니다. 실제 사업자의 다수는 대표자가 직접 근무합니다.</li></ul></details>
 `; }
 /* 창업 리허설 창. 탭 두 개가 같은 조건(c)과 같은 수요·비용 계수를 쓴다: 「1~3년 예상」은 월 단위 계산, 「운영 전략 비교」는 하루 단위 축약 실험. */
 const RHTAB = [['plan', '1~3년 예상'], ['lab', '운영 전략 비교']];
 function rhDraw() { const c = RH.c, B = rhBase(c), q = B.q, loc = locById(c.loc), short = q.left < 0;
-  const monthly = B.rent + B.util + B.lab0 * rhP(B, 'av').lm[0] + B.debtPay + RH.live, run = monthly > 0 ? q.left / monthly : 0;
+  const monthly = B.rent+B.rentCredit+B.util+rhP(B,'av').fixed+B.lab0*rhP(B,'av').lm[0] + B.debtPay + RH.live, run = monthly > 0 ? q.left / monthly : 0;
   const card = shOpen(`<header class="sheet-head"><div><p class="modal-kicker">창업 리허설</p><h2 class="modal-title">${esc(B.ind.name)} · ${esc(loc.name)} · ${c.area}㎡</h2></div><button type="button" class="button" data-sh="close">닫기</button></header>
     <div class="sheet-body">
     <div class="rh-tabs" role="tablist" aria-label="창업 리허설">${RHTAB.map(t => `<button type="button" role="tab" data-rh="tab" data-v="${t[0]}" aria-selected="${RH.tab === t[0]}">${t[1]}</button>`).join('')}</div>
@@ -8826,9 +8916,9 @@ const PMF = { sales: ['매출 부족', '평판, 대기 시간, 메뉴 구성, �
   other: ['사건·기타 비용', '보험 가입, 설비 점검, 사건 대응 방식을 다시 확인합니다. 비용이 큰 선택지는 금액을 확인한 뒤 결정합니다.'], interest: ['대출 이자', '대출 규모를 줄이거나 금리가 낮은 정책자금을 먼저 사용합니다.'], living: ['생활비 인출', '개업 전에 생활비를 따로 확보하고, 이익이 날 때까지 인출액을 낮춥니다.'], runway: ['운영자금 부족', '개업 비용을 줄여 월 고정 지출의 6개월분 이상을 남기고 시작합니다.'], rep: ['평판 하락', '위생, 대기 시간, 후기 답글, 손님 항의 대응을 먼저 챙깁니다.'] };
 function pmCalc() { const X = PMX(), c = S.cfg, ind = industry(c.ind), loc = locById(c.loc) || { name: '' }, M = (S.months || []).filter(m => (m.revenue || 0) > 0 || (m.payroll || 0) > 0), n = Math.max(1, M.length), sum = k => M.reduce((a, m) => a + (m[k] || 0), 0);
   const rev = sum('revenue'), cogs = sum('cogs'), labor = sum('payroll') + sum('ins') + sum('severance'), rent = sum('rent'), other = sum('other'), interest = sum('interest'), etc = sum('card') + sum('util') + sum('fac') + sum('dep'), profit = sum('profit');
-  const R = rev / n, P = RHX() ? (RHX().ind[c.ind] || RHX().ind.korean).sk : null, pot = S.potential || 0, lab0 = P ? indLabor(ind, pot).cost : 0, bRev = P ? pot * P.rf[3] : R;
+  const R = rev / n, base = RHX() ? rhBase(c) : null, P = base ? rhP(base,'sk') : null, pot = S.potential || 0, lab0 = base?.lab0 || 0, bRev = P ? pot * P.rf[3] : R;
   const sh = rev > 0 ? { cogs: cogs / rev * 100, labor: labor / rev * 100, rent: rent / rev * 100, other: other / rev * 100, etc: etc / rev * 100, interest: interest / rev * 100 } : { cogs: 0, labor: 0, rent: 0, other: 0, etc: 0, interest: 0 };
-  const bench = P ? { cogs: P.cg * 100, labor: bRev > 0 ? lab0 * P.lm[0] / bRev * 100 : 0, rent: ind.real && ind.real.rentPct ? ind.real.rentPct * 1.1 : 8, other: P.ot * 100, rev: bRev } : null, F2 = [];
+  const bench = P ? { cogs: P.cg * 100, labor: bRev > 0 ? lab0 * P.lm[0] / bRev * 100 : 0, rent: ind.real && ind.real.rentPct ? ind.real.rentPct * 1.1 : 8, other: (P.ot+(bRev>0?P.fixed/bRev:0))*100, rev: bRev } : null, F2 = [];
   const add = (id, amt, a, b) => { if (amt > 0) F2.push({ id, amt: Math.round(amt), a: a == null ? null : Math.round(a * 10) / 10, b: b == null ? null : Math.round(b * 10) / 10 }); };
   if (bench) { add('sales', (bench.rev - R) * (1 - P.cg - P.cd - P.ot), R / 1e4, bench.rev / 1e4); for (const k of ['rent', 'labor', 'cogs', 'other']) add(k, (sh[k] - bench[k]) / 100 * R, sh[k], bench[k]); }
   add('interest', interest / n, sh.interest, null); const own = (S.owner && S.owner.total) || 0; add('living', own / n, null, null);
@@ -8878,7 +8968,7 @@ function pmWatch() { const X = PMX(), L = pmLast(); if (!X || !L || !S || S.over
 { const _m = monthly; monthly = function () { const n0 = S && S.months ? S.months.length : 0, r = _m.apply(this, arguments); try { if (S && S.months && S.months.length > n0) { const m = S.months[S.months.length - 1]; m.cashEnd = Math.round(S.cash); m.repEnd = Math.round(S.rep); pmWatch(); } } catch (e) {} return r; }; }
 /* 설정 화면: 지난 창업의 수치와 지금 조건 비교 */
 function pmLesson() { const el = $('pmLesson'), L = pmLast(); if (!el) return; if (!L || !RHX() || $('startBtn').disabled) { el.hidden = true; return; } let B; try { B = rhBase(readCfg()); } catch (e) { el.hidden = true; return; }
-  const P = rhP(B, 'av'), rev = B.pot * P.rf[3], rentNow = rev > 0 ? B.rent / rev * 100 : 0, fix = B.rent + B.util + B.lab0 * P.lm[0], runNow = fix > 0 ? B.q.left / fix : 0, rows = [];
+  const P = rhP(B, 'av'), rev = B.pot * P.rf[3], rentNow = rev > 0 ? B.rent / rev * 100 : 0, fix = B.rent+B.rentCredit+B.util+P.fixed+B.lab0 * P.lm[0], runNow = fix > 0 ? B.q.left / fix : 0, rows = [];
   const fr = (L.f || []).find(f => f.id === 'rent'); rows.push([`임차료: 지난번 매출의 ${L.sh.rent.toFixed(1)}%`, `지금 조건 예상 ${rentNow.toFixed(1)}%`, rentNow <= Math.max(L.sh.rent * .9, 9), !!fr]);
   if (L.runway != null) rows.push([`개업 뒤 운영자금: 지난번 ${L.runway}개월분`, `지금 조건 ${Math.max(0, runNow).toFixed(1)}개월분`, runNow >= Math.max(PMX().runMin, L.runway), L.low]);
   el.hidden = false; el.innerHTML = `<h3 class="section-title">지난 창업 「${esc(L.name)}」에서 배운 것</h3><p class="small">${esc(L.indName)} · ${L.days}일 운영 · 가장 큰 부담: <b>${esc(pmFName(L.top))}</b></p>
@@ -9180,8 +9270,8 @@ function hqStockAdvice(week, rows, margin, recoverable) {
   // 과거 지연과 정기 휴무를 흡수하되 게임의 신선도 저하 기준을 넘기지 않는다.
   const late = Math.max(0,...rows.map(r=>Number.isSafeInteger(r.late) && (!r.lateSid || r.lateSid===supplier.id)?r.late:0));
   const lead = Math.max(1,supplier.lead||1);
-  const cutoff = supplier.cutoff!=null && S.hours.open >= supplier.cutoff ? 1 : 0;
-  result.cycle = lead+gap-1+cutoff+late;
+  // 본사 점검은 아침 자동 발주만 대상으로 한다. 실제 배송 지연과 휴무는 계속 반영한다.
+  result.cycle = lead+gap-1+late;
   result.limit = Math.max(1,Math.min(Math.floor(V30().order.oldAt),result.cycle));
   if (!measured) return hold('폐기 원인을 구분할 수 없습니다. 발주 목표를 유지합니다.');
   const a=hqAccount(), last=a.approvedStock;
@@ -10693,7 +10783,8 @@ function labInput(c,level='av',draw=B3().owner.living){
   const B=rhBase(c),p=rhP(B,level);
   return {level,industry:c.ind,location:c.loc,area:c.area,capital:c.capital,start:B.q.left,invested:B.q.total,
     rent:B.rent,lab:B.lab0,dailyH:Math.max(1,B.labH),wage:ownerWage(),draw,
-    demand:B.pot,card:pct('op.cardShare'),elasticity:F('rule.priceElasticity'),util:B.util+B.ptax,
+    demand:B.pot,card:pct('op.cardShare'),elasticity:F('rule.priceElasticity'),util:B.util-B.feeCredit+p.fixed,
+    cashExtras:rhMonthsPlan(B,p,12).map(m=>m.cashExtra),
     debt:B.schedule.slice(0,12),dep:B.dep,royalty:B.frPct,p,noise:RHX().noise,cal:labCal(),settle:Math.max(0,Math.round(realCfg().settlement.cardBusinessDays))};
 }
 // 전략 비교의 달력·전략 값(realism.lab). 설명 문장은 빼고 넘긴다(내려받는 파일에 계산에 쓴 값만 남긴다).
@@ -10972,7 +11063,7 @@ function webReady() {
   delete window.ssimInstallUpdate;
 }
 
-fetch('data/economy.json?v=2c34d509db96273f55dc', {integrity:'sha256-ZgDzMMSSY6/2+UX3+MHQUGIZ3cOETDYA1ZX7/YdNz1A='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=72656af5dd90a64a1fdc', {integrity:'sha256-bMNriimRY4MRD7qYM9NqQk/c9dMpT6pIyL7QmsYx//M='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
