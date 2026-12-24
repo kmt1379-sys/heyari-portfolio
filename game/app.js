@@ -7,7 +7,10 @@ const jo = (s, a, b) => { s = String(s); const c = s.charCodeAt(s.length - 1) - 
    ===================================================================== */
 let ECON = null, OVR = {};
 const LS_SAVE = 'ssim.save.v2', LS_OVR = 'ssim.overrides.v1';
-const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+// The web player and updater share a tab-fixed namespace. Offline and account builds keep their keys.
+const webProfile = window.ssimWebProfile;
+const profileKey = webProfile ? webProfile.key : k => k;
+const lsGet = k => { try { return webProfile?.temporary ? null : JSON.parse(localStorage.getItem(profileKey(k))); } catch (e) { return null; } };
 // 저장·복원·새 게임은 같은 쓰기 잠금을 사용한다. storage 이벤트를 받기 직전에도 원본을 대조한다.
 let staleSave = false, storageFrozen = false, restoringShop = false, knownSave;
 const SAVE_CHANGED = '다른 탭에서 저장이 변경되었습니다';
@@ -18,14 +21,14 @@ function notePrimary(raw) { knownSave = raw; }
 function freezeStorage(value) { storageFrozen = value; }
 function storageBlocked() {
   if (!staleSave && knownSave !== undefined) {
-    try { staleSave = localStorage.getItem(LS_SAVE) !== knownSave; } catch (_) { /* 쓰기 단계에서 확인 */ }
+    try { staleSave = localStorage.getItem(profileKey(LS_SAVE)) !== knownSave; } catch (_) { /* 쓰기 단계에서 확인 */ }
   }
-  return staleSave || storageFrozen || restoringShop;
+  return staleSave || storageFrozen || restoringShop || !!webProfile?.choose;
 }
 function saveIssue() { return staleSave ? SAVE_CHANGED : SAVE_SPACE; }
 function storageWarning() { toast(SAVE_FAILED,saveIssue()); }
 window.addEventListener('storage', ev => {
-  if (ev.key !== LS_SAVE && ev.key !== null) return;
+  if (webProfile?.temporary || (ev.key !== profileKey(LS_SAVE) && ev.key !== null)) return;
   if (ev.storageArea && ev.storageArea !== localStorage) return;
   // 새 문서가 열릴 때 이전 문서의 마지막 저장 이벤트가 늦게 도착할 수 있다.
   // 최초로 읽어 둔 기록이 그 저장과 이미 같으면 새 충돌이 아니다.
@@ -35,21 +38,22 @@ window.addEventListener('storage', ev => {
   if (S) { setSpeed(0); saveInfo(); }
 });
 function lsSet(k,v) {
-  if (storageBlocked()) return false;
+  if (webProfile?.temporary || storageBlocked()) return false;
   try {
     const raw = JSON.stringify(v);
-    localStorage.setItem(k,raw);
-    if (localStorage.getItem(k) !== raw) return false;
+    localStorage.setItem(profileKey(k),raw);
+    if (localStorage.getItem(profileKey(k)) !== raw) return false;
     if (k === LS_SAVE) notePrimary(raw);
     return true;
   } catch (_) { return false; }
 }
 function removePrimary() {
   if (closeFailed()) return;
+  if (webProfile?.temporary) { freezeStorage(true); S = null; location.reload(); return; }
   if (storageBlocked()) return storageWarning();
   try {
-    localStorage.removeItem(LS_SAVE);
-    if (localStorage.getItem(LS_SAVE) !== null) return storageWarning();
+    localStorage.removeItem(profileKey(LS_SAVE));
+    if (localStorage.getItem(profileKey(LS_SAVE)) !== null) return storageWarning();
     notePrimary(null);
   } catch (_) { return storageWarning(); }
   freezeStorage(true);
@@ -2615,8 +2619,31 @@ document.addEventListener('click', ev => {
     case 'buyBldg': buyBuilding(); save(); render(true); break;
     case 'sellBiz': exitGame(true); break;
     case 'closeBiz': exitGame(false); break;
-    case 'slotSave': if (closeFailed()) return; if (!lsSet(LS_SLOT(b.dataset.id), S)) return storageWarning(); addLog(`슬롯 ${b.dataset.id}에 저장했습니다.`); render(true); break;
-    case 'slotLoad': if (storageBlocked()) return storageWarning(); ask({ restore:true, title: `슬롯 ${jo(b.dataset.id, '을', '를')} 불러올까요?`, body: '지금 진행 중인 게임은 자동 저장에서 사라집니다. 남기려면 먼저 다른 슬롯에 저장하세요.', opts: [['불러온다', '', () => { const error = restoreShop(lsGet(LS_SLOT(b.dataset.id)), 'slot'); if (error) toast(SAVE_FAILED,error); }], ['취소', '', () => {}]] }); break;
+    case 'slotSave': {
+      if (closeFailed()) return;
+      if (storageBlocked()) return storageWarning();
+      const key = LS_SLOT(b.dataset.id);
+      if (webProfile?.temporary) return storageWarning();
+      if (webProfile) {
+        try {
+          const before = localStorage.getItem(profileKey(key));
+          if (!webProfile.replace(before,'슬롯 ' + b.dataset.id)) return;
+          if (localStorage.getItem(profileKey(key)) !== before) return toast(SAVE_FAILED,SAVE_CHANGED);
+        } catch (_) { return storageWarning(); }
+      }
+      if (!lsSet(key, S)) return storageWarning();
+      addLog(`슬롯 ${b.dataset.id}에 저장했습니다.`); render(true); break;
+    }
+    case 'slotLoad': {
+      if (storageBlocked()) return storageWarning();
+      const key = LS_SLOT(b.dataset.id), candidate = lsGet(key);
+      ask({ restore:true, title: `슬롯 ${jo(b.dataset.id, '을', '를')} 불러올까요?`, body: '지금 진행 중인 게임은 자동 저장에서 사라집니다. 남기려면 먼저 다른 슬롯에 저장하세요.', opts: [['불러온다', '', () => {
+        if (JSON.stringify(candidate) !== JSON.stringify(lsGet(key))) return toast(SAVE_FAILED,SAVE_CHANGED);
+        const error = restoreShop(candidate, 'slot');
+        if (error) toast(SAVE_FAILED,error);
+      }], ['취소', '', () => {}]] });
+      break;
+    }
     case 'dlToggle': S.dl.on = !S.dl.on; addLog(S.dl.on ? '배달앱에 입점했습니다.' : '배달을 중단했습니다.', 'ev'); save(); render(true); break;
     case 'loan': { const of = officeOfOld(b.dataset.id); if (S.phase === 'prep' && b.dataset.id === 'policy') { toast('아직 신청할 수 없습니다', '정책자금은 개업한 뒤에 신청할 수 있습니다.'); break; } if (of && !officeGo(of)) break; takeLoan(b.dataset.id); save(); render(true); break; }
     case 'ins': S.ins[b.dataset.id] = !S.ins[b.dataset.id]; addLog(`${INS().items[b.dataset.id].name} ${S.ins[b.dataset.id] ? '가입' : '해지'}.`); save(); render(true); break;
@@ -2717,7 +2744,7 @@ function initSetup() {
   $('rateHint').textContent = `중소기업대출 평균 ${F('finance.smeLoanRate')}% · 신용대출 ${F('finance.creditLoanRate')}% · 기준금리 ${F('finance.baseRate')}%`;
   document.querySelectorAll('#setup .segmented').forEach(g => g.onclick = ev => { const b = ev.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); updateQuote(); });
   loanSetupInit(); $('setupForm').oninput = updateQuote; $('startBtn').onclick = () => siteHunt(readCfg());
-  try { notePrimary(localStorage.getItem(LS_SAVE)); } catch (_) { /* 계정 저장은 이용할 수 있다. */ }
+  try { if (!webProfile?.temporary) notePrimary(localStorage.getItem(profileKey(LS_SAVE))); } catch (_) { /* 계정 저장은 이용할 수 있다. */ }
   const sv = lsGet(LS_SAVE);
   if (sv && (!sv.over || sv.realism?.play?.exit)) {
     loadedAt = sv.savedAt || 1;
@@ -2782,7 +2809,7 @@ function saveInfo() { const el = $('saveInfo'); if (!el) return; if (!S) { el.te
   const t = S.savedAt && Number.isFinite(at.getTime()) ? date + at.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
   const synced = t && CL.at === S.savedAt;
   const local = lsFail ? '이 기기 저장 실패' : t ? `이 기기 저장 ${t}` : '이 기기 저장 시각 미확인';
-  el.textContent = local + (synced ? ` · 계정 저장 ${t}` : lsFail ? ' · 「백업」으로 보관하세요' : '');
+  el.textContent = (webProfile ? webProfile.label() + ' · ' : '') + local + (synced ? ` · 계정 저장 ${t}` : lsFail ? ' · 「백업」으로 보관하세요' : '');
   el.classList.toggle('warn', lsFail);
 }
 // 번갈아 쓰는 두 묶음 중 마지막에 확정한 쪽은 건드리지 않는다. 구형 저장은 0번이다.
@@ -2838,7 +2865,7 @@ function cloudOffer() { const r = CL.remote; if (!r || !r.S || r.S.over) return;
   if (r.at > loadedAt && (S.savedAt || 0) !== r.at) { CL.hold = true; setSpeed(0);
     ask({ title: '계정에 저장된 게임이 있습니다', body: `계정에 저장된 게임(${label})이 지금 하는 게임보다 나중에 저장됐습니다. 어느 쪽으로 계속할까요? 고르지 않은 쪽은 다음 저장 때 덮어씁니다.`, opts: [['계정에 저장된 게임을 불러온다', label, take], ['지금 게임으로 계속한다', '계정 저장을 지금 게임으로 바꿉니다.', () => { CL.hold = false; cloudPush(true); }]] }); }
   else CL.at = r.at; }
-(function hookCloud(n) { if (!(window.claude && window.claude.use)) { if (n < 20) setTimeout(() => hookCloud(n + 1), 500); return; }
+(function hookCloud(n) { if (webProfile) return; if (!(window.claude && window.claude.use)) { if (n < 20) setTimeout(() => hookCloud(n + 1), 500); return; }
   Promise.all([window.claude.use('db'), window.claude.use('user')]).then(async ([db, user]) => { if (!db || !user) return; const id = await user.id(); if (!id) return;
     CL.col = db.collection('data/users/' + id); CL.meta = CL.col.doc('save'); saveInfo();
     const r = await Promise.race([cloudRead(), new Promise(res => setTimeout(() => res({ timeout: true }), 10000))]);
@@ -2933,6 +2960,8 @@ function openBackup() { const was = +($('speed').querySelector('[aria-pressed=tr
   $('bkLoad').onclick = () => {
     let candidate;
     try { candidate = JSON.parse(box.value.trim()); } catch (_) { return msg(SAVE_INVALID); }
+    if (webProfile && validShop(candidate) && !storageBlocked() &&
+        !webProfile.replace(knownSave,'자동 저장')) return;
     const error = restoreShop(candidate,'backup');
     if (error) return msg(error);
     toast('불러왔습니다', `${S.cfg.name || '가게'} · ${S.day + 1}일째부터 이어집니다.`);
@@ -3267,8 +3296,12 @@ function renderHunt() { const el = $('hunt'), T = SITE(), c = H.c, loc = locById
   el.querySelectorAll('[data-hn]').forEach(b => b.onclick = () => huntNego(sel, b.dataset.hn));
   el.querySelectorAll('[data-hr]').forEach(b => b.onclick = () => { sel.regSeen = true; H.spent += LSX().regFee; renderHunt(); });
   el.querySelectorAll('[data-hp]').forEach(b => b.onclick = () => { preHuntAct(sel, b.dataset.hp); renderHunt(); });
-  $('huntNext').onclick = huntNextDay; $('huntBack').onclick = huntBack; $('huntSkip').disabled = setupQuote(H.c).left < 0; $('huntSkip').onclick = () => { const c2 = H.c; $('hunt').hidden = true; H = null; startGame(c2); };
-  if ($('huntSign')) $('huntSign').onclick = () => { const c2 = siteCfg(sel); $('hunt').hidden = true; H = null; startGame(c2); }; }
+  const allowStart = () => {
+    if (storageBlocked()) { storageWarning(); return false; }
+    return !webProfile || webProfile.replace(knownSave,'자동 저장');
+  };
+  $('huntNext').onclick = huntNextDay; $('huntBack').onclick = huntBack; $('huntSkip').disabled = setupQuote(H.c).left < 0; $('huntSkip').onclick = () => { if (!allowStart()) return; const c2 = H.c; $('hunt').hidden = true; H = null; startGame(c2); };
+  if ($('huntSign')) $('huntSign').onclick = () => { if (!allowStart()) return; const c2 = siteCfg(sel); $('hunt').hidden = true; H = null; startGame(c2); }; }
 
 
 /* v24: 연봉·임대차 협상 */
@@ -6602,7 +6635,7 @@ function gxAfter(){
 { const _ask = ask; ask = m => { if (ECON.v41 && S && S.over && m && !m.v41 && m.opts && m.opts.length === 1 && m.opts[0][0] === '새 게임') { m.v41 = 1; m.opts = [[S.pf && S.pf.sold ? '가게를 넘긴 뒤의 길을 정한다' : '폐업한 뒤의 길을 정한다', '재창업, 취업, 받을 수 있는 급여와 공제금을 봅니다.', () => gxAfter()]].concat(m.opts); } _ask(m); }; }
 { const _is = initSetup; initSetup = () => { _is(); const c = lsGet(LS_CARRY); if (!c || !ECON.v41) return; $('capital').value = Math.floor(c.cap / 1e4); ($('capital').closest('.form-field') || $('capital').parentElement).insertAdjacentHTML('beforeend', `<p class="field-help"><b>재창업 ${c.n}번째.</b> 「${esc(c.from)}」에서 ${c.days}일 동안 영업해 남긴 자금 ${man(c.cap)}으로 시작합니다${c.aid ? ` (재창업 사업화 자금 ${man(c.aid)} 포함, 가정)` : ''}.${c.sold ? ' 가게를 넘겼기 때문에 같은 업종을 같은 상권에서 다시 열 수 없습니다 (상법 제41조, 게임에서는 같은 상권을 같은 지역으로 봅니다).' : ''}</p>`); updateQuote(); }; }
 { const _sh = siteHunt; siteHunt = c => { const k = ECON.v41 && lsGet(LS_CARRY); if (k && k.sold && c.ind === k.sold.ind && c.loc === k.sold.loc) return toast('경업금지: 업종이나 상권을 바꿔 주세요', '가게를 넘긴 사람은 다른 약정이 없으면 10년 동안 같은 시·군과 인접 시·군에서 같은 업종을 할 수 없습니다 (상법 제41조).'); _sh(c); }; }
-{ const _sg = startGame; startGame = c => { if (storageBlocked()) return storageWarning(); const k = ECON.v41 && lsGet(LS_CARRY); if (k) { c.re = { n: k.n, from: k.from, days: k.days }; } _sg(c); if (k && S) { runState().total=k.exp||0;runState().pins=k.pins||[];addLog(`재창업 ${k.n}번째: 「${k.from}」에서 남긴 자금으로 다시 시작합니다.`, 'ev'); if (save()) { try { localStorage.removeItem(LS_CARRY); } catch (_) { storageWarning(); } } else storageWarning(); } }; }
+{ const _sg = startGame; startGame = c => { if (storageBlocked()) return storageWarning(); const k = ECON.v41 && lsGet(LS_CARRY); if (k) { c.re = { n: k.n, from: k.from, days: k.days }; } _sg(c); if (k && S) { runState().total=k.exp||0;runState().pins=k.pins||[];addLog(`재창업 ${k.n}번째: 「${k.from}」에서 남긴 자금으로 다시 시작합니다.`, 'ev'); if (save()) { try { localStorage.removeItem(profileKey(LS_CARRY)); } catch (_) { storageWarning(); } } else storageWarning(); } }; }
 
 /* ----- 화면 ----- */
 const PF_LAW = ['yellow', 'selfUi', 'ownerWc', 'wcPay', 'famLoan', 'usury', 'partner', 'partnerDebt'], GX_LAW = ['frReg', 'frDeal', 'corpConv', 'bizSale', 'succeed', 'goodwillTax', 'restart'];
@@ -11264,8 +11297,9 @@ function webReady() {
     if (!frozen) return oldSave.apply(this, arguments);
   };
   window.ssimInstallUpdate({
+    atTitle: () => !S && !$('setup').hidden && !modalOpen && !updatingGame(),
     playing: () => !!S && !S.over && !$('game').hidden,
-    safe: () => (typeof failedClose === 'undefined' || !S || failedClose !== S) && !document.hidden && !modalOpen && !queue.length && !SC.edit &&
+    safe: () => !$('profileDialog')?.open && (typeof failedClose === 'undefined' || !S || failedClose !== S) && !document.hidden && !modalOpen && !queue.length && !SC.edit &&
       !$('sheet')?.classList.contains('on') && !$('modal')?.classList.contains('on') &&
       (S ? !S.over && !$('game').hidden : $('stWork').hidden),
     freeze: value => {
@@ -11307,9 +11341,10 @@ function webReady() {
     }
   });
   delete window.ssimInstallUpdate;
+  delete window.ssimWebProfile;
 }
 
-fetch('data/economy.json?v=30277ff58db4119af399', {integrity:'sha256-Ub40c7FJCAErdZ97JCcah/im2HcVHTBgOdpfgFEV9t0='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=2ca17e004fe706f3a7c1', {integrity:'sha256-Ub40c7FJCAErdZ97JCcah/im2HcVHTBgOdpfgFEV9t0='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();

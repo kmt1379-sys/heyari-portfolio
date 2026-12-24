@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="game-build" content="30277ff58db4119af399">
+<meta name="game-build" content="2ca17e004fe706f3a7c1">
 <title>창업 시뮬레이터</title>
 <meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점·강아지 카페 11개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1190,6 +1190,35 @@ body.in-game .save-indicator:has(.warn) .status-dot{background:#ffd9c9}
 .fp-hint{line-height:1.6;margin:10px 0 2px;font-size:13px}
 @media(max-width:540px){.fp-grid{grid-template-columns:minmax(0,1fr)}.fp-grid .fp-card{min-height:0}.fp-grid .fp-card p{font-size:14px}.fp-editor input[type=date]{font-size:16px}}
 </style>
+<style>
+#profileOpen,#profileDialog button,#profileDialog input{font:inherit;color:inherit;cursor:pointer;min-height:44px}
+#profileOpen{border:0;background:transparent;border-radius:11px;display:flex;align-items:center;text-align:left;padding:4px 6px;gap:8px;color:#51301c;font-size:16px;font-weight:800;line-height:1.3}
+#profileOpen:hover{background:#f7e1bc}
+#profileOpen img{width:32px;height:32px;object-fit:contain}
+#profileOpen span{flex:1;overflow-wrap:anywhere;min-width:0}
+#profileOpen b{font-size:13px;color:#783c14;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#profileDialog{color:#422717;background:#fffbf4;border:2px solid #81512d;box-shadow:0 5px #624026,0 16px 58px #321e1240;border-radius:20px;width:min(410px,calc(100vw - 24px));max-height:88vh;max-height:88dvh;padding:18px;box-sizing:border-box;margin:auto;overflow:auto;overscroll-behavior:contain;font:500 15px/1.5 system-ui,sans-serif;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+#profileDialog::backdrop{background:#2b190d8c}
+#profileDialog header,#profileForm div{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#profileHeading{font-size:21px;margin:0}
+#profileDialog p{margin:8px 0 14px;font-size:14px;color:#624736}
+#profileList{display:grid;gap:8px}
+#profileList button{display:grid;grid-template-columns:1fr auto;border:1px solid #d9b993;border-radius:12px;padding:10px 13px;text-align:left;background:#fff;line-height:1.5}
+#profileList button:hover{border-color:#945322;background:#fff5e2}
+#profileList button[aria-current]{background:#edf6ec;border-color:#488264}
+#profileList button[aria-current]::after{content:'사용 중';color:#256042;grid-area:1/2;font-size:13px;font-weight:800;padding:1px 0 0 6px}
+#profileList small{grid-column:1/-1;font-size:14px;color:#655143}
+#profileDialog #profileEdit{font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;border:0;background:transparent;color:#714322;padding:0 2px}
+#profileForm{border-top:1px solid #e5d0b3;padding-top:12px;margin-top:5px}
+#profileForm label{display:block;font-weight:750;margin-bottom:6px}
+#profileDialog #profileName{width:0;min-width:0;flex:1;cursor:text;background:white;border-radius:10px;border:1px solid #b2916e;padding:7px 10px;font-size:16px}
+#profileDialog #profileCreate{color:white;font-weight:750;min-width:70px;background:#ab4c10}
+#profileDialog #profileMessage{color:#a22b15;font-weight:700}
+#profileDialog .profileNote{margin-bottom:0}
+#profileDialog :focus-visible{outline:3px solid #23604b;outline-offset:2px}
+body.in-game #saveInfo{overflow-wrap:anywhere;min-width:0}
+@media(max-width:420px){#profileDialog{padding:14px}}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="fclip"><circle r="17"/></clipPath><clipPath id="gclip"><circle r="10"/></clipPath></defs></svg>
@@ -1366,11 +1395,227 @@ body.in-game .save-indicator:has(.warn) .status-dot{background:#ffd9c9}
 
 <div id="modal" role="dialog" aria-modal="true"><div id="mbox"></div></div>
 <script>
+// Loaded only by the shared web build, before either reader opens a save.
+// A tab keeps one immutable namespace for its entire lifetime, including delayed writes.
+(function () {
+  'use strict';
+  const DEFAULT = 'default', ACTIVE = 'ssim.profile.active.v1';
+  const META = 'ssim.profileName.', SAVE = 'ssim.save.v2';
+  const validId = id => id === DEFAULT || /^[0-9a-f]{32}$/.test(id);
+  const prefix = id => id === DEFAULT ? '' : 'ssim.profile.' + id + '.';
+  const clean = s => s.normalize('NFC').trim().replace(/\s+/gu,' ');
+  const valid = s => !!s && Array.from(s).length <= 16 &&
+    !/[\p{Cc}\p{Cf}]/u.test(s) && /[\p{L}\p{N}\p{S}]/u.test(s);
+  const $ = id => document.getElementById(id);
+  const unavailable = '저장 공간과 브라우저 설정을 확인한 뒤 다시 시도하세요.';
+  function names() {
+    // Keep one record per ID so that two tabs adding players cannot erase each other.
+    const ids = new Set([DEFAULT]);
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) || '';
+      const match = /^ssim\.profile(?:Name\.([a-f0-9]{32})$|\.([a-f0-9]{32})\.)/.exec(key);
+      if (match) ids.add(match[1] || match[2]); // An orphaned save must remain reachable.
+    }
+    return new Map(Array.from(ids, id => {
+      const name = localStorage.getItem(META + id);
+      return [id, valid(name) ? name : id === DEFAULT ? '기본' : '이름 미지정 ' + id.slice(0,6)];
+    }));
+  }
+  let players = new Map([[DEFAULT,'기본']]), selected, problem = false;
+  // A denied local store permits only an explicit, memory-only game until reload.
+  let temporary = false;
+  try {
+    players = names();
+    localStorage.getItem(SAVE);
+  } catch (_) { temporary = true; }
+  if (!temporary) try {
+    selected = sessionStorage.getItem(ACTIVE);
+    if (!selected && players.size === 1) {
+      selected = DEFAULT;
+      sessionStorage.setItem(ACTIVE, DEFAULT);
+    }
+  } catch (_) { problem = true; }
+  let choose = !players.has(selected);
+  const active = choose ? DEFAULT : selected;
+  const key = k => prefix(active) + k;
+  const label = () => temporary ? '임시 플레이' : players.get(active) || '이름 미지정';
+  const write = (store, id, value) => {
+    store.setItem(id, value);
+    if (store.getItem(id) !== value) throw Error('profile storage');
+  };
+  function summary(raw) {
+    if (raw === null) return '저장된 가게 없음';
+    try {
+      const s = JSON.parse(raw);
+      if (typeof s?.cfg?.name === 'string' && Number.isSafeInteger(s.day))
+        return (s.cfg.name || '가게') + ' · ' + (s.day + 1) + '일째' + (s.over ? ' · 영업 종료' : '');
+    } catch (_) {}
+    return '저장 확인 필요';
+  }
+  function replace(raw, target) {
+    if (temporary || raw === null) return true;
+    if (typeof raw !== 'string') { window.alert(unavailable); return false; }
+    return window.confirm(label() + ' · ' + target + '\n' + summary(raw) +
+      '\n이 기록을 덮어쓰시겠습니까? 기존 가게를 유지하려면 취소하고 다른 프로필을 선택하세요.');
+  }
+  function mount(engine) {
+    const menu = document.querySelector('#stTitle .st-menu');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'profileOpen';
+    button.setAttribute('aria-haspopup','dialog');
+    button.innerHTML = '<img src="assets/ic_staff.webp" alt=""><span></span><b>프로필 전환</b>';
+    menu.prepend(button);
+    const dialog = document.createElement('dialog');
+    dialog.id = 'profileDialog';
+    dialog.setAttribute('aria-labelledby','profileHeading');
+    dialog.innerHTML = `
+      <header><h2 id="profileHeading">프로필 선택</h2>
+        <button type="button" id="profileClose" class="button">닫기</button></header>
+      <p>이 브라우저에서만 저장됩니다. 같은 브라우저를 쓰는 사람은 모든 프로필을 열 수 있습니다.</p>
+      <div id="profileList"></div>
+      <button type="button" id="profileEdit">현재 프로필 이름 변경</button>
+      <form id="profileForm">
+        <label for="profileName" id="profileLabel">새 프로필 이름</label>
+        <div><input id="profileName" autocomplete="off" placeholder="1~16자" aria-describedby="profileMessage">
+          <button id="profileCreate" type="submit" class="button button-primary">추가</button></div>
+        <p id="profileMessage" role="status"></p>
+      </form>
+      <p class="profileNote">프로필마다 자동 저장 1개와 수동 슬롯 3개를 사용합니다. 다른 기기로 옮기거나 브라우저 데이터를 지우기 전에 「백업」에서 가게 코드를 보관하세요.</p>`;
+    document.body.append(dialog);
+    const input = $('profileName'), list = $('profileList'), edit = $('profileEdit');
+    let resume = false, editing = false, originalName;
+    const notify = message => { $('profileMessage').textContent = message; };
+    function mode(rename) {
+      editing = rename;
+      $('profileLabel').textContent = editing ? '현재 프로필 이름' : '새 프로필 이름';
+      $('profileCreate').textContent = editing ? '변경' : '추가';
+      edit.textContent = editing ? '이름 변경 취소' : '현재 프로필 이름 변경';
+      originalName = editing ? label() : '';
+      input.value = originalName;
+      notify('');
+    }
+    function update() {
+      button.querySelector('span').textContent = label();
+      $('saveBtn').title = '프로필 · ' + label();
+    }
+    function render() {
+      players = names();
+      if (!players.has(active)) throw Error('profile missing');
+      update();
+      list.replaceChildren();
+      for (const [id, name] of players) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.dataset.profileId = id;
+        const title = document.createElement('strong'), shop = document.createElement('small');
+        title.textContent = name;
+        shop.textContent = summary(localStorage.getItem(prefix(id) + SAVE));
+        row.append(title, shop);
+        if (active === id && !choose) row.setAttribute('aria-current','true');
+        row.onclick = () => switchTo(id);
+        list.append(row);
+      }
+    }
+    function storageError() {
+      notify(unavailable);
+      if (choose) {
+        // A disabled session store must not strand people with an existing local save.
+        $('profileClose').textContent = label() + ' 선택';
+        $('profileClose').hidden = false;
+      }
+    }
+    function switchTo(id) {
+      try {
+        if (!validId(id) || !names().has(id) || !engine.atTitle()) throw Error('profile unavailable');
+        write(sessionStorage, ACTIVE, id);
+        const url = new URL(location.href);
+        if (resume) url.searchParams.set('resume','1');
+        engine.freeze(true);
+        if (resume) location.replace(url.href);
+        else location.reload();
+      } catch (_) { storageError(); }
+    }
+    function open(direct) {
+      resume = direct;
+      mode(false);
+      $('profileClose').hidden = edit.hidden = choose;
+      dialog.setAttribute('closedby', choose ? 'none' : 'closerequest');
+      $('profileClose').textContent = '닫기';
+      if (temporary) {
+        $('profileHeading').textContent = '임시 플레이';
+        $('profileClose').hidden = false;
+        $('profileClose').textContent = choose ? '저장 없이 시작' : '닫기';
+        dialog.querySelector('p').textContent = '브라우저 저장이 차단되어 자동 저장과 슬롯을 사용할 수 없습니다. 탭을 닫거나 새로고침하면 진행한 내용이 사라집니다.';
+        dialog.querySelector('.profileNote').textContent = '가게를 보관하려면 「백업」에서 코드를 만들어 따로 복사하세요. 프로필을 사용하려면 브라우저에서 사이트 저장을 허용한 뒤 다시 여세요.';
+        list.hidden = edit.hidden = $('profileForm').hidden = true;
+      } else {
+        try { render(); } catch (_) { storageError(); }
+        if (problem) storageError();
+      }
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    }
+    button.onclick = () => open(false);
+    // Some browsers make a repeated close request non-cancelable.
+    dialog.addEventListener('keydown', event => {
+      if (choose && event.key === 'Escape') event.preventDefault();
+    });
+    dialog.addEventListener('cancel', event => { if (choose) event.preventDefault(); });
+    dialog.addEventListener('close', () => {
+      if (choose && !dialog.open) dialog.showModal();
+    });
+    $('profileClose').onclick = () => { choose = false; dialog.close(); };
+    edit.onclick = () => { mode(!editing); input.focus(); input.select(); };
+    $('profileForm').onsubmit = event => {
+      event.preventDefault();
+      const name = clean(input.value);
+      if (!valid(name)) return notify('이름을 1~16자로 입력하세요.');
+      try {
+        const latest = names();
+        if (Array.from(latest).some(([id, n]) =>
+          (!editing || id !== active) && n.toLowerCase() === name.toLowerCase()))
+          return notify('이미 사용 중인 이름입니다.');
+        if (!engine.atTitle()) return notify(unavailable);
+        if (editing) {
+          if (latest.get(active) !== originalName) {
+            render();
+            mode(true);
+            return notify('다른 탭에서 이름이 변경되었습니다. 다시 확인하세요.');
+          }
+          write(localStorage, META + active, name);
+          mode(false);
+          render();
+          return;
+        }
+        const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+          n => n.toString(16).padStart(2,'0')).join('');
+        if (latest.has(id)) return notify(unavailable);
+        write(localStorage, META + id, name);
+        render();
+        switchTo(id);
+      } catch (_) { storageError(); }
+    };
+    window.addEventListener('storage', ev => {
+      if (temporary || !ev.key?.startsWith(META)) return;
+      try {
+        if (dialog.open) render();
+        else { players = names(); if (players.has(active)) update(); }
+      } catch (_) { notify(unavailable); }
+    });
+    update();
+    return open;
+  }
+  window.ssimWebProfile = Object.freeze({key, label, replace, mount, temporary, get choose() { return choose; }});
+})();
+
 // Inline in the web build only. No save data ever travels over the network.
 (function () {
   'use strict';
-  const SAVE = 'ssim.save.v2', BACKUP = 'ssim.update.backup.v1';
-  const PENDING = 'ssim.update.resume.v1', STAMP = 'ssim.update.build.v1';
+  const profiles = typeof window !== 'undefined' && window.ssimWebProfile;
+  const keyFor = profiles ? profiles.key : k => k;
+  const SAVE = keyFor('ssim.save.v2'), BACKUP = keyFor('ssim.update.backup.v1');
+  const PENDING = keyFor('ssim.update.resume.v1'), STAMP = keyFor('ssim.update.build.v1');
   const ASSETS = ['index.html', 'app.js', 'realism-core.js', 'data/economy.json'];
   const tagOK = id => typeof id === 'string' && /^[a-f0-9]{20}$/.test(id);
   function validManifest(m) {
@@ -1625,12 +1870,20 @@ body.in-game .save-indicator:has(.warn) .status-dot{background:#ffd9c9}
   }
   window.ssimInstallUpdate = api => {
     engine = api;
+    const openProfiles = profiles && profiles.mount(engine);
+    if (profiles?.temporary) {
+      cleanURL();
+      openProfiles(false);
+      return;
+    }
     wireBackup();
     try {
       const direct = cleanURL();
-      const updated = resume(localStorage, sessionStorage, build, path, engine, Date.now());
+      const choosing = profiles && profiles.choose;
+      const updated = !choosing && resume(localStorage, sessionStorage, build, path, engine, Date.now());
       if (!updated) protectManualResume();
-      if (updated || (direct && openShop(localStorage, engine, build))) {
+      if (choosing) openProfiles(direct);
+      else if (updated || (direct && openShop(localStorage, engine, build))) {
         show(updated ? '업데이트 완료' : '저장한 가게를 열었습니다',
           '현재 일시정지 중입니다. 영업 속도를 선택하면 이어서 진행됩니다.', false, false);
         setTimeout(() => { if (!offered && !stale) ui.hidden = true; }, 6500);
@@ -1660,7 +1913,7 @@ body.in-game .save-indicator:has(.warn) .status-dot{background:#ffd9c9}
 })();
 
 </script>
-<script src="realism-core.js?v=30277ff58db4119af399" integrity="sha256-12CvI4YjGK+nizxWaejrPBF3O2RAdwGh5SbDzqpFuRk="></script>
-<script src="app.js?v=30277ff58db4119af399" integrity="sha256-aYtNp0Fprgq9Sg48bre+cNyNtMIy7la7oNiEQNnTj0Q="></script>
+<script src="realism-core.js?v=2ca17e004fe706f3a7c1" integrity="sha256-12CvI4YjGK+nizxWaejrPBF3O2RAdwGh5SbDzqpFuRk="></script>
+<script src="app.js?v=2ca17e004fe706f3a7c1" integrity="sha256-YeiZ7sCWQnLk7JHIMiR9Gr+InkFDM2+hWK4vV1hIRGc="></script>
 </body>
 </html>
