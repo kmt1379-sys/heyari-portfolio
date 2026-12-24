@@ -207,12 +207,14 @@ const dateOf = idx => new Date(START[0], START[1], START[2] + idx);
 const fmtDate = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
 const DOW = [1.0, .9, .9, .95, 1.0, 1.1, 1.2];
 const newAcc = () => ({ revenue: 0, cogs: 0, card: 0, rent: 0, util: 0, fac: 0, payroll: 0, ins: 0, interest: 0, tax: 0, other: 0, severance: 0 });
+// 두 값은 other에 이미 포함된 월별 명세다. 구형 저장의 진행 중인 달은 일부만 기록하지 않는다.
+const monthAcc = c => c.shopType === 'franchise' ? {...newAcc(), hqFixed:0, hqVariable:0} : newAcc();
 const newDay = () => ({ arr: Array(24).fill(0), srv: Array(24).fill(0), lost: Array(24).fill(0), rev: 0, sat: 0, satN: 0, wait: 0, waitN: 0, cap: 0, dem: 0,
   recap: { orders:0, ordered:0, late:0, hires:0, hours:0, gaps:0 } });
 
 function startGame(c) {
   const q = setupQuote(c), ops = ECON.ops[c.ind];
-  S = { cfg: c, day: 0, hour: ops.open, cash: q.left, rep: 50, clean: 85, emps: [], cands: [], log: [], months: [], acc: newAcc(), year: newAcc(),
+  S = { cfg: c, day: 0, hour: ops.open, cash: q.left, rep: 50, clean: 85, emps: [], cands: [], log: [], months: [], acc: monthAcc(c), year: newAcc(),
     loan: { amount: c.loanAmt, balance: c.loanAmt, rate: c.loanRate, months: c.loanMonths, paid: 0, type: c.loanType },
     rent: q.monthlyRent, deposit: q.deposit, price: q.price, fitout: q.fitout, potential: q.potential,
     menu: baseMenu(c.ind, c.loc), fac: [], layout: 'normal', hours: { open: ops.open, close: ops.close }, queue: 0,
@@ -536,10 +538,11 @@ function monthly(d) {
   const profit = a.revenue - a.cogs - a.card - a.rent - a.util - a.fac - a.payroll - a.ins - a.interest - a.other - a.severance - dep;
   const ym = new Date(d.getFullYear(), d.getMonth() - 1, 1);
   const top = S.menu.slice().sort((x, y) => y.soldM - x.soldM)[0];
-  S.months.push(Object.assign({ ym: `${ym.getFullYear()}.${String(ym.getMonth() + 1).padStart(2, '0')}`, dep, profit, drawPlan, drawPaid, drawSalary, principal: lp.principal, top: top ? top.name : '' }, a));
-  for (const k in a) S.year[k] = (S.year[k] || 0) + a[k]; S.year.dep = (S.year.dep || 0) + dep;
+  S.months.push(Object.assign({ ym: `${ym.getFullYear()}.${String(ym.getMonth() + 1).padStart(2, '0')}`, dep, profit, drawPlan, drawPaid, drawSalary, vatIncluded:c.biz==='simple', principal: lp.principal, top: top ? top.name : '' }, a));
+  for (const k in a) if (k !== 'hqFixed' && k !== 'hqVariable') S.year[k] = (S.year[k] || 0) + a[k];
+  S.year.dep = (S.year.dep || 0) + dep;
   for (const m of S.menu) m.soldM = 0;
-  S.acc = newAcc();
+  S.acc = monthAcc(c);
   addLog(`월말 정산: 매출 ${man(a.revenue)}, 인건비 ${man(payroll + ins)}${night ? ' (야간가산 ' + man(night) + ' 포함)' : ''}, 월세 ${man(rent)}, 대출 상환 ${man(lp.interest + lp.principal)}. 영업이익 ${man(profit)}.`);
   if (S.loan.balance > 0 && S.loan.paid >= S.loan.months) { S.cash -= S.loan.balance; addLog(`대출 만기 잔액 ${man(S.loan.balance)} 상환.`); S.loan.balance = 0; }
 }
@@ -962,7 +965,7 @@ function grandOpen() {
   const training = hqAccount()?.terms.days;
   if (training && S.day < training) return toast('가맹 교육 진행 중', '교육 종료까지 ' + (training - S.day) + '일 남았습니다.');
   const warn = []; if (!S.emps.some(e => e.status === 'work') && !ownerReserved()) warn.push('출근하는 직원이 없습니다'); if (S.stock + (hqAccount()?.prepaid || 0) < estDailyCogs() * .5) warn.push('재료가 거의 없습니다 (지금 주문해도 납품까지 시간이 걸립니다)');
-  const go = () => { S.hour = S.hours.open; S.openDay = S.day; addLog(`${S.cfg.name} 그랜드 오픈! 준비 기간 ${S.day}일.`, 'ev'); openShop(); };
+  const go = () => { S.hour = S.hours.open; S.openDay = S.day; rhRememberOpening(); addLog(`${S.cfg.name} 그랜드 오픈! 준비 기간 ${S.day}일.`, 'ev'); openShop(); };
   if (warn.length) ask({ title: '이대로 열까요?', body: warn.join(', ') + '. 이 상태로 열면 손님을 받지 못합니다.', opts: [['조금 더 준비한다', '', () => {}], ['그래도 연다', '', go]] }); else go();
 }
 let phaseKey = '';
@@ -1445,19 +1448,46 @@ function taxCalendar() {
     if (dd === 1) add(idx, '급여·월세·대출 상환', null, '매달 1일 정산'); }
   return out.slice(0, 9);
 }
+// 기존 정산액에서 본사비를 한 번만 분리한다. 정산일의 현금 출금은 다시 더하지 않는다.
+const booksHqRecorded = m => Number.isFinite(m.hqFixed) && Number.isFinite(m.hqVariable);
+// 법인 전환 후 지급한 대표 급여는 other에 이미 포함된다. 현재 사업 형태로 과거 인출을 추정하지 않는다.
+const booksGross = m => typeof m.vatIncluded==='boolean' ? m.vatIncluded : S.cfg.biz==='simple';
+const booksOwnerPay = m => m.drawSalary === true && Number.isFinite(m.drawPaid) && m.drawPaid > 0 ? m.drawPaid : 0;
+function booksBreakEven(m) {
+  const franchise = isFr(), term = hqTerm(S.cfg), recorded = franchise && booksHqRecorded(m);
+  const opening = Number.isInteger(S.openDay) ? dateOf(S.openDay) : null;
+  const trading = opening ? m.ym >= opening.getFullYear() + '.' + String(opening.getMonth()+1).padStart(2,'0') : S.phase !== 'prep';
+  // 구형 정률 계약은 결제 총액에 비용을 매겨 전액 비용으로 처리했다.
+  const basis = booksGross(m) ? 1 : 1/(1+pct('tax.vat'));
+  const rate = franchise ? hqPercent(S.cfg) / 100 / (term ? 1 : basis) : 0;
+  const flat = recorded ? m.hqFixed : trading && term ? ((term.amount || 0) + (term.fixed || 0)) * basis : 0;
+  const share = recorded && m.revenue > 0 ? m.hqVariable / m.revenue : rate;
+  const fixed = m.rent + m.util + (m.fac || 0) + m.payroll + m.ins + m.interest + m.dep + flat + booksOwnerPay(m);
+  const variable = m.revenue > 0 ? (m.cogs + m.card) / m.revenue : industry(S.cfg.ind).cogsRate / 100;
+  const cm = 1 - variable - share;
+  const bep = cm > 0 ? fixed / cm : Infinity;
+  return {fixed, cm, bep, flat, share, recorded, estimated:franchise && !recorded};
+}
 function booksExtra() {
   const m = S.months[S.months.length - 1], cal = taxCalendar(), ms = menuStats();
   let pl = '<p class="empty">첫 달 정산 후 손익계산서와 손익분기점이 표시됩니다.</p>';
-  if (m) { const gp = m.revenue - m.cogs, sga = m.card + m.rent + m.util + (m.fac || 0) + m.payroll + m.ins + m.other + m.severance + m.dep, op = gp - sga, fixed = m.rent + m.util + (m.fac || 0) + m.payroll + m.ins + m.interest + m.dep;
-    const cm = m.revenue > 0 ? 1 - (m.cogs + m.card) / m.revenue : 1 - industry(S.cfg.ind).cogsRate / 100, bep = cm > 0 ? fixed / cm : Infinity, perDay = bep / 30 / (ms.ticket / (S.cfg.biz === 'simple' ? 1 : 1.1));
+  if (m) { const gp = m.revenue - m.cogs, sga = m.card + m.rent + m.util + (m.fac || 0) + m.payroll + m.ins + m.other + m.severance + m.dep, op = gp - sga;
+    const {fixed,cm,bep,flat,share,recorded,estimated} = booksBreakEven(m);
+    const perDay = bep / 30 / (ms.ticket * (booksGross(m)?1:1/(1+pct('tax.vat'))));
+    const hq = recorded ? m.hqFixed + m.hqVariable : 0;
+    const ownerPay = booksOwnerPay(m);
+    const achieved = bep > 0 && Number.isFinite(bep) ? m.revenue / bep * 100 : null;
     const row = (k, v, cls) => `<tr class="${cls || ''}"><td>${k}</td><td class="r">${man(v)}</td><td class="r muted">${m.revenue ? Math.round(v / m.revenue * 100) + '%' : '-'}</td></tr>`;
     pl = `<div class="table-wrap"><table class="data-table pl"><thead><tr><th>${m.ym} 손익계산서</th><th class="r">금액</th><th class="r">매출 대비</th></tr></thead><tbody>
-      ${row('매출액 (부가세 제외)', m.revenue, 'b')}${row('− 매출원가 (재료비·폐기)', m.cogs)}${row('= 매출총이익', gp, 'b')}${row('− 인건비 (급여·4대보험·퇴직)', m.payroll + m.ins + m.severance)}${row('− 임차료', m.rent)}${row('− 공과금·편의시설', m.util + (m.fac || 0))}${row('− 카드 수수료', m.card)}${row('− 기타 (수리·마케팅·배상 등)', m.other)}${row('− 감가상각비', m.dep)}${row('= 영업이익', op, 'b ' + (op < 0 ? 'negative' : 'positive'))}${row('− 이자비용', m.interest)}${row('= 세전이익', op - m.interest, 'b ' + (op - m.interest < 0 ? 'negative' : 'positive'))}</tbody></table></div>
+      ${row(booksGross(m)?'매출액 (부가세 포함)':'매출액 (부가세 제외)', m.revenue, 'b')}${row('− 매출원가 (재료비·폐기)', m.cogs)}${row('= 매출총이익', gp, 'b')}${row(ownerPay ? '− 인건비 (대표 급여 포함)' : '− 인건비 (급여·4대보험·퇴직)', m.payroll + m.ins + m.severance + ownerPay)}${row('− 임차료', m.rent)}${row('− 공과금·편의시설', m.util + (m.fac || 0))}${row('− 카드 수수료', m.card)}${recorded ? row('− 본사 정기비', hq) : ''}${row('− 기타 (수리·마케팅·배상 등)', m.other - hq - ownerPay)}${row('− 감가상각비', m.dep)}${row('= 영업이익', op, 'b ' + (op < 0 ? 'negative' : 'positive'))}${row('− 이자비용', m.interest)}${row('= 세전이익', op - m.interest, 'b ' + (op - m.interest < 0 ? 'negative' : 'positive'))}</tbody></table></div>
       <div class="stat-row"><div><small class="muted">영업 현금흐름 (이익 + 감가상각)</small><b class="${m.profit + m.dep < 0 ? 'negative' : ''}">${man(m.profit + m.dep)}</b></div><div><small class="muted">대출 원금 상환</small><b>${man(m.principal || 0)}</b></div><div><small class="muted">현금 증감 (세금 제외)</small><b class="${m.profit + m.dep - (m.principal || 0) < 0 ? 'negative' : 'positive'}">${man(m.profit + m.dep - (m.principal || 0))}</b></div></div>
-      <h3 class="section-title">손익분기점</h3><div class="stat-row"><div><small class="muted">월 고정비</small><b>${man(fixed)}</b></div><div><small class="muted">공헌이익률</small><b>${Math.round(cm * 100)}%</b></div><div><small class="muted">손익분기 월매출</small><b>${isFinite(bep) ? man(bep) : '-'}</b></div><div><small class="muted">하루 필요 손님</small><b>${isFinite(perDay) ? Math.ceil(perDay) + '명' : '-'}</b></div><div><small class="muted">지난달 달성률</small><b class="${m.revenue >= bep ? 'positive' : 'negative'}">${isFinite(bep) ? Math.round(m.revenue / bep * 100) + '%' : '-'}</b></div></div>
-      <div class="meter big"><i class="${m.revenue >= bep ? 'm-mood' : 'm-stress'}" style="width:${clamp(m.revenue / bep * 100, 0, 100)}%"></i></div>
-      <p class="small muted">손익분기 월매출 = 월 고정비(임차료·인건비·공과금·이자·감가상각) ÷ 공헌이익률(1 − 재료비율 − 카드수수료율). 이 매출을 넘겨야 이익이 납니다.</p>`; }
-  return `<h3 class="section-title">손익계산서</h3>${pl}
+      <h3 class="section-title">손익분기점</h3><div class="stat-row"><div><small class="muted">월 고정비</small><b>${man(fixed)}</b></div><div><small class="muted">공헌이익률</small><b>${(cm * 100).toFixed(1)}%</b></div><div><small class="muted">손익분기 월매출</small><b>${isFinite(bep) ? man(bep) : '-'}</b></div><div><small class="muted">하루 필요 손님</small><b>${isFinite(perDay) ? Math.ceil(perDay) + '명' : '-'}</b></div><div><small class="muted">지난달 달성률</small><b class="${m.revenue >= bep ? 'positive' : 'negative'}">${achieved!==null ? Math.round(achieved) + '%' : '-'}</b></div></div>
+      <div class="meter big"><i class="${m.revenue >= bep ? 'm-mood' : 'm-stress'}" style="width:${clamp(achieved || 0, 0, 100)}%"></i></div>
+      ${isFr() ? `<p class="small" data-books-hq>본사 정기비 · 고정비에 ${won(flat)} 포함 · 공헌이익률에서 매출의 ${(share*100).toFixed(2)}% 차감.
+        ${estimated?'이전 장부에는 본사비가 기타 비용에 합산되어 있습니다. 손익분기점에는 면제 전 계약 조건을 적용했습니다.':''}</p>` : ''}
+      <p class="small muted">손익분기 월매출은 월 고정비를 공헌이익률로 나눈 추정치입니다. ${m.revenue>0?'지난달 재료비와 카드 수수료 비율을 적용합니다.':'매출이 없어 업종 재료비율을 사용하고 카드 수수료는 제외했습니다.'} 퇴직금과 본사 정기비 외 기타 비용은 제외해 실제 손익과 다를 수 있습니다.</p>`; }
+  return `<h3 class="section-title">손익계산서</h3>
+    ${!S.over && RHX() && rhClosedRows().length ? vButton('variance','첫해 예상과 실제 손익 비교') : ''}${pl}
     <h3 class="section-title">세금·지출 달력</h3><div class="table-wrap"><table class="data-table"><tbody>${cal.map(t => `<tr><td><b>${dayLabel(t.idx)}</b><br><small class="muted">D-${t.idx - S.day}</small></td><td>${t.name}<br><small class="muted">${t.note}</small></td><td class="r">${t.amt == null ? '' : '약 ' + man(t.amt)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -1676,7 +1706,14 @@ function leaveAsk() { const w = S.emps.filter(e => e.status === 'work' && (e.lv 
     ['승인한다', '하루 유급으로 쉽니다.', () => { e.lv--; e.status = 'leave'; e.sdays = 1; e.mood = clamp(e.mood + 5, 0, 100); }],
     ['바쁘니 다른 날로 미루라고 한다', '', () => { e.mood = clamp(e.mood - 7, 0, 100); e.loyalty = clamp(e.loyalty - 3, 0, 100); remember(e, '연차를 쓰려다 거절당했다'); }]] }); }
 /* 가맹 */
-function frFee(rev) { if (!isFr()) return 0; const f = rev * (B2().franchise.margin + B2().franchise.royalty) / 100; S.cash -= f; S.acc.other += f; return f; }
+function frFee(rev) {
+  if (!isFr()) return 0;
+  const f = rev * (B2().franchise.margin + B2().franchise.royalty) / 100;
+  S.cash -= f;
+  S.acc.other += f;
+  if (Number.isFinite(S.acc.hqVariable)) S.acc.hqVariable += f;
+  return f;
+}
 /* 화면 끼우기·흐름 */
 { const _ops = renderOps, _bk = renderBooks, _so = renderStore, _go = grandOpen, _lv = leave;
   renderOps = p => { _ops(p); p.insertAdjacentHTML('afterbegin', permitSection()); if (!prof().noDelivery) p.insertAdjacentHTML('beforeend', deliverySection()); };
@@ -1750,7 +1787,7 @@ function recordResult(how, net) {
   writeHistory(LS_RES, [result,...historyRows(LS_RES)].slice(0,20));
 }
 function resultTable() { const L = lsGet(LS_RES) || []; return L.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>날짜</th><th>가게</th><th>업종·상황</th><th class="r">기간</th><th class="r">마지막 순자산</th><th class="r">자본 대비</th><th>결과</th></tr></thead><tbody>${L.map(r => `<tr><td>${esc(r.at)}</td><td>${esc(r.name)}</td><td>${esc(r.ind)} · ${esc(r.scn || '')}</td><td class="r">${r.days}일</td><td class="r">${man(r.net)}</td><td class="r ${r.net >= r.cap ? 'positive' : 'negative'}">${Math.round(r.net / r.cap * 100)}%</td><td>${esc(r.how)} ${r.grade !== '-' ? '· ' + r.grade + '등급' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">아직 끝낸 게임이 없습니다.</p>'; }
-function slotSection() { return `<h3 class="section-title">저장 슬롯</h3><div class="table-wrap"><table class="data-table"><tbody>${[1, 2, 3].map(n => { const raw = lsGet(LS_SLOT(n)), v = validShop(raw) ? raw : null; return `<tr><td><b>슬롯 ${n}</b><br><small class="muted">${v ? `${esc(v.cfg.name)} · ${esc(industry(v.cfg.ind).name)} · ${v.day}일째 · 현금 ${man(v.cash)}` : raw ? SAVE_INVALID : '비어 있음'}</small></td><td class="r"><button class="button" data-a="slotSave" data-id="${n}">여기에 저장</button> ${v ? `<button class="button" data-a="slotLoad" data-id="${n}">불러오기</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">자동 저장과 별개로 세 군데에 따로 저장해 두고, 다른 선택을 해 본 뒤 결과를 비교할 수 있습니다. 이 브라우저에만 저장됩니다.</p><h3 class="section-title">지난 게임 결과</h3>${resultTable()}`; }
+function slotSection() { return `<h3 class="section-title">저장 슬롯</h3><div class="table-wrap"><table class="data-table"><tbody>${[1, 2, 3].map(n => { const raw = lsGet(LS_SLOT(n)), v = validShop(raw) ? raw : null; return `<tr><td><b>슬롯 ${n}</b><br><small class="muted">${v ? `${esc(v.cfg.name)} · ${esc(industry(v.cfg.ind).name)} · ${v.day + 1}일째 · 현금 ${man(v.cash)}` : raw ? SAVE_INVALID : '비어 있음'}</small></td><td class="r"><button class="button" data-a="slotSave" data-id="${n}">여기에 저장</button> ${v ? `<button class="button" data-a="slotLoad" data-id="${n}">불러오기</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">자동 저장과 별개로 세 군데에 따로 저장해 두고, 다른 선택을 해 본 뒤 결과를 비교할 수 있습니다. 이 브라우저에만 저장됩니다.</p><h3 class="section-title">지난 게임 결과</h3>${resultTable()}`; }
 /* 수치 최신 여부 점검 */
 function staleSection() { const now = Date.now(), L = Object.entries(ECON.figures).filter(([, f]) => f.kind === '출처').map(([k, f]) => { const m = [...String(f.date || '').matchAll(/(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?/g)].pop(); const t = m ? new Date(+m[1], m[2] ? +m[2] - 1 : 11, m[3] ? +m[3] : 28).getTime() : null; return { k, f, age: t ? Math.round((now - t) / 864e5) : null }; }).sort((a, b) => (b.age == null ? 1e9 : b.age) - (a.age == null ? 1e9 : a.age)), old = L.filter(x => x.age == null || x.age > 180);
   return `<h3 class="section-title">수치 최신 여부 점검</h3><div class="stat-row"><div><small class="muted">출처가 있는 수치</small><b>${L.length}개</b></div><div><small class="muted">6개월 넘었거나 날짜 없음</small><b class="${old.length ? 'negative' : 'positive'}">${old.length}개</b></div><div><small class="muted">내가 고친 수치</small><b>${Object.keys(OVR).length}개</b></div></div>
@@ -2714,7 +2751,7 @@ function updateQuote() {
   const rr = pending ? null : rhSetupRange(c);
   $('billList').innerHTML = q.items.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${man(v)}</dd>`).join('') + `<dt class="total">합계</dt><dd class="total">${man(q.total)}</dd><dt>보유 현금 + 대출</dt><dd>${man(c.capital + c.loanAmt + borrowOf(c))}</dd>`;
   loanSumUpdate(c, q); $('leftCash').textContent = man(q.left); $('leftCash').classList.toggle('negative', q.left < 0);
-  $('monthList').innerHTML = q.monthly.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${man(v)}</dd>`).join('') + (rr ? `<dt>안정기 월매출 범위<br><small>창업 리허설 · 평균적인 운영의 10~90%</small></dt><dd>${man(rr[0])} ~ ${man(rr[1])}</dd>` : '');
+  $('monthList').innerHTML = q.monthly.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${man(v)}</dd>`).join('') + (rr ? `<dt>안정기 월매출 범위<br><small>창업 리허설 · 현실 난이도 · 평균적인 운영의 10~90%</small></dt><dd>${man(rr[0])} ~ ${man(rr[1])}</dd>` : '');
   const ann = pending ? 0 : q.potential * 12;
   $('billWarn').textContent = q.left < 0 ? '평균적인 1층 자리 기준으로는 자금이 부족합니다. 대출을 더 고르거나, 2층·지하·골목 안쪽의 싼 매물을 찾아야 합니다.' : q.left < minMonthly() * 3 ? '운영자금이 직원 한 명 석 달 치 월급보다 적습니다. 위험합니다.' : '';
   hqRender(c, q);
@@ -8723,16 +8760,18 @@ function rhStaffCost(){
   return pay+employerIns(pay);
 }
 /* 조건 c에서 달라지지 않는 값 */
-function rhBase(c) {
+function rhBase(c,townType=S?.over?null:S?.town?.type) {
   const q=setupQuote(c),ind=industry(c.ind),mv=k=>(q.monthly.find(x=>x[0].startsWith(k))||[0,0])[1];
-  const schedule=realLoanSchedule(c,36),needH=indLabor(ind,q.potential).h;
+  const schedule=realLoanSchedule(c,36),labor=indLabor(ind,q.potential,true),needH=labor.h;
+  // 실제 정원과 급여는 정수 인원으로 둔다. 매출용 필요 시간만 수요 구간의 중점 사이에서 잇는다.
+  const step=labor.neighbor,salesH=step?needH+(step.hours-needH)*step.weight:needH;
   const staff=Math.max(1,Math.round(needH*7/40)), labH=staff*40/7;
   const grossFee=mv('본사 정액')+mv('본사 부대비'),simple=c.biz==='simple';
   const feeCredit=hqTerm(c)&&!simple?grossFee*(1-1/(1+pct('tax.vat'))):0;
   const rent=q.monthlyRent||0, rentVat=rent*pct('lease.rentVat');
   const start=dateOf(S&&S.cfg===c&&Number.isInteger(S.openDay)?S.openDay:0);
   const firstMonth=(start.getMonth()+(start.getDate()>1?1:0))%12;
-  return {c,q,ind,feeCredit,schedule,staff,needH,labH,lab0:staff*rhStaffCost(),pot:q.potential,
+  return {c,q,ind,townType,feeCredit,hqFixed:grossFee-feeCredit,schedule,staff,needH,salesH,step,labH,lab0:staff*rhStaffCost(),pot:q.potential,
     rent:rent+(simple?rentVat:0),rentCredit:simple?0:rentVat,util:mv('공과금')+grossFee,
     ptax:mv('재산세'),taxIndex:(6-firstMonth+12)%12,debtPay:schedule[0].payment,
     interest:schedule[0].interest,dep:(q.fitout||0)/60,frPct:c.shopType==='franchise'?hqPercent(c)/100:0};
@@ -8756,16 +8795,16 @@ function rhReferenceNight(B,lv){
   return rhNightPay(night);
 }
 // 개점 조건과 주간 근무표만 사용한다. sched()가 근무표를 채우므로 직원을 복사한다.
-function rhTeamMetrics(B,employees,avgSkill,highSkill,mood=F('rhTeam.mood')){
+function rhTeamMetrics(B,employees,avgSkill,highSkill,mood=F('rhTeam.mood'),hours=S.hours){
   const team=employees.filter(working).map(e=>({...e,sched:e.sched?.slice()}));
   if(!team.length||team.some(e=>!roleOf(e)||!Number.isFinite(e.skill)||!(e.pay>0)))return null;
   const cv=ECON.hourCurves[B.ind.id],sum=cv.reduce((s,x)=>s+x,0);
-  const dayRate=tType(S.town?.type)?.dow;
+  const dayRate=tType(B.townType)?.dow;
   // 기본 메뉴로 열었을 때의 시간당 방문 수와 조리시간. 실제 영업 중의 가격·품절·피로 누적과 구분한다.
   const menu=ECON.menus[B.ind.id],total=menu.reduce((x,m)=>x+m.pop,0);
   const mean=k=>menu.reduce((x,m)=>x+m.pop*m[k],0)/total;
   const per=ECON.industryProfile[B.ind.id].perHead||1,prep=mean('prep')*per;
-  const arrivals=B.pot/30/(mean('ref')*per)*indNorm()/sum;
+  const arrivals=B.pot/30/(mean('ref')*per)*(B.ind.norm||1)/sum;
   const standard=ECON.ops[B.ind.id];
   function week(list,hours){
     const {open:o,close:c}=hours;
@@ -8822,8 +8861,8 @@ function rhTeamMetrics(B,employees,avgSkill,highSkill,mood=F('rhTeam.mood')){
     for(const [e,worked] of shortDays)weeks+=worked.size*workH(e)/e.weekly;
     return {available,slots,pressure,peak,gapPeak,shortShift:weeks>0,shortWeeks:Math.min(1,weeks),overflow:demand?unserved/demand:0,single:available?single/available:0,quality:available?quality/available:0,gaps,miss:demand?1-covered/demand:0,night:rhNightPay(night)};
   }
-  const now=week(team,S.hours);
-  const usual=S.hours.open===standard.open&&S.hours.close===standard.close?now:week(team,standard);
+  const now=week(team,hours);
+  const usual=hours.open===standard.open&&hours.close===standard.close?now:week(team,standard);
   const reference=skill=>week(rhReferenceTeam(B,skill),standard);
   const pay=team.reduce((s,e)=>s+monthlyWage(e),0);
   const cost=pay+team.reduce((s,e)=>s+empIns(e),0);
@@ -8831,22 +8870,25 @@ function rhTeamMetrics(B,employees,avgSkill,highSkill,mood=F('rhTeam.mood')){
     managers:team.filter(e=>rankIdx(e)>=2).length,weekly:team.reduce((s,e)=>s+wkH(e),0)};
 }
 // 첫해는 본편 월 결산으로 추정하고 2~3년 차는 이전 장기 실험의 상대 변화만 유지한다.
-function rhP(B,lv) {
+function rhRawP(B,lv) {
   const id=B.c.ind,old=RHX().ind[id][lv],k='rh.'+id+'.';
   // 같은 업종의 관측 구간 밖에서는 경계값을 쓴다. 수요에 비해 인력이 부족할수록 판매 비율이 낮아진다.
   const low=Math.min(F(k+'low'),F(k+'high')),high=Math.max(F(k+'low'),F(k+'high'));
   const perStaff=clamp(B.pot/B.staff,low,high);
-  const hours=clamp(B.labH/B.needH,Math.min(pct('rh.hoursMin'),pct('rh.hoursMax')),Math.max(pct('rh.hoursMin'),pct('rh.hoursMax')));
+  const hours=clamp(B.labH/(B.salesH??B.needH),Math.min(pct('rh.hoursMin'),pct('rh.hoursMax')),Math.max(pct('rh.hoursMin'),pct('rh.hoursMax')));
   const factor=Math.pow(Math.sqrt(low*high)/perStaff,pct('rh.pressure'))*Math.pow(hours,pct('rh.hours'));
   // 면적이 늘 때 잠재 매출에 비해 실제 판매 비율이 낮아지는 정도. 실험 상한 밖에서는 고정한다.
   const start=F('rhTeam.start'),end=Math.max(start,F('rhTeam.end'));
   const areaScale=Math.exp(-pct('rhTeam.area.'+id)*(clamp(B.c.area,start,end)-start)/100);
-  const rf=[1,2,3,4].map(m=>pct(k+lv+'.m'+m)*factor*areaScale);
+  // 일반과세 장부의 공급가액으로 보정한 매출을 본편의 기록 단위로만 환산한다.
+  // 손님 수·근무량은 그대로다. 기타 비용의 매출 연동분도 기존 공급가액 기준으로 둔다.
+  const basis=B.c.biz==='simple'?1+pct('tax.vat'):1;
+  const rf=[1,2,3,4].map(m=>pct(k+lv+'.m'+m)*factor*areaScale*basis);
   rf.push(...old.rf.slice(4).map(x=>rf[3]*x/old.rf[3]));
   const night=rhReferenceNight(B,lv);
   const lm=old.lm.map(x=>pct('rh.'+lv+'.labor')*x/old.lm[0]+night/B.lab0);
   return {rf,lm,night,cg:pct(k+'cg'),cd:pct('op.cardShare')*cardRate(B.pot*12)*(B.c.biz==='simple'?1:1+pct('tax.vat')),
-    ot:pct('rh.otherRate'),fixed:F(k+'otherBase')};
+    ot:pct('rh.otherRate')/basis,fixed:F(k+'otherBase')};
 }
 // 기본 경로와 반복 경로가 동일한 비용·채무 일정을 사용한다. 세전 손익과 월말 현금 지출을 구분한다.
 function rhMonthsPlan(B,P,T){
@@ -8913,10 +8955,10 @@ const rhSeed=c=>rhHash(JSON.stringify([c.ind,c.loc]));
 function rhSetupRange(c){
   const X=RHX();
   if(!X)return null;
-  return rhRun(rhBase(c),'av',RH.yrs,RH.live??B3().owner.living,X.n,rhSeed(c)).revR;
+  return rhRun(rhBase(c,null),'av',RH.yrs,RH.live??B3().owner.living,X.n,rhSeed(c)).revR;
 }
-function rhBoth(c,n){
-  const B=rhBase(c),R={B};
+function rhBoth(c,n,townType){
+  const B=rhBase(c,townType),R={B};
   for(const lv of ['av','sk'])R[lv]=rhRun(B,lv,RH.yrs,RH.live??B3().owner.living,n||RHX().n,rhSeed(c));
   return R;
 }
@@ -8941,38 +8983,115 @@ function rhChart(R, T) { const W = 360, H = 190, L = 44, Rr = 8, Tp = 10, Bt = 2
 function rhVerdict(R) { const a = R.av, s = R.sk, one = (r, nm) => r.failAll >= .5 ? `${nm} 약 ${rhMonths(r.failMed)}째에 자금이 바닥납니다` : r.prof[1] >= 0 ? `${nm} 월 ${man(r.prof[1])} 안팎의 이익이 나고 ${RH.yrs}년 뒤 자금은 약 ${man(r.end)}입니다` : `${nm} 월 ${man(-r.prof[1])} 안팎의 손실이 이어지지만 ${RH.yrs}년 동안은 자금이 남습니다 (약 ${man(Math.max(0, r.end))})`;
   return `${one(a, '평균적으로 운영하면')}. ${one(s, '능숙하게 운영하면')}.` + (a.failAll >= .5 && s.failAll >= .5 ? ' 이 조건으로는 버티기 어렵습니다. 자본금, 생활비 인출, 업종, 지역을 바꿔 다시 확인합니다.' : ''); }
 function rhRows(c) { const X = RGX(), out = []; if (!X || !RG) return out; const list = RH.lv === 'sido' || !RG.sido[RH.k] ? X.sidos.map(sd => RG.sido[sd.k].list[0]) : RG.sido[RH.k].list;
-  for (const L of list) { const R = rhBoth(Object.assign({}, c, { loc: L.id }), RHX().nCmp); out.push({ L, R, m: rgMarket(L, c.area) }); } return out; }
+  // 지역 평균은 현재 매물의 층·임대 협상·수리비와 개별 상권의 요일 효과를 물려받지 않는다.
+  for (const L of list) {
+    const R = rhBoth({...c,loc:L.id,site:undefined}, RHX().nCmp, null);
+    out.push({L,R});
+  }
+  return out;
+}
 const RHSORT = { sk: ['능숙한 운영 이익순', (a, b) => b.R.sk.prof[1] - a.R.sk.prof[1]], av: ['평균적인 운영 이익순', (a, b) => b.R.av.prof[1] - a.R.av.prof[1]], total: ['개업 비용 낮은 순', (a, b) => a.R.B.q.total - b.R.B.q.total], risk: ['자금 고갈 위험 낮은 순', (a, b) => a.R.av.failAll - b.R.av.failAll || a.R.sk.failAll - b.R.sk.failAll || b.R.av.end - a.R.av.end] };
 const rhSeg = (k, vals, cur, lab) => `<div class="rh-seg" role="group" aria-label="${lab}"><span>${lab}</span>${vals.map(v => `<button type="button" data-rh="${k}" data-v="${v[0]}" aria-pressed="${v[0] === cur}">${v[1]}</button>`).join('')}</div>`;
 const rhLive = () => rhSeg('live', B3().owner.options.map(v => [v, v ? man(v).replace('원', '') : '없음']), RH.live, '월 생활비 인출');
 /* 「1~3년 예상」 탭: 월 단위로 계산한 자금·손익 분포와 지역 비교 */
+// 증축·법인 전환·수치 변경 뒤에도 장부의 비교 기준은 개업 당시 금액으로 둔다.
+// 실제 손님이나 미래 사건을 참조하지 않는 월별 표준 경로만 저장한다.
+function rhReferenceMonths(B,lv){
+  const p=rhP(B,lv);
+  return rhMonthsPlan(B,p,12).map(({sales,labor,rent,profit,interest})=>({
+    sales,labor,rent,profit,interest,cogs:sales*p.cg,card:sales*p.cd,
+    utility:B.util-B.feeCredit-B.hqFixed,dep:B.dep,hq:B.hqFixed+sales*B.frPct
+  }));
+}
+const rhReferenceKeys=['sales','labor','rent','profit','interest','cogs','card','utility','dep','hq'];
+function rhOpeningValid(v){
+  return v?.v===1&&(v.vatIncluded==null||typeof v.vatIncluded==='boolean')&&['av','sk'].every(lv=>Array.isArray(v[lv])&&v[lv].length===12&&
+    v[lv].every(m=>rhReferenceKeys.every(k=>Number.isFinite(m?.[k]))));
+}
+function rhRememberOpening(){
+  if(!RHX()||S.openingPlan)return;
+  try{
+    const B=rhBase(S.cfg);
+    const v={v:1,vatIncluded:S.cfg.biz==='simple',av:rhReferenceMonths(B,'av'),sk:rhReferenceMonths(B,'sk')};
+    if(rhOpeningValid(v))S.openingPlan=v;
+  }catch(e){console.warn('첫해 비교 기준을 저장하지 못했습니다.',e);}
+}
 // 개업한 달이 온전하지 않으면 그 달까지의 장부는 비교에서 제외한다.
 // 400회 중앙값은 항목을 더해도 일치하지 않는다. 장부 대조에는 변동 없는 같은 기간의 경로를 사용한다.
-function rhBreakdown(B,rows=[]){
+function rhLedgerComparison(B,rows){
   const count=rows.length||12;
+  const franchise=B.c.shopType==='franchise', split=franchise && rows.every(booksHqRecorded);
+  const original=!!(rows.length&&S?.cfg===B.c&&rhOpeningValid(S.openingPlan));
   const plan=lv=>{
-    const p=rhP(B,lv),ms=rhMonthsPlan(B,p,count),sum=k=>ms.reduce((v,m)=>v+m[k],0);
-    const sales=sum('sales'),labor=sum('labor'),rent=sum('rent'),profit=sum('profit'),cogs=sales*p.cg;
-    return {sales,early:ms.slice(0,3).reduce((v,m)=>v+m.sales,0),labor,rent,profit,cogs};
+    const ms=(original?S.openingPlan[lv]:rhReferenceMonths(B,lv)).slice(0,count);
+    const totals=Object.fromEntries(rhReferenceKeys.map(k=>[k,ms.reduce((v,m)=>v+m[k],0)]));
+    return {...totals,early:ms.slice(0,3).reduce((v,m)=>v+m.sales,0)};
   };
   const cols=[plan('av'),plan('sk')];
   if(rows.length){
     const sum=k=>rows.every(m=>Number.isFinite(m[k]))?rows.reduce((v,m)=>v+m[k],0):NaN;
     cols.push({sales:sum('revenue'),early:rows.slice(0,3).reduce((v,m)=>v+m.revenue,0),
-      labor:sum('payroll')+sum('ins')+sum('severance'),rent:sum('rent'),profit:sum('profit'),cogs:sum('cogs')});
+      labor:sum('payroll')+sum('ins')+sum('severance')+rows.reduce((v,m)=>v+booksOwnerPay(m),0),
+      rent:sum('rent'),profit:sum('profit'),cogs:sum('cogs'),
+      card:sum('card'),utility:sum('util')+sum('fac'),interest:sum('interest'),dep:sum('dep'),
+      hq:sum('hqFixed')+sum('hqVariable')});
   }
-  for(const x of cols)x.rest=x.sales-x.profit-x.labor-x.rent-x.cogs;
+  const parts=[['sales','매출'],['cogs','재료비·폐기'],['labor','인건비'],['rent','임차료'],
+    ['card','카드 수수료'],['utility','공과금·시설비'],['interest','대출 이자'],['dep','감가상각']];
+  if(split)parts.push(['hq','본사 정기비']);
+  // 어느 달이라도 세부 금액이 없으면 예상과 실적 양쪽에서 같은 비용을 나머지에 묶는다.
+  const known=parts.filter(([k])=>cols.every(v=>Number.isFinite(v[k])));
+  const bundled=known.length!==parts.length || (franchise && !split);
+  for(const x of cols)x.rest=x.sales-x.profit-known.slice(1).reduce((v,[k])=>v+x[k],0);
+  known.push(['rest',bundled?'미분리·기타 비용':'기타 비용']);
+  const actual=cols[2];
+  const changes=actual?cols.slice(0,2).map(base=>{
+    // 원 단위로 표시한 양쪽 손익의 차이를 보존한다. 항목별 반올림 차이는 마지막 줄에만 남긴다.
+    const delta=Math.round(actual.profit)-Math.round(base.profit);
+    let left=delta;
+    const items=known.map(([key,label])=>{
+      const effect=(actual[key]-base[key])*(key==='sales'?1:-1);
+      const amount=key==='rest'?left:Math.round(effect);
+      left-=amount;
+      return {key,label,amount};
+    });
+    const largest=items.reduce((a,b)=>Math.abs(a.amount)>=Math.abs(b.amount)?a:b);
+    return {delta,items,largest};
+  }):[];
+  const gross=original?(S.openingPlan.vatIncluded??(B.c.biz==='simple')):B.c.biz==='simple';
+  const switched=rows.some(m=>typeof m.vatIncluded==='boolean'&&m.vatIncluded!==gross);
+  return {count,cols,known,bundled,changes,original,gross,switched};
+}
+function rhVarianceBox({count,changes,bundled,original,gross,switched}){
+  if(!changes.length)return '';
+  const signed=x=>x===0?'0원':(x>0?'+':'−')+won(Math.abs(x));
+  const {delta,items,largest}=changes[0];
+  const row=(name,a,b)=>'<tr><td class="rh-h" role="rowheader">'+name+'</td><td class="r">'+signed(a)+'</td><td class="r">'+signed(b)+'</td></tr>';
+  return `<section class="rh-n" data-rh-variance aria-label="예상과 실제 손익 차이">
+    <b>${count}개월 세전손익 · 평균 예상 대비 ${signed(delta)}</b>
+    ${switched?'<p>과세 방식이 달라진 달이 있습니다. 매출 차이에는 부가세 처리 차이도 포함됩니다.</p>':gross?'<p>매출액 (부가세 포함)</p>':''}
+    ${largest.amount?'<br>가장 큰 차이 · '+largest.label+'의 손익 영향 '+signed(largest.amount):''}
+    <details class="rh-how"><summary>항목별 손익 영향</summary>
+    <p class="small">${original?'개업 때 보관한 같은 기간의 예상액입니다.':'개업 당시 예상이 없어 현재 가게 조건으로 다시 계산했습니다.'} 매출이 늘거나 비용이 줄면 +로 표시합니다. 대출 원금 상환과 개인 생활비 인출은 제외합니다.</p>
+    <div class="table-wrap"><table class="data-table rh-t" aria-label="실제 세전손익에서 예상 세전손익을 뺀 금액">
+    <thead><tr><th scope="col">항목</th><th scope="col">평균 예상 대비</th><th scope="col">숙련 예상 대비</th></tr></thead>
+    <tbody>${items.map((item,i)=>row(item.label,item.amount,changes[1].items[i].amount)).join('')}
+    ${row('세전손익 차이',delta,changes[1].delta)}</tbody></table></div>
+    <p class="small">${bundled?'이전 장부에서 분리할 수 없는 비용은 예상과 실적 모두 기타 비용에 합쳤습니다. ':''}기타 비용에는 원 단위 반올림 차이가 포함됩니다.</p></details></section>`;
+}
+function rhBreakdown(B,rows=[]){
+  const comparison=rhLedgerComparison(B,rows);
+  const {count,cols,known}=comparison;
   const line=(label,k)=>'<tr><td class="rh-h">'+label+'</td>'+cols.map(x=>'<td class="r">'+
     (!Number.isFinite(x[k])?'—':k==='profit'?rhSign(x[k]):man(x[k]))+'</td>').join('')+'</tr>';
-  return `<details class="rh-how" data-rh-ledger><summary>손익 항목 비교 · ${count}개월</summary>
-    <p class="small">같은 기간의 변동 없는 예상액입니다. 위의 중앙값과 다를 수 있습니다. 인건비에는 사업주 보험과 퇴직금, 그 밖의 비용에는 카드 수수료·공과금·가맹 비용·이자·감가상각 등을 포함합니다.</p>
+  return rhVarianceBox(comparison)+`<details class="rh-how" data-rh-ledger><summary>손익 항목 비교 · ${count}개월</summary>
+    <p class="small">같은 기간의 변동 없는 예상액입니다. 창업 리허설의 중앙값과 다를 수 있습니다. 인건비에는 사업주 부담 보험료·퇴직금과 장부에서 확인되는 법인 대표 급여가 포함됩니다.</p>
     <div class="table-wrap"><table class="data-table rh-t"><thead><tr><th>항목</th><th>평균적인 운영</th><th>능숙한 운영</th>${rows.length?'<th>내 가게 장부</th>':''}</tr></thead>
-    <tbody>${line('매출','sales')}${count>3?line('매출 중 첫 3개월','early'):''}${line('재료비','cogs')}${line('인건비','labor')}${line('임차료','rent')}${line('그 밖의 비용','rest')}${line('손익','profit')}</tbody></table></div>
-    <p class="small">반올림에 따라 합계가 달라질 수 있습니다. 기록이 없는 항목은 —로 표시합니다.</p></details>`;
+    <tbody>${line('매출','sales')}${count>3?line('매출 중 첫 3개월','early'):''}${known.slice(1).map(([k,label])=>line(label,k)).join('')}${line('세전손익','profit')}</tbody></table></div>
+    <p class="small">반올림에 따라 합계가 달라질 수 있습니다.</p></details>`;
 }
-function rhClosedMonths(B) {
-  const initial=()=>B?rhBreakdown(B):'';
-  if (!RH.game || !S || !Number.isInteger(S.openDay) || !S.months?.length) return initial();
+function rhClosedRows() {
+  if (!S || !Number.isInteger(S.openDay) || !S.months?.length) return [];
   const d=dateOf(S.openDay), first=d.getFullYear()*12+d.getMonth()+(d.getDate()>1?1:0);
   const rows=[];
   for(let j=0;j<12;j++){
@@ -8981,7 +9100,14 @@ function rhClosedMonths(B) {
     if(!row || !Number.isFinite(row.profit) || !Number.isFinite(row.revenue)) break;
     rows.push(row);
   }
-  if(!rows.length)return initial();
+  return rows;
+}
+function rhDifficultyNote(c) {
+  return c.diff && c.diff!=='real' ? '<p class="small rh-n">예상은 현실 난이도 기준입니다. 보통·쉬움의 손님 증가분은 제외합니다.</p>' : '';
+}
+function rhClosedMonths(B,rows=RH.game?rhClosedRows():[]) {
+  if(!rows.length)return B?rhBreakdown(B):'';
+  const d=dateOf(S.openDay);
   const total=k=>rows.reduce((s,m)=>s+m[k],0);
   return `<p class="rh-n"><b>내 가게 장부 · ${rows[0].ym}~${rows.at(-1).ym} (${rows.length}개월)</b><br>
     매출 ${won(total('revenue'))} · 손익 ${rhSign(total('profit'))}.
@@ -8993,10 +9119,10 @@ function rhReferencePay(skill){
   return r10(minMonthly()*(job.payMin+(job.payMax-job.payMin)*(skill-25)/70),'full');
 }
 // 기준 예상과 현재 근무표의 차이. 마감 업무량 효과를 추정할 때도 똑같은 기존 예상을 사용한다.
-function rhTeamPoint(B,employees){
+function rhTeamPoint(B,employees,hours=S.hours){
   const a=F('rhTeam.av'),b=F('rhTeam.sk');
   if(!(b>a))return null;
-  const m=rhTeamMetrics(B,employees,a,b);
+  const m=rhTeamMetrics(B,employees,a,b,undefined,hours);
   if(!m||!m.now.available||!m.av.available||!m.sk.available)return null;
   const low=Math.min(a,F('rhTeam.min')),high=Math.max(b,F('rhTeam.max'));
   const q=clamp(m.now.quality,low,high),t=clamp((q-a)/(b-a),0,1);
@@ -9005,7 +9131,7 @@ function rhTeamPoint(B,employees){
   // 응대 가능한 수요 비율은 한 번만 적용한다. 추가 효과만 관측 범위 안에서 추정한다.
   const bound=(key,x)=>clamp(x,pct('rhTeam.'+key+'Min'),pct('rhTeam.'+key+'Max'));
   const service=bound('service',m.usual.available/ref),slots=bound('slots',m.usual.slots/m.av.slots);
-  const ops=ECON.ops[B.ind.id],extended=S.hours.open<ops.open||S.hours.close>ops.close;
+  const ops=ECON.ops[B.ind.id],extended=hours.open<ops.open||hours.close>ops.close;
   // 기존 공백·단독 응대 조정은 연장 시에만 변경 영업시간을 쓴다. 마감 업무량은 항상 변경된 하루를 본다.
   const load=extended?m.now:m.usual;
   const single=clamp(load.single-blend(m.av.single,m.sk.single),0,pct('rhTeam.singleMax'));
@@ -9013,7 +9139,7 @@ function rhTeamPoint(B,employees){
   const scale=m.now.available/ref*Math.exp(
     (pct('rhTeam.capacity')-1)*Math.log(service)+pct('rhTeam.slots')*Math.log(slots)+
     (q-blend(a,b))*pct('rhTeam.skill')-single*pct('rhTeam.single')-gap*pct('rhTeam.gap'));
-  const av=rhP(B,'av'),sk=rhP(B,'sk');
+  const av=rhRawP(B,'av'),sk=rhRawP(B,'sk');
   // 직무별 실제 임금·보험으로 교체한다. 기존 수당·퇴직금 배수에 들어간 기준 임금 차이는 제거한다.
   function ratio(skill){
     const pay=rhReferencePay(skill);
@@ -9029,47 +9155,70 @@ function rhTeamPoint(B,employees){
     load.single-blend(m.av.single,m.sk.single)>pct('rhTeam.singleMax')||gap!==load.miss-m.av.miss;
   return {...m,p,pressure,extended,limited,monthly:m.cost*p.lm[0],outside:q!==m.now.quality};
 }
-// 짧은 교대가 섞이면 정직원 한 명 단위의 기준표로 정확히 맞출 수 없다.
-// 현재 수요와 이웃 수요 구간의 기준표에 같은 실제 근무표를 대조한다.
-function rhTeamBasis(B,employees){
-  const main=rhTeamPoint(B,employees);
-  if(!main?.now.shortShift)return main;
-  const next=indLabor(B.ind,B.pot,true).neighbor;
-  if(!next)return main;
-  const staff=Math.max(1,Math.round(next.hours*7/40));
-  const ref={...B,staff,needH:next.hours,labH:staff*40/7,lab0:staff*rhStaffCost()};
-  const other=rhTeamPoint(ref,employees);
-  if(!other)return main;
-  // 비교용 매출 배율만 로그 공간에서 잇는다. 직원 수·급여·야간수당은 실제표로 고정한다.
-  const w=next.weight*main.now.shortWeeks;
-  const rf=main.p.rf.map((x,i)=>x>0&&other.p.rf[i]>0?x*Math.pow(other.p.rf[i]/x,w):x);
-  return {...main,p:{...main.p,rf},pressure:main.pressure*(1-w)+other.pressure*w,
-    limited:main.limited||other.limited,unblended:main};
+// 한 근무표를 두 수요 구간의 기준과 각각 대조하고 매출·부담만 잇는다.
+function rhTeamBlend(x,y,w){
+  if(!y||!w)return x;
+  const rf=x.p.rf.map((v,i)=>v>0&&y.p.rf[i]>0?v*Math.pow(y.p.rf[i]/v,w):v);
+  return {...x,p:{...x.p,rf},pressure:x.pressure*(1-w)+y.pressure*w,limited:x.limited||y.limited};
 }
-// 현재 인력으로 첫해를 다시 시작하는 조건부 예상. 기존 기준팀과 장부는 변경하지 않는다.
+function rhPeer(B){
+  if(!B.step)return null;
+  const staff=Math.max(1,Math.round(B.step.hours*7/40));
+  if(staff===B.staff)return null;
+  return {...B,staff,labH:staff*40/7,lab0:staff*rhStaffCost()};
+}
+const rhLoadFactor=t=>Math.exp(-Math.min(t.pressure,F('rhPeak.max'))*pct('rhPeak.loss'));
+// 기준표 자체도 같은 수요 가중치로 비교한다. 실제 직원·영업시간은 참조하지 않는다.
+function rhP(B,lv){
+  const p=rhRawP(B,lv),peer=rhPeer(B);
+  if(!peer)return p;
+  const team=rhReferenceTeam(B,F('rhTeam.'+lv));
+  const other=rhTeamPoint(peer,team,ECON.ops[B.ind.id]);
+  if(!other)return p;
+  const blended=rhTeamBlend({p,pressure:0},other,B.step.weight);
+  const factor=rhLoadFactor(blended);
+  return {...p,rf:blended.p.rf.map(x=>x*factor)};
+}
+function rhTeamBasis(B,employees){
+  const {step}=B,peer=rhPeer(B);
+  // 같은 수요에서는 인원수나 근무일을 바꿔도 두 기준과 그 가중치가 같다.
+  function steady(team){
+    const x=rhTeamPoint(B,team);
+    if(!x||!peer)return x;
+    return rhTeamBlend(x,rhTeamPoint(peer,team),step.weight);
+  }
+  const fixed=steady(employees);
+  if(!fixed?.now.shortShift||!step)return fixed;
+  const full=workH({type:'full'});
+  const core=steady(employees.filter(e=>working(e)&&workH(e)>=full));
+  const current=rhTeamPoint({...B,salesH:B.needH},employees);
+  const adjacent=rhTeamPoint({...(peer||B),salesH:step.hours},employees);
+  const mixed=rhTeamBlend(current,adjacent,step.weight);
+  if(!core)return mixed;
+  return {...rhTeamBlend(fixed,mixed,fixed.now.shortWeeks),fixed,core,current,adjacent};
+}
+// 현재 인력으로 첫해를 다시 시작하는 조건부 예상. 실제 근무표와 장부는 변경하지 않는다.
 function rhTeam(B,employees=S.emps){
   const basis=rhTeamBasis(B,employees);
   if(!basis)return null;
-  // 먼저 동일한 계수로 부담을 반영한 후 매출만 비교한다. 계수 추정에는 이 제한을 쓰지 않는다.
-  const cap=F('rhPeak.max'),loss=pct('rhPeak.loss');
-  const factor=t=>Math.exp(-Math.min(t.pressure,cap)*loss);
-  const {p,unblended,...m}=basis;
+  const cap=F('rhPeak.max'),factor=rhLoadFactor;
+  const {p,fixed,core,current,adjacent,...m}=basis;
   const rf=p.rf.map(x=>x*factor(m));
   let shortLimit=false;
-  if(unblended){
-    const full=workH({type:'full'});
-    const core=rhTeamPoint(B,employees.filter(e=>workH(e)>=full));
-    // 기준표를 이은 효과가 같은 기준에서 짧은 교대 자체가 만든 차이보다
-    // 커지지 않게 한다. 교대·숙련·휴게 때문에 예상이 낮아질 수는 있다.
-    if(core)for(let i=0;i<rf.length;i++){
-      const x=unblended.p.rf[i]*factor(unblended),base=core.p.rf[i]*factor(core);
-      if(!(x>0&&base>0&&rf[i]>0))continue;
-      // 로그 배율을 x 기준으로 양쪽에 똑같이 제한하면 두 끝은 base와 x²/base다.
-      const mirror=x*x/base;
-      const bounded=clamp(rf[i],Math.min(base,mirror),Math.max(base,mirror));
-      if(bounded!==rf[i])shortLimit=true;
-      rf[i]=bounded;
+  if(core)for(let i=0;i<rf.length;i++){
+    const x=fixed.p.rf[i]*factor(fixed),base=core.p.rf[i]*factor(core);
+    if(!(x>0&&base>0&&rf[i]>0))continue;
+    const mirror=x*x/base;
+    // 먼저 각 구간에서 같은 지표로 제한한 뒤 잇는다. 구간이 바뀌어도 기준점과 두 끝은 같다.
+    function bounded(t){
+      const v=t.p.rf[i]*factor(t);
+      const y=clamp(v,Math.min(base,mirror),Math.max(base,mirror));
+      if(y!==v)shortLimit=true;
+      return y;
     }
+    const left=bounded(current);
+    const together=adjacent?left*Math.pow(bounded(adjacent)/left,B.step.weight):left;
+    rf[i]=x*Math.pow(together/x,m.now.shortWeeks);
   }
   const adjusted={...p,rf};
   const run=rhRun({...B,lab0:m.cost},'team',1,0,RHX().n,rhSeed(B.c),adjusted);
@@ -9121,7 +9270,7 @@ function rhPlan(c, B) { const X = RHX(), R = rhBoth(c), q = B.q, ind = B.ind, T 
   const rows = rhRows(c).sort(RHSORT[RH.sort][1]), sido = RH.lv === 'sido' || !RG || !RG.sido[RH.k], S0 = X.stats;
   const tr = x => { const L = x.L, a = x.R.av, s = x.R.sk, on = sido ? (RG.by[c.loc] && RG.by[c.loc].sido === L.sido) : L.id === c.loc, no = x.R.B.q.left < 0;
     return `<tr class="${on ? 'on' : ''}"><td class="rh-h">${sido ? `<button type="button" class="rh-link" data-rh="open" data-v="${esc(L.sido)}">${esc(L.sidoName)}</button><small>평균</small>` : `${esc(L.avg ? L.name : L.area)}`}${on ? '<em class="rg-now">현재 선택</em>' : ''}</td>
-      <td class="r">${man(x.R.B.q.total)}</td><td class="r">${man(x.m.rent)}</td><td class="r">${man(a.rev)}</td>
+      <td class="r">${man(x.R.B.q.total)}</td><td class="r">${man(x.R.B.q.monthlyRent)}</td><td class="r">${man(a.rev)}</td>
       ${no ? `<td class="r negative" colspan="3">자금 ${man(-x.R.B.q.left)} 부족</td>` : `<td class="r ${rhCls(a.prof[1])}">${rhSign(a.prof[1])}</td><td class="r ${rhCls(s.prof[1])}">${rhSign(s.prof[1])}</td><td class="r">${rhPc(a.failAll)} / ${rhPc(s.failAll)}</td>`}
       <td>${sido || on || RH.game ? '' : `<button type="button" class="button rh-pick" data-rh="pick" data-v="${esc(L.id)}">선택</button>`}</td></tr>`; };
   return `
@@ -9131,10 +9280,10 @@ function rhPlan(c, B) { const X = RHX(), R = rhBoth(c), q = B.q, ind = B.ind, T 
     ${RH.game?'<h3 class="section-title">정직원 기준 비교</h3>':''}
     <p class="rh-verdict">${rhVerdict(R)}</p>
     <div class="table-wrap"><table class="data-table rh-t"><thead><tr><th>항목</th><th class="r">평균적인 운영</th><th class="r">능숙한 운영</th></tr></thead><tbody>
-      ${row('첫해 누적 매출', r => man(r.firstSales[1])+'<small>'+man(r.firstSales[0])+' ~ '+man(r.firstSales[2])+'</small>', '개업 후 12개월 · 부가세 제외')}
+      ${row('첫해 누적 매출', r => man(r.firstSales[1])+'<small>'+man(r.firstSales[0])+' ~ '+man(r.firstSales[2])+'</small>', '개업 후 12개월 · '+(c.biz==='simple'?'부가세 포함':'부가세 제외'))}
       ${row('첫해 누적 손익', r => '<b class="'+rhCls(r.first[1])+'">'+rhSign(r.first[1])+'</b><small>'+rhSign(r.first[0])+' ~ '+rhSign(r.first[2])+'</small>', '12개월 합계 · 대출 이자 포함')}
       ${row('첫해 최저 보유 자금', r => rhSign(r.firstLow[1])+'<small>'+rhSign(r.firstLow[0])+' ~ '+rhSign(r.firstLow[2])+'</small>', '개업 직후와 월말 중 최저 · 원금과 생활비 반영')}
-      ${row('안정기 월 매출', r => `${man(r.rev)}<small>${man(r.revR[0])} ~ ${man(r.revR[1])}</small>`, '부가세 제외 · 중앙값과 10~90% 범위')}
+      ${row('안정기 월 매출', r => `${man(r.rev)}<small>${man(r.revR[0])} ~ ${man(r.revR[1])}</small>`, (c.biz==='simple'?'부가세 포함':'부가세 제외')+' · 중앙값과 10~90% 범위')}
       ${row('안정기 월 순이익', r => `<b class="${rhCls(r.prof[1])}">${rhSign(r.prof[1])}</b><small>${rhSign(r.prof[0])} ~ ${rhSign(r.prof[2])}</small>`, '장부 기준 · 중앙값과 10~90% 범위')}
       ${row('월 현금 흐름', r => `<b class="${rhCls(r.flow)}">${rhSign(r.flow)}</b>`, '생활비 인출·대출 원금 상환 뒤')}
       ${row('월 손익분기 도달', beTxt, '월 손익이 0 이상으로 자리 잡는 달')}
@@ -9152,6 +9301,7 @@ function rhPlan(c, B) { const X = RHX(), R = rhBoth(c), q = B.q, ind = B.ind, T 
       <tr><td class="rh-h">이익</td><td class="r">${pr(R.av)}</td><td class="r">${pr(R.sk)}</td><td class="r">${real ? real.profit + '%' : '-'}</td></tr></tbody></table></div>
     <p class="small muted rh-n">실제 조사 평균은 ${esc(X.surveyName)} 기준이며, 인건비에는 대표자와 가족이 직접 일한 몫이 포함됩니다. 기본 리허설은 직원 전담이어서 모든 근무 시간을 직원 급여로 지급합니다. 그 밖의 비용에는 카드 수수료, 공과금, 수선·소모품, 대출 이자, 감가상각이 포함됩니다.</p>`}
     <h3 class="section-title">지역 비교 <small>${sido ? '시·도 평균 상권' : esc(RG.sido[RH.k].sd.name) + ' 상권'} · 같은 업종·면적·자금</small></h3>
+    <p class="small muted rh-n">지역 평균으로 비교합니다. 현재 매물의 계약 조건과 개별 상권의 요일별 수요는 제외합니다.</p>
     <div class="rg-sort" role="group" aria-label="정렬">${sido ? '' : '<button type="button" data-rh="up">시·도 목록</button>'}${Object.keys(RHSORT).map(k => `<button type="button" data-rh="sort" data-v="${k}" aria-pressed="${RH.sort === k}">${RHSORT[k][0]}</button>`).join('')}</div>
     ${rows.length ? `<div class="table-wrap"><table class="data-table rh-t rh-cmp"><thead><tr><th>지역</th><th class="r">개업 비용</th><th class="r">월세</th><th class="r">월 매출</th><th class="r">월 순이익 <br>평균 운영</th><th class="r">월 순이익 <br>능숙한 운영</th><th class="r">자금 고갈 위험 <br>평균 / 능숙</th><th></th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table></div>
     <p class="small muted rh-n">${sido ? '시·도 이름을 누르면 그 지역의 상권별 결과가 표시됩니다. ' : RH.game ? '' : '「선택」을 누르면 창업 조건의 지역이 바뀌고 결과를 다시 계산합니다. '}자금 고갈 위험은 ${RH.yrs}년 기준입니다.</p>` : '<p class="small muted rh-n">지역 자료를 불러오지 못했습니다.</p>'}
@@ -9170,6 +9320,8 @@ function rhDraw() { const c = RH.c, B = rhBase(c), q = B.q, loc = locById(c.loc)
     <div class="sheet-body">
     <div class="rh-tabs" role="tablist" aria-label="창업 리허설">${RHTAB.map(t => `<button type="button" role="tab" data-rh="tab" data-v="${t[0]}" aria-selected="${RH.tab === t[0]}">${t[1]}</button>`).join('')}</div>
     <p class="rh-cond">자본금 <b>${man(c.capital)}</b>${c.loanAmt + borrowOf(c) ? ` · 대출 <b>${man(c.loanAmt + borrowOf(c))}</b>` : ''} · 개업 비용 <b>${man(q.total)}</b> · 개업 시 남는 자금 <b class="${short ? 'negative' : ''}">${man(q.left)}</b>${short ? '' : ` (월 고정 지출과 생활비의 약 ${run.toFixed(1)}개월분)`}${RH.game ? '<br><span class="muted">개업 자금과 월 고정 지출은 창업 당시의 조건으로 계산합니다. 진행 중인 영업 기록은 바뀌지 않습니다.</span>' : ''}</p>
+    ${rhDifficultyNote(c)}
+    ${c.biz==='simple'?'<p class="small rh-n">간이과세 장부와 같이 매출과 재료비에 부가세를 포함합니다. 일반과세 전환과 부가세 납부는 예상에 반영하지 않습니다.</p>':''}
     ${RH.tab === 'lab' ? labBody(c, B) : rhPlan(c, B)}
     <div class="sheet-foot"><button type="button" class="button button-primary" data-sh="close">닫기</button></div></div>`, 'rh-sheet');
   card.onclick = ev => { const b = ev.target.closest && ev.target.closest('[data-rh]'); if (!b) return; const a = b.dataset.rh, v = b.dataset.v; labSeed();
@@ -9241,7 +9393,7 @@ function pmWatch() { const X = PMX(), L = pmLast(); if (!X || !L || !S || S.over
     addLog(`지난 창업과 같은 신호입니다. ${pmFName(f.id)}: 최근 3개월 매출의 ${cur[f.id].toFixed(1)}% (「${L.name}」 폐업 때 ${f.a.toFixed(1)}%).`, 'ev red'); toast('지난 창업과 같은 신호', `${pmFName(f.id)}: 최근 3개월 매출의 ${cur[f.id].toFixed(1)}%`); break; } }
 { const _m = monthly; monthly = function () { const n0 = S && S.months ? S.months.length : 0, r = _m.apply(this, arguments); try { if (S && S.months && S.months.length > n0) { const m = S.months[S.months.length - 1]; m.cashEnd = Math.round(S.cash); m.repEnd = Math.round(S.rep); pmWatch(); } } catch (e) {} return r; }; }
 /* 설정 화면: 지난 창업의 수치와 지금 조건 비교 */
-function pmLesson() { const el = $('pmLesson'), L = pmLast(); if (!el) return; if (!L || !RHX() || $('startBtn').disabled) { el.hidden = true; return; } let B; try { B = rhBase(readCfg()); } catch (e) { el.hidden = true; return; }
+function pmLesson() { const el = $('pmLesson'), L = pmLast(); if (!el) return; if (!L || !RHX() || $('startBtn').disabled) { el.hidden = true; return; } let B; try { B = rhBase(readCfg(),null); } catch (e) { el.hidden = true; return; }
   const P = rhP(B, 'av'), rev = B.pot * P.rf[3], rentNow = rev > 0 ? B.rent / rev * 100 : 0, fix = B.rent+B.rentCredit+B.util+P.fixed+B.lab0 * P.lm[0], runNow = fix > 0 ? B.q.left / fix : 0, rows = [];
   const fr = (L.f || []).find(f => f.id === 'rent'); rows.push([`임차료: 지난번 매출의 ${L.sh.rent.toFixed(1)}%`, `지금 조건 예상 ${rentNow.toFixed(1)}%`, rentNow <= Math.max(L.sh.rent * .9, 9), !!fr]);
   if (L.runway != null) rows.push([`개업 뒤 운영자금: 지난번 ${L.runway}개월분`, `지금 조건 ${Math.max(0, runNow).toFixed(1)}개월분`, runNow >= Math.max(PMX().runMin, L.runway), L.low]);
@@ -9289,23 +9441,24 @@ function hqQuote(q, t) {
   if (t.amount) q.monthly.push(['본사 정액 로열티', t.amount]);
   if (t.fixed) q.monthly.push(['본사 부대비', t.fixed]);
 }
-function hqExpense(gross) {
+function hqExpense(gross, detail) {
   if (!gross) return;
   const cost = gross * rpEx();
   S.acc.other += cost;
+  if (detail && Number.isFinite(S.acc[detail])) S.acc[detail] += cost;
   if (S.cfg.biz === 'simple') S.simplePurch += gross;
   else S.vatIn += gross - cost;
 }
 function hqSale(gross) {
   const a = hqAccount();
-  if (a) hqExpense(HQ.sale(a, hqPeriod(dateOf(S.day)), gross));
+  if (a) hqExpense(HQ.sale(a, hqPeriod(dateOf(S.day)), gross), 'hqVariable');
 }
 function hqDelivery(cost, shipping) {
   const a = hqAccount();
   if (!a?.terms.waive) return;
   const change = HQ.delivery(a, hqPeriod(dateOf(S.day)), Math.max(0, Math.round(cost - (shipping || 0))));
   if (!change) return;
-  hqExpense(change);
+  hqExpense(change, 'hqFixed');
   addLog('월 물류 기준 충족 · 로열티 ' + won(-change) + ' 면제. 미지급액에서 차감했습니다.', 'ev');
 }
 function hqPay() {
@@ -9317,7 +9470,7 @@ function hqPay() {
     a.prepaid = 0;
   }
   const d = dateOf(S.day), payment = HQ.pay(a, hqPeriod(d), d.getDate(), true);
-  hqExpense(payment.expense);
+  hqExpense(payment.expense, 'hqFixed');
   S.cash -= payment.cash;
   for (const b of payment.items) {
     addLog((b.period % 12 + 1) + '월분 ' + (b.fixed ? '본사 부대비 ' : '로열티 ') + won(b.amount) + ' 출금', 'ev');
@@ -11204,6 +11357,7 @@ function vAction(k,arg){
   if(k==='run'||k==='level'){labSeed();return showLab(k==='run'?+arg:EXPT.count,EXPT.seed,k==='level'?arg:EXPT.level);}
   if(k==='csv'||k==='json')return downloadTrial(k);
   if(!S||S.over)return;
+  if(k==='variance')return vShell('장부','첫해 예상과 실제 손익 비교',rhDifficultyNote(S.cfg)+rhClosedMonths(rhBase(S.cfg),rhClosedRows()),'rh-sheet');
   if(k==='relief')return reliefPrompt();
   if(k==='back'){shClose();return;}
   if(k==='log'){shClose();return document.querySelector('#tabs [data-t="log"]')?.click();}
@@ -11344,7 +11498,7 @@ function webReady() {
   delete window.ssimWebProfile;
 }
 
-fetch('data/economy.json?v=2ca17e004fe706f3a7c1', {integrity:'sha256-Ub40c7FJCAErdZ97JCcah/im2HcVHTBgOdpfgFEV9t0='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=88e2ca41c259667c36bb', {integrity:'sha256-Ub40c7FJCAErdZ97JCcah/im2HcVHTBgOdpfgFEV9t0='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
