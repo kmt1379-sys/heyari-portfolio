@@ -501,6 +501,9 @@ footer {border-top-color:var(--ink)}
   .play-banner-in {gap:10px}
   .kpi .v,.spec .v,.stat .v {font-size:20px}
   .case h3 {flex-wrap:wrap;gap:4px 8px}
+  .sim-compare {min-width:0;table-layout:fixed;font-size:clamp(11px,2.9vw,13px)}
+  .sim-compare :is(td,th) {padding:9px 4px;white-space:normal;word-break:keep-all;overflow-wrap:break-word}
+  .sim-compare :is(td,th):first-child {width:28%}
   .lb {padding:10px}
   .lb img {max-height:76dvh}
 }
@@ -525,24 +528,24 @@ footer {border-top-color:var(--ink)}
       <div class="sub">자재 발주·견적 검수 · HeyARI · 창업 시뮬레이터</div>
       <span class="pill">작업 기록 · 2026.12.24</span>
     </div>
-    <p class="hash">선박 전기 결선과 자재 발주를 맡았습니다. AI로 도면과 견적서에서 품목을 추리고, 수량과 규격이 다른 항목을 원문과 대조해 발주 전에 확인할 수 있게 정리했습니다.</p>
+    <p class="hash">선박 전기 결선과 자재 발주를 맡고 있습니다. 견적과 도면을 읽는 일은 AI로 줄였습니다. 어떤 단가를 합계에 넣고 어느 수량을 다시 확인할지는 원본을 대조해 결정했습니다.</p>
     <div class="hero-grid">
       <a class="hero-card" href="#tab-6" data-goto="6">
         <div class="k">전기자재 발주 · 견적 검수</div>
         <div class="v">35<small>건 · 발주 전 확인</small></div>
-        <div class="d">도면과 사양서 9종을 대조해 구매 자재 98항목을 정리했습니다. 협력사 14곳의 발주·견적서는 한 원장에 모아 단가와 청구 대상을 확인했습니다.</div>
+        <div class="d">도면과 사양서 9종에서 구매 자재 98항목을 추렸습니다. 협력사 14곳의 기존 자료에서 수량 변경과 청구 대상 차이를 가려냈습니다.</div>
         <div class="go">자재 목록과 견적 검수 과정 →</div>
       </a>
       <a class="hero-card" href="#tab-1" data-goto="1">
         <div class="k">HeyARI · API 연동과 운영</div>
         <div class="v">4<small>개 계좌 · 매시간 대조</small></div>
-        <div class="d">조회에 실패해도 잔고가 0으로 기록되던 원인을 찾고, 마지막 정상 기록을 보존하도록 처리했습니다.</div>
+        <div class="d">인증이 만료되면 장부에 0이 찍혔습니다. 실패 응답을 재현해 마지막 정상값을 보존하고 다시 조회하도록 고쳤습니다.</div>
         <div class="go">운영 화면과 장애 대응 →</div>
       </a>
       <a class="hero-card" href="#tab-5" data-goto="5">
         <div class="k">창업 시뮬레이터</div>
         <div class="v">상가 답사부터 폐업까지</div>
-        <div class="d">내 돈으로 이 가게를 열면 얼마나 버틸 수 있을까? 실제 상권 시세와 금리 자료를 바탕으로 계약과 대출, 개업과 정산을 체험하는 경영 게임입니다.</div>
+        <div class="d">같은 돈으로 어떤 가게를 열어야 더 오래 버틸까? 보증금부터 공사비, 인허가에 든 시간까지 개업 후 잔액에 반영하는 경영 게임을 만들었습니다.</div>
         <div class="go">창업 과정 살펴보고 플레이하기 →</div>
       </a>
     </div>
@@ -581,14 +584,15 @@ footer {border-top-color:var(--ink)}
     </div>
     <span class="badge gray">샘플 모드 · 실시간 아님</span>
   </div>
-  <p class="lead">2025년 6월부터 직접 설계하고 운영하는 개인 프로젝트입니다. REST API로 4개 계좌를 연결하고 매시간 장부와 대조합니다. 아래 화면은 실제 운영 구조를 샘플 데이터로 재현했습니다.</p>
-    <p class="field-proof"><b>조회 실패를 어떻게 구분할까?</b> AI가 작성한 코드가 인증 만료 때 받은 빈 목록을 잔고 0으로 기록했습니다. 조회에 성공했을 때만 장부를 갱신하고, 실패하면 직전 값을 보존한 채 재시도하도록 고쳤습니다. 인증 만료 상황을 다시 만들어 처리 경로를 확인했습니다. 일일 보고서에서는 검산을 마친 결과와 확인이 더 필요한 항목을 구분합니다. <a href="#tab-3" data-goto="3">장애 재현 과정 보기 →</a></p>
+  <p class="lead">2025년 6월부터 설계하고 운영하는 개인 프로젝트입니다. Linux에서 매시간 REST API로 4개 계좌를 조회하고, 장부와 맞지 않는 항목을 대시보드에 표시합니다. 아래 시연에는 샘플 데이터를 사용합니다.</p>
+    <p class="field-proof"><b>잔고가 0인 경우와 잔고를 읽지 못한 경우를 구분했습니다.</b> AI로 작성한 코드가 인증 만료 때도 빈 목록을 반환했습니다. 정상 응답의 0은 기록하고, 조회에 실패하면 직전 값을 보존하도록 수정했습니다. 인증 만료를 재현해 재시도 경로를 확인했습니다. <a href="#tab-3" data-goto="3">원인 추적과 수정 과정 →</a></p>
+        <p class="note" style="margin-bottom:16px">운영 화면은 React와 TypeScript로 구현해 Playwright 검사 24건을 통과했습니다. 아래 장부 대조 표에서 불일치 상황을 재현할 수 있습니다.</p>
 
   <div class="kpis">
-    <div class="kpi"><div class="v">8<small>개</small></div><div class="l">무인 실행 프로세스 (매매 5 · 파킹 1 · test4 1 · 관제 1)</div></div>
     <div class="kpi"><div class="v">4<small>곳</small></div><div class="l">거래소·증권사 API 연동</div></div>
-    <div class="kpi"><div class="v">505<small>줄</small></div><div class="l">cron 스케줄 (2026.12 기준)</div></div>
-    <div class="kpi"><div class="v">26<small>회/일</small></div><div class="l">보유 종목 악재 공시 감시 (평일 30분)</div></div>
+    <div class="kpi"><div class="v">매시간</div><div class="l">실제 잔고와 장부 대조</div></div>
+    <div class="kpi"><div class="v">24<small>건</small></div><div class="l">운영 화면 자동 검사 통과</div></div>
+    <div class="kpi"><div class="v">26<small>회/일</small></div><div class="l">보유 종목 공시 감시 (평일)</div></div>
   </div>
 
   <div class="banner" id="recoBanner">
@@ -1215,28 +1219,59 @@ footer {border-top-color:var(--ink)}
     </div>
     <span class="badge ok" id="game-release">공개 플레이 중</span>
   </div>
-  <p class="lead"><b>“내가 가진 돈으로 이 자리에 가게를 열면, 첫 월세를 내고 얼마가 남을까?”</b> 실제로 계약금을 걸기 전에 창업의 전 과정을 최대한 현실에 가깝게 겪어 볼 수 있도록 기획한 웹 경영 게임입니다. 상권을 고르고 매물을 답사하는 날부터 시간이 흐릅니다. 계약과 대출, 공사와 인허가에 쓴 돈과 시간이 개업 후 가게를 버틸 운영자금을 결정합니다. 주변 지인들에게 게임을 배포하고, 플레이 후 받은 의견을 반영해 패치를 이어 왔습니다.</p>
+  <p class="lead"><b>“내 돈으로 이 자리에 가게를 열면 첫 월세를 내고 얼마가 남을까?”</b> 실제로 계약금을 걸기 전에 창업의 전 과정을 경험할 수 있도록 기획했습니다. 매물을 보러 다니는 날에도 생활비가 들고, 대출과 계약, 공사와 인허가에 쓴 돈과 시간만큼 개업 후 쓸 수 있는 자금이 줄어듭니다.</p>
 
   <div class="play-banner">
     <div class="play-banner-in">
       <div>
         <div class="play-kicker">직접 창업해 보기</div>
-        <h3>휴대폰에서 연 가게를 PC에서도 이어서 운영하세요</h3>
-        <p class="note">같은 <b>Google 계정</b>으로 로그인하면 내 가게와 저장 슬롯이 이어집니다. 기기를 바꾸기 전에는 <b>계정 저장 완료</b>를 확인하세요.</p>
-        <p class="note">로그인 없이 플레이하면 이 브라우저에만 저장됩니다. 기존 가게를 옮기려면 <b>백업</b> 코드를 복사하세요. 로그인 후 <b>기존 가게 가져오기</b>에 붙여 넣으면 됩니다.</p>
+        <h3>상권을 고르고 매물을 둘러보세요</h3>
+        <p class="note">로그인 없이 시작하면 이 브라우저에 저장됩니다. 다른 기기에서 이어 하려면 같은 Google 계정으로 로그인한 뒤 <b>계정 저장 완료</b>를 확인하세요.</p>
+        <p class="note">이미 시작한 가게는 백업 코드를 복사한 뒤 로그인해서 <b>기존 가게 가져오기</b>에 붙여 넣으세요.</p>
       </div>
       <div class="play-actions">
-        <a class="btn primary play-btn" href="https://my-shop-sim-7kmt.crispowlet262144.chatgpt.site/" target="_blank" rel="noopener noreferrer">Google로 로그인하고 플레이 ↗</a>
-        <a class="btn play-btn" href="game/" target="_blank" rel="noopener">로그인 없이 이 기기에서 플레이 ↗</a>
+        <a class="btn primary play-btn" href="game/" target="_blank" rel="noopener">로그인 없이 플레이 ↗</a>
+        <a class="btn play-btn" href="https://my-shop-sim-7kmt.crispowlet262144.chatgpt.site/" target="_blank" rel="noopener noreferrer">Google로 로그인하고 플레이 ↗</a>
       </div>
     </div>
   </div>
   <article class="case" style="margin:16px 0">
+    <h3><span class="n">본편 · 매물 비교</span>월세가 36만 원 싼 가게에 한 달 뒤 남은 돈은?</h3>
+    <p class="field-proof">초기 자본 1억 5천만 원으로 대출 없이 독립 카페를 열었습니다. 골목의 삼화상가는 매달 월세가 360,076원 저렴했지만, 면적이 넓고 누수 흔적으로 공사비가 가산됐습니다. <b>첫 월말에 남은 현금은 대로변 가게보다 10,479,008원 적었습니다.</b></p>
+    <div class="tbl-wrap">
+      <table class="sim-compare" aria-label="같은 자본과 운영 조건에서 카페 매물 두 곳을 비교한 게임 결과">
+      <thead><tr><th scope="col">게임 속 조건</th><th scope="col">대로변 · 태양프라자</th><th scope="col">골목 · 삼화상가</th></tr></thead>
+      <tbody>
+        <tr><td>면적</td><td>70㎡</td><td>86㎡</td></tr>
+        <tr><td>월세 (부가세 별도)</td><td>1,789,023원</td><td>1,428,947원</td></tr>
+        <tr><td>시설비</td><td>50,468,579원</td><td>68,204,680원</td></tr>
+        <tr><td>초기 투자 합계</td><td>86,737,085원</td><td>97,173,444원</td></tr>
+        <tr><td>첫 월말 현금</td><td><b>57,517,068원</b></td><td><b>47,038,060원</b></td></tr>
+        <tr><td>90일 뒤 현금</td><td>47,421,768원</td><td>37,175,420원</td></tr>
+      </tbody>
+      </table>
+    </div>
+    <p class="note" style="margin:10px 0 0">두 매장 모두 90일째 영업 중이었습니다. 첫 월말은 게임 23일째로, 첫 월세는 일할 계산됩니다. 이 사례에서는 매달 내는 월세를 줄여도 시작할 때 더 든 돈이 석 달 안에 회수되지 않았습니다.</p>
+    <details style="margin-top:10px"><summary style="cursor:pointer">비교 조건과 재현 방법</summary>
+      <p class="note" style="margin-top:8px">공개판 v2.1.0의 게임 코드를 Node.js에서 실행했습니다. 전국 소규모상가 평균, 1층, 중급 인테리어, 개업 준비 14일, 개업 인원 2명, 재료 5일분을 공통으로 설정했습니다. 난수 시드를 12345로 고정하고 상황마다 첫 선택지를 골라 각 매장을 두 번씩 검증했습니다. 일반 플레이에서는 매물과 사건이 달라집니다.</p>
+    </details>
+  </article>
+  <article class="case" style="margin:16px 0">
+    <h3><span class="n">플레이 의견</span>난이도와 목표를 어떻게 알려 줄까?</h3>
+    <p class="field-proof">지인들에게 배포한 뒤 난이도와 목표가 모호하다는 의견을 받아 패치했습니다. 현재는 시작 화면에 손님 수 보정과 보상 여부를 적고, 한 번의 영업에서 도전할 일과 긴 기간에 걸쳐 달성할 목표를 나누어 보여 줍니다.</p>
+    <ul class="poko-list">
+      <li><b>첫 저녁</b>　월세를 냈는지, 응대 인원을 채웠는지, 재료를 정해진 양 이하로 남기며 흑자를 냈는지 세 가지 기준으로 별을 매깁니다.</li>
+      <li><b>본편 난이도</b>　쉬움은 손님 수를 2배, 보통은 1.5배로 보정합니다. 현실 모드는 손님 수 보정과 업적 보상이 없습니다.</li>
+      <li><b>본편 목표</b>　이번 주에는 ‘놓친 손님 0명’ 같은 과제에 도전하고, 3년 결산에서는 폐업하지 않고 순자산을 시작 자본 이상으로 유지했는지 봅니다.</li>
+    </ul>
+  </article>
+  <article class="case" style="margin:16px 0">
     <h3><span class="n">저녁 체험 3편</span>손님을 더 받았는데 월세가 모자란 이유</h3>
-    <p class="note">첫 체험은 1편 한식당의 12명 회식입니다. 아래 비교는 저녁 체험 3편 카페의 ‘모임 예약’에서 해 볼 수 있습니다.</p>
-    <p class="field-proof">카페에 독서 모임 10명이 예약했습니다. 현재 잔액은 157만 원, 오늘 낼 월세는 158만 2천 원입니다. 남은 재료 14인분에 얼마나 더 사야 할까요?</p>
+    <p class="note">‘오늘 저녁 맡아보기’를 누르면 1편 한식당의 12명 회식으로 시작합니다. 상단에서 <b>3편</b>을 선택하면 카페의 ‘모임 예약’으로 이동합니다.</p>
+    <p class="field-proof">카페에 독서 모임 10명이 예약을 요청했습니다. 현재 잔액은 157만 원, 오늘 낼 월세는 158만 2천 원입니다. 남은 재료가 14인분이라면 어디서 얼마나 더 사야 할까요?</p>
+    <p class="note" style="margin-bottom:12px">두 번 모두 <b>‘예약을 받는다’</b>와 마지막 <b>‘남은 직원에게 맡긴다’</b>를 선택하세요. 중간에 구매처와 수량만 달리하면 아래 결과를 비교할 수 있습니다.</p>
       <div class="tbl-wrap">
-        <table aria-label="같은 카페에서 두 가지 발주량을 비교한 결과">
+        <table aria-label="같은 카페에서 구매처와 수량을 바꾼 두 결과">
           <thead><tr><th scope="col">추가 구매</th><th scope="col">재료비 지출</th><th scope="col">저녁 매출</th><th scope="col">월세 차감 후</th></tr></thead>
           <tbody>
             <tr><td>마트 8인분</td><td>21,000원</td><td>129,800원</td><td>3,331원 남음</td></tr>
@@ -1250,7 +1285,7 @@ footer {border-top-color:var(--ink)}
       <article>
         <span>01 · 상권 조사와 계약</span>
         <h3>월세 151만 원인 가게의 첫 비용은?</h3>
-        <p>아래 매물 예시에서는 보증금 2,903만 원에 중개보수 162만 원, 시설·인테리어비 4,798만 원이 들어갑니다. 합계는 7,863만 원입니다. 계약을 결정하기 전에 낮과 저녁의 유동 인구, 천장의 누수 흔적, 등기부등본과 건축물대장을 살펴볼 수 있습니다.</p>
+        <p>한 매물은 보증금 2,903만 원, 중개보수 162만 원, 시설·인테리어비 4,798만 원이 듭니다. 1억 5천만 원에서 7,863만 원을 쓰면 7,137만 원이 남습니다. 천장에 누수 흔적이 보이면 수리비도 다시 따져야 합니다.</p>
       </article>
       <article>
         <span>02 · 자금 조달과 개업 준비</span>
@@ -1350,7 +1385,7 @@ footer {border-top-color:var(--ink)}
     <ul class="poko-list">
       <li><b>직접 맡은 일</b> — 실제 창업 과정에서 어떤 순서로 결정을 내리는지 조사하고, 매물 선택과 자금 조달, 개업 일정, 영업과 정산의 규칙을 설계했습니다. 같은 자본으로 다른 선택을 해 보며 예상 비용과 실제 게임 장부를 대조했습니다.</li>
       <li><b>Claude와 ChatGPT</b> — 세금·보험·시세 계산과 상태 관리 코드, 화면 시안, 아이콘과 삽화 제작에 활용했습니다.</li>
-      <li><b>Codex와 함께한 검증</b> — 같은 시작 조건으로 결과를 비교하고, 저장과 마감 중에 생기는 오류의 재현 조건을 정리합니다.</li>
+      <li><b>검증</b> — 부가세 정산 오류는 제가 직접 두 조건을 대조하면서 발견했고, 패치 뒤 같은 저장 파일을 불러와 잔액을 재검사했습니다.</li>
     </ul>
   </div>
 
@@ -1359,7 +1394,7 @@ footer {border-top-color:var(--ink)}
       <div style="flex:1 1 560px">
         <h4 style="font-size:13.5px;color:var(--navy)">끝까지 플레이했을 때 무엇이 남을까?</h4>
         <p style="margin:4px 0 0;font-size:12.8px;color:var(--mut);max-width:800px;line-height:1.75">
-          첫 선택이 장부에 어떻게 남는지 볼 수 있어야 다음에는 다르게 판단할 수 있습니다. 그래서 매물 화면에서 선택한 비용을 개업 뒤의 현금 흐름까지 연결했습니다. 최근에는 운영자금 마련 방법 네 가지를 비교하고, 첫해 누적 손익을 확인하기 쉽게 다듬었습니다. 폐업 정산도 함께 개선했습니다.
+          운영자금 마련 방법 네 가지를 비교하고, 첫해 누적 손익과 실제로 쓸 수 있는 돈을 따로 확인하도록 화면을 다듬었습니다. Codex를 활용해 채무 정산과 저장 복구를 검증했습니다.
         </p>
         <p class="note" style="margin:8px 0 0;max-width:800px">개발판에서는 가맹 계약 사례 19개를 대상으로 운영안 적용 여부에 따라 각각 게임 속 60일을 진행해 발주와 월 마감, 저장 후 복구를 확인했습니다. 공개판에서는 하루 마감이 실패하면 시간 진행과 저장을 멈춥니다. <a href="https://github.com/kmt1379-sys/heyari-portfolio/pull/9" target="_blank" rel="noopener">운영자금 비교와 폐업 정산 변경 기록 ↗</a></p>
       </div>
@@ -1377,21 +1412,21 @@ footer {border-top-color:var(--ink)}
     </div>
     <span class="badge gray">실제 회사 업무 · 비식별화</span>
   </div>
-  <p class="lead">도면과 사양서 9종에서 구매 자재 98항목을 추렸습니다. 수량과 규격이 서로 다른 <b>35건을 원문과 대조해 발주 전 확인 목록</b>으로 만들었습니다. 협력사 14곳의 발주·견적서 317건과 사진 61장은 엑셀 원장에 모으고, 단가 근거가 없거나 청구 대상이 다른 행은 별도 시트로 분리했습니다.</p>
-  <p class="note">공개용 화면　<a href="assets/bom_list_masked.png" target="_blank" rel="noopener noreferrer">자재 목록 ↗</a>　·　<a href="assets/order_summary_masked.png" target="_blank" rel="noopener noreferrer">협력사별 통합 원장 ↗</a>　·　<a href="assets/order_app_v3_4_import.png?v=3.4-1" target="_blank" rel="noopener noreferrer">발주정리 3.4 시제품 ↗</a></p>
-  <p class="field-proof"><b>케이블 라벨 428장 작성에 10분이 걸렸습니다.</b> 손글씨 214줄을 옮겨 적는 데 수작업으로 3시간 이상을 예상했습니다. AI로 작성한 뒤 검수 시간을 따로 들여 모든 번호를 원본과 대조했고 동료들도 완성한 라벨을 사용했습니다.</p>
+  <p class="lead">케이블 견적 요청과 발주서를 비교하니 <b>수량 변경 29줄, 제외 8줄, 추가 4줄</b>이 있었습니다. 다른 건은 견적이 34줄, 발주서가 38줄이었지만 물량은 모두 8,717m였습니다. 그래서 항목별 변경 내역과 전체 물량을 따로 대조합니다.</p>
+  <p class="note">공개용 화면　<a href="assets/order_review_masked.png" target="_blank" rel="noopener noreferrer">검수 기록 30·33행 ↗</a>　·　<a href="assets/order_summary_masked.png" target="_blank" rel="noopener noreferrer">협력사별 원장 ↗</a>　·　<a href="assets/bom_list_masked.png" target="_blank" rel="noopener noreferrer">구매 목록 ↗</a>　·　<a href="assets/order_app_v3_4_import.png?v=3.4-1" target="_blank" rel="noopener noreferrer">발주정리 3.4 시제품 ↗</a></p>
+  <p class="field-proof"><b>어떤 금액을 합계에 넣을까?</b> 협력사 14곳의 발주·견적 관련 파일 317개와 사진 61장(2022.10~2026.10)을 엑셀 원장으로 정리했습니다. 단가 근거가 있는 금액만 합산했습니다. 발주서에는 200만 원, 정리 파일에는 190만 원으로 적힌 건은 원본을 다시 확인할 수 있게 별도 시트에 표시했습니다.</p>
 
   <div class="kpis k5">
-    <div class="kpi"><div class="v">317<small>건</small></div><div class="l">비정형 발주·견적서 + 이미지 61장 → 통합 원장 1개</div></div>
+    <div class="kpi"><div class="v">1,312<small>줄</small></div><div class="l">선박 12척의 발주 내역</div></div>
     <div class="kpi"><div class="v">98<small>항목</small></div><div class="l">도면·사양서 9종 대조 → 발주 전기 자재 목록</div></div>
-    <div class="kpi"><div class="v">3,048<small>개</small></div><div class="l">수식 전수 재계산 — 오류 0건</div></div>
+    <div class="kpi"><div class="v">3,048<small>개</small></div><div class="l">엑셀 수식 재계산 · 오류 셀 0개</div></div>
     <div class="kpi"><div class="v">35<small>건</small></div><div class="l">규격·수량 등 발주 전 확인 사항</div></div>
-    <div class="kpi"><div class="v">428<small>장</small></div><div class="l">손글씨 214줄 → 라벨 12시트 자동 작성</div></div>
+    <div class="kpi"><div class="v">428<small>장</small></div><div class="l">라벨 작성 10분 · 검수 별도</div></div>
   </div>
 
   <article class="case" style="margin-bottom:16px">
     <h3>사진 견적 검수와 AI 판독 실험</h3>
-    <p class="field-proof"><b>실무 검산 · 34줄</b>　사진으로 받은 견적 34줄을 직접 옮기고 수량에 단가를 곱해 합계를 대조했습니다. 발주 물량 8,717m도 확인했습니다.</p>
+    <p class="field-proof"><b>실무 검산</b>　사진으로 받은 견적 34줄을 직접 옮겨 수량과 단가를 곱한 뒤 줄별 금액과 합계를 확인했습니다. 이 작업과 별도로, 아래 실험에서는 사진 3장에 담긴 36줄을 사용했습니다.</p>
     <h4>별도 실험 · 사진 3장, 36줄을 두 시각 언어 모델로 읽었습니다</h4>
     <p class="note" style="margin:8px 0 12px">빠른 모델은 한 문서에서 합계가 맞아도 두 줄의 금액이 원본과 달랐습니다. 다른 문서에서는 열 줄이 모두 맞았는데 합계가 달랐습니다. 그래서 행별 금액과 문서 합계를 각각 비교했습니다.</p>
       <div class="tbl-wrap">
@@ -1408,45 +1443,26 @@ footer {border-top-color:var(--ink)}
   </article>
 
   <article class="case">
-    <h3><span class="n">CASE A</span>발주·견적서 317건 → 통합 엑셀 원장 1개 (2026.12)</h3>
-    <div class="tags"><span class="badge">비정형 문서</span><span class="badge">엑셀 자동 생성</span><span class="badge ok">수식 3,048개 오류 0</span><span class="badge warn">수신처·청구·금액·손상 8건</span></div>
-    <div class="ba">
-      <div class="ba-col before">
-        <h4><span class="ba-tag">BEFORE</span> 손으로 하던 방식</h4>
-        <ul>
-          <li>발주서·견적서 <b>317개 파일</b>과 사진 61장이 폴더와 휴대폰에 흩어져 있음 — 4년 치(2022.10~2026.10)</li>
-          <li>협력사 14곳마다 양식이 다르고, 같은 품목을 다른 이름·다른 단위로 적음</li>
-          <li>사람이 파일을 하나씩 열어 엑셀에 옮겨 적음. 다시 정리하려면 <b>며칠</b>이 걸리는 분량</li>
-          <li>합계가 맞는지 확인할 방법이 없어 <b>틀린 금액도 그대로 남음</b></li>
-        </ul>
-      </div>
-      <div class="ba-col after">
-        <h4><span class="ba-tag">AFTER</span> 지금 남은 것</h4>
-        <ul>
-          <li>통합 엑셀 원장 1개 — 프로젝트 · 협력사 · 품목 · 규격 · 수량 · 단가 · 공급가 · 부가세 · 합계</li>
-          <li><b>수식으로 연결</b>해 한 줄만 고쳐도 총액이 다시 계산됨(3,048개)</li>
-          <li><b>확인 필요 시트</b> — 근거가 약한 금액 · 원본 오류 · 누락 서류를 본문과 분리해 따로 모음</li>
-          <li>다음에 파일이 더 와도 같은 규칙으로 이어 붙일 수 있음</li>
-        </ul>
-      </div>
-    </div>
+    <h3><span class="n">CASE A</span>협력사 14곳의 발주와 견적을 한 원장에 모았습니다 (2026.12)</h3>
+    <div class="tags"><span class="badge">과거 자료 2022.10~2026.10</span><span class="badge">발주서 117건</span><span class="badge">업체 견적서 25건</span></div>
+    <p class="field-proof"><b>자료를 분류한 기준</b>　이름이 ‘견적서’인 엑셀 중에 단가가 없는 견적 요청서가 있었습니다. 제가 문서의 발신자와 가격 근거를 확인해 요청서와 업체 견적서를 구분하고, 공급가액과 부가세를 따로 기록했습니다.</p>
 
     <div class="card pad" style="margin-top:14px">
       <div class="spread" style="margin-bottom:8px">
         <div>
           <h4 style="font-size:13.4px;color:var(--navy)">실제 산출물 화면 (공개용 마스킹 사본)</h4>
-          <div class="note">거래처명(A~N사) · 프로젝트명(PJT-01~12) · 선주명 · 금액을 마스킹한 고해상도 사본입니다. 원본 엑셀 구조와 검증 로직은 그대로 유지되었습니다.</div>
+          <div class="note">화면의 거래처와 프로젝트는 가명으로 표시하고 금액은 가렸습니다.</div>
         </div>
         <span class="note">클릭하면 크게 봅니다</span>
       </div>
       <div class="fig-grid">
         <figure class="fig-frame">
           <img class="zoomable" src="assets/order_summary_masked.png" alt="발주·견적 회사별 통합 요약 시트 — 거래처 A사~N사 14곳, PJT-01~12 12척 발주 집계 및 교차 대사 표, 수식 3,048개 전수 검증" loading="lazy">
-          <figcaption><b>1. 통합 요약·집계 시트</b> — 4년 치 317개 파일과 사진 61장에서 추출한 1,312줄을 거래처 14곳(A~N사)과 프로젝트 12건(PJT-01~12)으로 매핑해 집계한 화면입니다. 회사×배 교차 표에서 발주 줄 수와 단가 확인 건수를 한눈에 대조하고, 수식 3,048개가 연결되어 단가·수량 수정 시 전체 총액이 자동 재계산됩니다.</figcaption>
+          <figcaption><b>1. 통합 원장</b>　발주·견적 관련 파일 317개와 사진 61장을 받았습니다. 발주 1,312줄 중 단가를 확인한 230줄을 구분하고 협력사별 합계와 선박별 내역을 대조했습니다.</figcaption>
         </figure>
         <figure class="fig-frame">
           <img class="zoomable" src="assets/order_review_masked.png" alt="확인 필요 시트에 수신처, 청구 대상, 금액 및 누락 서류 등 검토 후보 34건을 유형별로 나눈 화면" loading="lazy">
-          <figcaption><b>2. 확인 필요 시트</b>　규칙에 따라 다시 확인할 후보 34건을 모았습니다. 원본과 대조한 뒤 수신처 오기재 3건, 청구 대상 불일치 2건, 금액 불일치 1건과 손상 파일 2건을 확인했습니다. 파일명과 내용이 다른 건, 서류가 누락된 건도 따로 기록했습니다.</figcaption>
+          <figcaption><b>2. 확인 필요 시트</b>　수신처 오기재 3건, 청구 대상 불일치 2건, 금액 불일치 1건을 원본과 대조했습니다. 30행에는 케이블 수량 변경, 33행에는 견적과 발주 물량을 맞춰 본 기록이 있습니다.</figcaption>
         </figure>
       </div>
     </div>
@@ -1455,71 +1471,53 @@ footer {border-top-color:var(--ink)}
       <div class="spread" style="margin-bottom:8px">
         <div>
           <h4 style="font-size:13.4px;color:var(--navy)">반복 업무를 위한 데스크톱 시제품 · <b>발주정리 3.4</b></h4>
-          <div class="note">파일을 끌어다 놓고 AI에 정리할 기준을 적을 수 있도록 만들었습니다. 3.3에서 작업을 주제별로 저장해 이어서 정리하는 기능을 넣고, 3.4에서 다른 PC로 내보내고 가져오는 기능을 추가했습니다.</div>
+          <div class="note">위 원장을 만든 뒤 같은 업무를 반복할 수 있도록 별도로 개발한 시제품입니다. 실제 업무에 사용한 결과물은 엑셀 원장입니다.</div>
         </div>
         <span class="note">클릭하면 크게 봅니다</span>
       </div>
       <div class="fig-grid" style="align-items:start">
         <figure class="fig-frame">
-          <img class="zoomable" src="assets/order_app_v3_3.png?v=3.4-1" alt="발주정리 3.3 화면 — 상단 주제 선택 '새 정리 · 빈 것'과 '저장하고 새로 시작'·'더 보기', AI에게 시킬 말과 칸 이름 입력 칸, 파일을 끌어다 놓는 영역과 파일 고르기 버튼, 「12월 거래처」(으)로 저장해 두었습니다 안내, 남은 파일 0·줄 0·칸 0·확인필요 0 요약과 정리 엑셀 열기·결과 폴더 버튼, ZGX의 AI 연결(주소·비밀번호 입력 칸과 연결 버튼, 접속 주소는 공개용으로 가림)과 '이 PC에 비밀번호 기억' 체크" loading="lazy">
-          <figcaption><b>3. 발주정리 3.3 — 주제별 저장 · 이어서 정리</b> — 위에서부터 지금 정리 중인 주제(<i>새 정리 · 빈 것</i>)와 <b>[저장하고 새로 시작]</b> · <b>[더 보기]</b>, AI에게 시킬 말과 칸 이름, 파일을 끌어다 놓는 영역, 남은 파일 · 줄 · 칸 · 확인필요 요약과 <b>[정리 엑셀 열기]</b> · <b>[결과 폴더]</b>, ZGX의 AI 연결 순서로 놓여 있습니다. 가운데 초록 안내는 「12월 거래처」(으)로 저장해 두었다는 표시로, 위 목록에서 그 주제를 고르면 언제든 이어서 정리할 수 있다는 뜻입니다. 3.0에서 주소 · 아이디 · 비밀번호를 넣던 ZGX 연결은 3.3에서 터널 주소와 비밀번호만 넣는 방식으로 바뀌었습니다. 주소 칸의 접속 주소는 공개용 사본이라 가려 두었습니다.</figcaption>
+          <img class="zoomable" src="assets/order_app_v3_3.png?v=3.4-1" alt="발주정리 3.3에서 12월 거래처 주제를 저장한 화면" loading="lazy">
+          <figcaption><b>3. 작업 이어서 하기</b>　거래처별로 작업을 저장하고 다음 자료가 오면 같은 주제에 추가합니다. 사용자가 이미 고친 값은 유지합니다.</figcaption>
         </figure>
         <figure class="fig-frame">
-          <img class="zoomable" src="assets/order_app_v3_4_import.png?v=3.4-1" alt="발주정리 3.4 가져오기 확인 창 — 이 PC에도 같은 이름의 주제 「12월 거래처」가 있다는 안내, 가져온 것 파일 2개·5줄(내보낸 때 2026-12-15 23:19)과 이 PC의 것 파일 4개·6줄 비교, 선택지 '가져온 것으로 바꾸기 — 이 PC의 것은 「12월 거래처 (예전 12-15) 2」로 남김'·'따로 가져오기 — 「12월 거래처 (가져옴)」'·'가져오지 않기'" loading="lazy">
-          <figcaption><b>4. 발주정리 3.4 — 다른 PC에서 가져올 때 중복 주제 처리</b> — 다른 PC에서 내보낸 <i>.zip</i> 파일을 창에 끌어다 놓았을 때, 같은 이름의 주제가 이미 있으면 이 확인 창이 뜹니다. 가져온 쪽은 파일 2개 · 5줄(내보낸 때 2026-12-15 23:19), 이 PC 쪽은 파일 4개 · 6줄이라 어느 쪽을 남길지 사람이 고르게 했습니다. <b>가져온 것으로 바꾸기</b>는 지금 쓰던 것을 「12월 거래처 (예전 12-15) 2」로 남겨 두고 가져온 것으로 갈아 끼우며, <b>따로 가져오기</b>는 「12월 거래처 (가져옴)」라는 별도 주제로 옆에 둡니다. <b>가져오지 않기</b>를 고르면 이 PC의 정리는 그대로 남습니다.</figcaption>
+          <img class="zoomable" src="assets/order_app_v3_4_import.png?v=3.4-1" alt="같은 이름의 작업을 불러올 때 파일 수와 줄 수를 비교하는 창" loading="lazy">
+          <figcaption><b>4. 같은 이름의 작업 가져오기</b>　가져올 자료는 파일 2개·5줄, 기존 자료는 4개·6줄입니다. 두 작업을 비교한 뒤 기존본을 보관하고 교체하거나, 별도로 저장하거나, 취소할 수 있습니다.</figcaption>
         </figure>
       </div>
     </div>
 
-    <div class="split2" style="margin-top:14px">
-      <div class="card pad">
-        <h4>화면에서 할 수 있는 것</h4>
-        <ul class="poko-list">
-          <li><b>AI에게 시킬 말 · 칸 이름</b> — 뽑아낼 칸 이름과 시킬 말을 우리말로 직접 적습니다. 칸 이름을 비워 두면 문서의 표를 그대로 옮깁니다.</li>
-          <li><b>파일을 끌어다 놓기만</b> — 엑셀 · CSV · PDF · 사진 · 한글 · 워드 · 글 파일을 여러 개, 폴더째 넣을 수 있습니다(파일 고르기 버튼도 있음).</li>
-          <li><b>주제별 저장 · 이어서 정리 (3.3)</b> — <b>[저장하고 새로 시작]</b>을 누르면 지금 정리를 이름 붙여 엑셀과 함께 보관하고 빈 새 정리를 엽니다. 위 목록에서 「12월 거래처 · 6줄」처럼 주제 이름과 줄 수를 보고 지난 정리를 다시 골라 뒤에 이어 붙일 수 있습니다.</li>
-          <li><b>다른 PC로 내보내기 · 가져오기 (3.4)</b> — <b>[더 보기] → [이 주제 내보내기]</b>로 정리 엑셀(손으로 고친 부분까지) · 원본 · 대기 파일 · 지시문을 <i>.zip</i> 하나로 묶습니다. 그 파일을 다른 PC의 이 창에 끌어다 놓으면 그 자리에서 이어서 작업합니다. 같은 이름의 주제가 이미 있으면 바꾸기(이 PC의 것은 날짜를 붙여 보관) · 따로 가져오기 · 가져오지 않기 중에 고릅니다.</li>
-          <li><b>손본 결과는 그대로</b> — 이미 정리해 둔 결과는 두고, 바꾼 칸 설정은 그다음에 넣는 파일부터 적용되게 해 사람이 고친 부분을 덮어쓰지 않습니다.</li>
-        </ul>
-      </div>
-      <div class="card pad">
-        <h4>개인 AI 서버(ZGX)에 붙여서 처리</h4>
-        <ul class="poko-list">
-          <li><b>로컬 LLM 연결 (Ollama · gpt-oss:120b)</b> — ZGX 서버에 상시 구동 중인 120B급 로컬 AI(<i>Ollama</i> <code>gpt-oss:120b</code>)가 문서 분류·표 추출·정규화를 처리합니다.</li>
-          <li><b>외부에서도 보안 터널 + 비밀번호로 연결</b> — ZGX에서 <i>zgx_gate.py</i>를 켜면 나오는 HTTPS 보안 터널 주소와 비밀번호만 넣으면 회사나 외부 PC에서도 제 개인 AI 서버의 <code>gpt-oss:120b</code>를 그대로 끌어다 쓸 수 있습니다(아이디 없이 주소 + 비밀번호 방식).</li>
-          <li><b>비밀번호는 이 PC에만 · 내보내기 때는 빼고</b> — '이 PC에 비밀번호 기억'을 켜면 윈도우 계정 잠금(DPAPI)으로 이 계정에서만 풀리는 형태로 보관합니다. 다른 PC로 주제를 내보낼 때도 비밀번호와 AI 연결 설정은 <i>.zip</i>에 넣지 않습니다.</li>
-          <li><b>여러 형식을 읽음 · 서류 비반출</b> — 연결하면 PDF · 사진 · 한글 · 워드까지 읽고(연결 전에는 엑셀 · CSV만 먼저 받음), 회사 문서가 외부 상용 AI 서비스로 나가지 않고 개인 서버 안에서만 처리됩니다.</li>
-        </ul>
-      </div>
+    <div class="card pad" style="margin-top:14px">
+      <h4>초기 Python판 검증 · Windows 10에서 8가지 시험 통과</h4>
+      <p class="field-proof"><b>합계가 맞아도 품목별 금액이 틀릴 수 있습니다.</b> 합성 견적의 한 줄에 500원을 더하고 다른 줄에서 500원을 뺐습니다. 총액은 8,000원으로 같았지만 두 줄 모두 불일치로 표시됐습니다. 반대로 각 줄의 계산이 맞아도 합계 8,000원과 공급가액 9,000원이 다르면 불일치로 표시됐습니다.</p>
+      <ul class="poko-list">
+        <li><b>문서 읽기 2건</b>　엑셀 3행에서 수량과 단위를 분리하고 표지와 비고에 적힌 서로 다른 청구 대상을 추출했습니다.</li>
+        <li><b>처리 내역 3건</b>　저장 후 복구, 이름만 바꾼 중복 파일의 재등록 방지, 손상 파일을 만나도 기존 자료가 유지되는지 확인했습니다.</li>
+        <li><b>금액 대조 3건</b>　위 두 오류와 함께 8,800원에서 세액 800원을 뺀 값이 공급가액 8,000원과 일치하는 경우도 확인했습니다.</li>
+      </ul>
+      <p class="note" style="margin:10px 0 0">2026.12.24 · Python 3.12.14 · 합성 데이터로 엑셀 처리·검산 함수를 시험했습니다. AI 호출, 완성 원장 생성, 3.4 화면 실행과 PC 간 전송은 이번 시험 범위에서 제외했습니다. <a href="assets/windows_checks.json" target="_blank" rel="noopener noreferrer">시험별 입력과 결과 보기 (JSON) ↗</a></p>
     </div>
 
-    <p class="note" style="margin:10px 0 0">정확히 말하면 지금 단계는 <b>윈도우 실전 구동 전</b>입니다. 주제 저장 · 이어 쓰기, PC 간 내보내기 · 가져오기, 깨진 zip이나 경로를 벗어난 파일을 거절하는 방어까지 클로드 환경에서 자동 테스트로 확인했지만, 실제 윈도우 PC에서는 아직 눌러 보지 않았습니다. 위 317건 정리는 이 화면이 아니라 엑셀 원장 작업으로 끝냈고, 이 3.4 프로그램은 그 일을 반복 업무로 돌리기 위해 확장 제작한 전용 툴(프로토타입)입니다. 회사에 배포해 운용 중인 실적이 아닙니다.</p>
-
     <div class="split2" style="margin-top:14px">
       <div class="card pad">
-        <h4>AI에게 시킨 일</h4>
+        <h4>원장 작성에 AI를 활용한 부분</h4>
         <ul class="poko-list">
-          <li>파일 종류 판별 — 발주서 · 견적서 · 견적요청서 · 사진을 구분</li>
-          <li>표 구조 추출 — 머리글과 줄에서 품목 · 규격 · 수량 · 단가 · 금액 뽑기</li>
-          <li>프로젝트 · 협력사 이름을 기존 표기와 맞춰 매핑</li>
-          <li>품목명 · 단위 정규화, 수식 생성, 이상 후보 표시</li>
+          <li>파일의 표에서 품목·규격·수량·단가·금액 추출</li>
+          <li>거래처명과 품목 표기 통일, 확인할 행 표시</li>
         </ul>
       </div>
       <div class="card pad">
-        <h4>제가 정하고 검증한 일</h4>
+        <h4>제가 결정하고 검증한 부분</h4>
         <ul class="poko-list">
-          <li>회계 기준 — 공급가와 부가세를 섞지 않고 따로 두게 함</li>
-          <li>단가 근거가 없는 항목은 임의로 채우지 않고 '확인 필요'로 분리하게 지시</li>
-          <li>사진으로만 온 견적 34줄을 직접 옮겨 수량×단가·합계 대조</li>
-          <li>표본을 원본 파일과 다시 대조해 오류 목록 확정</li>
+          <li>정정 발주서는 최종본만 반영하고 중복 파일은 제외</li>
+          <li>가격 출처와 청구 선박을 대조하고 누락 서류 목록 작성</li>
         </ul>
       </div>
     </div>
 
     <div class="card pad">
       <div class="spread" style="margin-bottom:8px">
-        <h4 style="font-size:13.4px;color:var(--navy)">결과를 믿은 기준 — 검증 6개</h4>
-        <span class="note">AI가 만든 표를 그대로 쓰지 않고, 숫자가 서로 맞는지 먼저 확인했습니다</span>
+        <h4 style="font-size:13.4px;color:var(--navy)">문서 검수 결과</h4>
       </div>
       <div class="tbl-wrap">
         <table>
@@ -1527,7 +1525,7 @@ footer {border-top-color:var(--ink)}
           <tbody>
             <tr><td><b>수식</b></td><td>원장의 수식 3,048개를 전부 다시 계산해 오류 셀 확인</td><td><span class="badge ok">오류 0건</span></td></tr>
             <tr><td><b>문서 합계</b></td><td>거래처 견적서에 적힌 합계와 줄별 합계를 하나씩 비교</td><td><span class="badge ok">차이 0건</span></td></tr>
-            <tr><td><b>사진 견적</b></td><td>사진으로만 온 견적 34줄을 직접 옮겨 수량×단가·합계를 대조하고, 발주 물량 8,717m와 비교</td><td><span class="badge ok">단가·물량 일치</span></td></tr>
+            <tr><td><b>사진 견적</b></td><td>견적 34줄과 발주서 38줄의 물량 합산</td><td><span class="badge ok">각 8,717m</span></td></tr>
             <tr><td><b>원본 서류</b></td><td>수신처 · 청구 대상 · 금액을 원본과 대조</td><td><span class="badge warn">수신처 3 · 청구 2 · 금액 1</span></td></tr>
             <tr><td><b>파일 상태</b></td><td>열리지 않는 파일과 있어야 할 서류를 확인</td><td><span class="badge warn">손상 2 · 누락 4</span></td></tr>
             <tr><td><b>근거 없는 금액</b></td><td>단가 근거가 없는 항목은 추정값으로 채우지 않고 별도 표시</td><td><span class="badge">본문과 분리</span></td></tr>
@@ -1536,25 +1534,12 @@ footer {border-top-color:var(--ink)}
       </div>
     </div>
 
-    <div class="card pad" style="margin-top:14px">
-      <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">원본 서류에서 찾아낸 것 — 파일이 있어도 내용이 틀린 경우</h4>
-      <ul class="poko-list">
-        <li><b>수신처 오기재 3건</b> — A사 앞으로 보내야 할 견적요청서의 수신이 B사로, 다른 두 건은 다른 회사명으로 적혀 있었습니다.</li>
-        <li><b>청구 대상 불일치 2건</b> — 발주서 표지의 선박명과 '○○호로 청구' 문구가 서로 다른 배를 가리켰습니다.</li>
-        <li><b>금액 불일치 1건</b> — 같은 건이 발주서에는 200만 원, 정리 파일에는 190만 원으로 적혀 있었습니다(약 5% 차이).</li>
-        <li><b>손상 파일 2건</b> — 668바이트짜리 빈 파일. 같은 이름의 정상 파일로 대체하고 목록에 남겼습니다.</li>
-        <li><b>파일명과 내용 불일치 1건</b> — 파일명은 A 프로젝트인데 안의 견적은 다른 배 것이었습니다.</li>
-        <li><b>누락 서류 4건</b> — 있어야 하는 발주서·견적서가 없는 건을 목록으로 만들어 요청했습니다.</li>
-      </ul>
-      <p class="note" style="margin:9px 0 0">제가 먼저 대조할 기준을 정하고, 그 규칙에 따라 표시한 후보를 원본과 대조해 확인했습니다.</p>
-    </div>
   </article>
 
   <hr class="sep">
 
   <div class="sec-head">
-    <div><h2 style="font-size:15.5px">회사 서류라면 같은 방식으로 합니다 — 5단계</h2></div>
-    <span class="note">도메인만 바뀌고 절차는 같습니다</span>
+    <div><h2 style="font-size:15.5px">엑셀 원장을 만든 과정</h2></div>
   </div>
   <div class="pipe">
     <div class="p"><div class="n">STEP 1</div><div class="t">수집 · 판별</div><div class="s">엑셀·PDF·한글·사진까지 모아 무엇이 어떤 문서인지 분류</div></div>
@@ -1564,53 +1549,16 @@ footer {border-top-color:var(--ink)}
     <div class="p"><div class="n">STEP 5</div><div class="t">예외 리포트</div><div class="s">근거 약한 값·오류·누락을 본문과 분리해 목록으로</div></div>
   </div>
 
-  <div class="card pad" style="margin-top:14px">
-    <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">같은 방식이 바로 붙는 업무</h4>
-    <div class="tbl-wrap">
-      <table class="use-tbl">
-        <thead><tr><th>업무</th><th>지금 하는 방식</th><th>자동화하면</th></tr></thead>
-        <tbody>
-          <tr><td>거래명세서·세금계산서 월별 정리</td><td>파일을 열어 엑셀에 옮겨 적기</td><td>원장 자동 생성 + 합계 검증</td></tr>
-          <tr><td>견적 비교 · 업체 선정</td><td>엑셀 복사·붙여넣기로 만든 비교표</td><td>같은 품목 기준 비교표 + 누락 업체 표시</td></tr>
-          <tr><td>발주 잔량 · 미수금 대사</td><td>두 파일을 눈으로 맞춰 보기</td><td>수량·금액 차이 목록 자동 생성</td></tr>
-          <tr><td>물류 송장 · 배송 확인</td><td>택배사별로 하나씩 조회</td><td>상태 표 + 이상 건만 알림</td></tr>
-          <tr><td>설비 · 자재 이력 대장</td><td>종이·사진으로 남긴 기록</td><td>검색되는 표 + 이력 누락 확인</td></tr>
-          <tr><td>사내 보고 취합</td><td>메일로 받아 다시 정리</td><td>양식 통일 + 빠진 항목 확인</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
   <article class="case" style="margin-top:16px">
     <h3><span class="n">CASE B</span>손글씨 케이블 일람 7쪽 → 라벨 428장 (2026.11)</h3>
     <p class="field-proof"><b>수작업으로 3시간 이상 걸릴 것으로 예상한 라벨 작성을 AI로 10분 만에 마쳤습니다.</b> 작성 시간과 별도로, 인쇄 전에 손글씨 214줄을 양쪽 끝에 붙일 라벨 428장과 일일이 대조했습니다. AI가 빠졌다고 요약한 줄도 원본에서 확인해 불필요한 수정을 막았습니다. 동료들도 완성한 라벨을 사용했습니다.</p>
     <div class="tags"><span class="badge">손글씨 판독</span><span class="badge">라벨 서식 자동 작성</span><span class="badge ok">214줄 1:1 대조 누락 0</span></div>
-    <div class="ba">
-      <div class="ba-col before">
-        <h4><span class="ba-tag">BEFORE</span> 손으로 하던 방식</h4>
-        <ul>
-          <li>선박 케이블 목록을 손글씨로 적은 종이 7쪽(214줄) — 케이블번호 · 규격 · FROM · TO · 미터 · 구분</li>
-          <li>케이블마다 라벨을 한 장씩 열어 글자를 찍고 인쇄</li>
-          <li>손으로 옮겨 적는 과정에서 번호·미터가 틀어지고, 빠진 줄은 인쇄한 뒤에야 발견</li>
-        </ul>
-      </div>
-      <div class="ba-col after">
-        <h4><span class="ba-tag">AFTER</span> 지금 남은 것</h4>
-        <ul>
-          <li>현장에서 쓰던 라벨 파일 형식 그대로 <b>12시트 428장</b>(케이블당 2장) 자동 작성</li>
-          <li>기존 시험 라벨 8칸(16장)의 글자체·글상자 위치를 그대로 유지</li>
-          <li>종이에 없던 예전 라벨 96장은 지워, 인쇄하면 바로 붙일 수 있는 상태</li>
-          <li>철자 6종 정정, 종이 그대로 둔 의심 구간 3곳은 표시</li>
-        </ul>
-      </div>
-    </div>
     <div class="card pad">
       <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">결과를 믿은 기준</h4>
       <ul class="poko-list">
-        <li><b>214줄 1:1 대조</b> — 손글씨 원본의 줄과 라벨을 하나씩 맞춰 <b>누락 0 · 미터·구분 불일치 0</b></li>
-        <li><b>흐린 사진 재검토</b> — 판독이 어려운 7장을 다시 받아 재검토해도 오류 0</li>
-        <li><b>AI 요약 오류 적발</b> — AI가 '특정 줄 뒤가 비어 있다'고 잘못 요약한 것을 사진과 파일로 대조해 잡아냈습니다. 데이터는 처음부터 종이 그대로였고, 요약을 믿었으면 라벨을 잘못 고쳤을 부분입니다.</li>
-        <li><b>철자</b> — BILGH→BILGE 등 6종을 고쳤고, 종이 표기를 그대로 둔 3곳은 임의로 바꾸지 않고 표시만 했습니다.</li>
+        <li>원본 214줄을 케이블 양끝에 한 장씩 배치했습니다. 번호·길이·구분을 대조해 누락이 없음을 확인했습니다.</li>
+                <li>AI가 누락으로 보고한 번호는 출력 파일에 있었고 요약에서만 빠졌습니다. 원문과 출력 파일을 확인한 뒤 라벨은 그대로 두었습니다.</li>
+                <li>BILGH를 BILGE로 고치는 등 철자 6종을 바로잡았습니다. 글자가 흐린 세 곳은 원문을 남기고 표시했습니다.</li>
       </ul>
     </div>
 
@@ -1625,19 +1573,19 @@ footer {border-top-color:var(--ink)}
       <div class="fig-grid">
         <figure class="fig-frame">
           <img class="zoomable" src="assets/cable_handwritten_1.jpg" alt="손글씨 선박 케이블 일람 NO.1 원본 — 케이블번호·규격·FROM·TO·미터·구분 6개 열이 손으로 적힌 종이" loading="lazy">
-          <figcaption><b>1. 손글씨 일람 NO. 1</b> — 케이블번호 · 규격(D-1.5 등) · FROM · TO · 미터 · 구분 6개 열이 한 줄씩 손으로 적혀 있습니다. 이 한 줄이 케이블 한 가닥이고, 라벨 2장(양끝)으로 나뉩니다. 칸 구분선과 줄 높이가 들쭉날쭉해 글자만으로는 열을 특정하기 어려운 부분이 있어, 줄 단위로 사진과 라벨을 하나씩 맞춰 확인했습니다.</figcaption>
+          <figcaption><b>1. 케이블 한 가닥에 라벨 두 장</b>　번호·규격·출발점·도착점·길이·구분을 한 줄씩 대조했습니다.</figcaption>
         </figure>
         <figure class="fig-frame">
           <img class="zoomable" src="assets/cable_handwritten_2.jpg" alt="손글씨 선박 케이블 일람 NO.2 원본 — BILGH HOLD TANK, GROUP BELL WARING 4/T 등 현장 표기가 섞인 쪽" loading="lazy">
-          <figcaption><b>2. 손글씨 일람 NO. 2</b> — 두 번째 쪽에는 현장 표기가 그대로 섞여 있습니다. <i>BILGH HOLD TANK</i>(→ BILGE), <i>WARING 4/T</i>(→ WARNING)처럼 철자 정정 6종 가운데 여럿이 이 쪽에서 나왔고, 종이 표기를 그대로 둔 3곳도 함께 표시해 두었습니다.</figcaption>
+          <figcaption><b>2. 철자 검수</b>　BILGH HOLD TANK와 WARING 4/T의 표기를 점검했습니다.</figcaption>
         </figure>
         <figure class="fig-frame">
           <img class="zoomable" src="assets/cable_handwritten_3.jpg" alt="손글씨 선박 케이블 일람 NO.3 원본 — 전원·경보 계통 케이블이 이어지는 마지막 쪽" loading="lazy">
-          <figcaption><b>3. 손글씨 일람 NO. 3</b> — 전원·경보 계통(MIE POWER BOX, TANK ALARM 등)이 이어지는 쪽입니다. 규격 칸은 위 줄과 같은 규격일 때 <i>〃</i>로만 적혀 있어, 위 줄의 규격을 그대로 물려받도록 판독 규칙을 정했습니다.</figcaption>
+          <figcaption><b>3. 반복 표기</b>　규격이 ‘〃’로 적힌 칸은 바로 위 줄의 규격을 따르도록 했습니다.</figcaption>
         </figure>
         <figure class="fig-frame">
           <img class="zoomable" src="assets/cable_formtec_3621.jpg" alt="인쇄에 쓴 라벨지 Formtec 3621 실물 — LS 3621, 36칸형, 95×14mm, 3,600라벨 적색 표지" loading="lazy">
-          <figcaption><b>4. 인쇄에 쓴 라벨지 — Formtec 3621</b> — LS 3621 · 36칸형 · 95×14mm · 3,600라벨 규격입니다. 36칸 × 12시트 = 432칸이므로 428장이 12시트에 들어갑니다(4칸 여유). 손글씨 214줄 × 2장 = 428장과도 맞아떨어집니다.</figcaption>
+          <figcaption><b>4. 라벨 용지</b>　Formtec 3621 한 시트에 36칸씩, 12시트 432칸 중 428칸을 사용했습니다.</figcaption>
         </figure>
       </div>
     </div>
@@ -1645,32 +1593,12 @@ footer {border-top-color:var(--ink)}
 
   <article class="case" style="margin-top:16px">
     <h3><span class="n">CASE C</span>도면·사양서 9종 대조 → 전기 구매 자재 98항목 산출 (2026.11)</h3>
-    <div class="tags"><span class="badge">도면·사양서 대조</span><span class="badge">발주 품목 산출</span><span class="badge ok">98항목 분류</span><span class="badge warn">발주 전 확인 35건</span></div>
-    <div class="ba">
-      <div class="ba-col before">
-        <h4><span class="ba-tag">BEFORE</span> 손으로 하던 방식</h4>
-        <ul>
-          <li>계통도 6종(E-501~506)과 건조사양서·일반배치도(GA)·소화구명배치도까지 <b>9종 문서를 번갈아 펼쳐 놓고</b> 발주할 품목과 수량을 사람이 셈</li>
-          <li>사양서 문장과 도면 표가 다르게 적힌 항목은 어느 쪽이 기준인지 문서마다 다시 확인</li>
-          <li>조명·스위치처럼 회로별로 흩어진 수량은 도면을 한 장씩 넘기며 더해야 함</li>
-          <li>한 줄만 놓치면 잘못 발주하거나 같은 자재를 두 번 발주 — 발주 뒤에 발견하면 취소·반품</li>
-        </ul>
-      </div>
-      <div class="ba-col after">
-        <h4><span class="ba-tag">AFTER</span> 지금 남은 것</h4>
-        <ul>
-          <li><b>총 98항목</b> 구매 목록을 회로·차단기 부록까지 <b>12쪽</b> 분량으로 자동 산출 (PDF·엑셀)</li>
-          <li>직구매 · 판넬 제작 · 항해·통신 · 확인 후 발주로 구분. 총 품목 수는 자재 목록 본문 A~H의 항목을 합산했습니다.</li>
-          <li>사양서·도면 간 <b>불일치 35건</b>을 ‘발주 전 확인’ 목록으로 분리 — 항해등 구성, 탐조등 형식, 레이더 2대, 수동발신기·연기감지기 수량 등</li>
-          <li>수량이 확정되지 않은 항목은 숫자를 채우지 않고 <b>‘—’</b>로 두고, 미정 사유(케이블 경로 산출 후 · 선주 협의)를 함께 적음</li>
-        </ul>
-      </div>
-    </div>
-
+    <p class="field-proof">사양서와 승인도에서 연기감지기 수량이 6개와 7개로 달랐습니다. 승인도 개정본을 우선하고, 선주와 협의가 필요한 항목은 따로 분리했습니다. 수량이 미정인 곳은 ‘—’로 표시하고 사유를 기록했습니다.</p>
+    <p class="note" style="margin:10px 0 14px"><b>표 읽는 법</b>　구매 목록의 총 <b>98항목</b>은 본문 A~H 8개 구분을 합한 수입니다. ‘확인 후 발주’ <b>26항목</b>은 형식이나 공급 주체 등을 검토할 자재이고, <b>35건</b>은 사양서와 도면 사이에서 발견한 차이입니다. 위쪽 네 칸을 더한 101에는 항목 수와 시스템 수가 섞여 있어 총 품목 수로 쓰지 않았습니다.</p>
     <div class="fig-grid doc">
       <figure class="fig-frame">
         <img class="zoomable" src="assets/bom_list_masked.png" alt="PJT-01호 전기 구매 자재 목록 1쪽 — 총 98항목 요약, 발주 주체별 구분, 사양서·도면 차이 35건, 선박 제원·발전기 사양 표 (공개용 마스킹 사본)" loading="lazy">
-        <figcaption><b>1쪽 요약 — 실제 산출물 (공개용 마스킹 사본)</b> — 선박명(PJT-01호) · 선주사 · 조선소 · 회사명을 가린 사본입니다. 총 98항목과 발주 주체별 구분, 사양서·도면 차이 35건, 선박 제원·발전기 사양이 한 장에 정리됩니다.</figcaption>
+        <figcaption><b>구매 목록 1쪽</b>　총 98항목과 사양서·도면 차이 35건을 요약한 공개용 사본입니다.</figcaption>
       </figure>
       <div class="card pad">
         <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">98항목은 이렇게 갈립니다</h4>
@@ -1709,30 +1637,14 @@ footer {border-top-color:var(--ink)}
       </div>
     </div>
 
-    <div class="card pad">
-      <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">결과를 믿은 기준</h4>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>검증</th><th>방법</th><th>결과</th></tr></thead>
-          <tbody>
-            <tr><td><b>합계</b></td><td>구분별 항목 수(A~H)를 더해 총 품목 수와 맞춤</td><td><span class="badge ok">14+30+12+7+4+19+5+7 = 98</span></td></tr>
-            <tr><td><b>문서 커버리지</b></td><td>검토 대상 9종(계통도 6 · 건조사양서 · GA · 소화구명배치도)이 모두 목록에 반영됐는지 확인</td><td><span class="badge ok">9종 반영</span></td></tr>
-            <tr><td><b>차이 목록</b></td><td>사양서·도면 불일치 후보를 원문과 1:1 대조해 확정</td><td><span class="badge warn">35건 분리</span></td></tr>
-            <tr><td><b>미정 수량</b></td><td>확정되지 않은 수량은 숫자로 채우지 않고 사유(케이블 경로·선주 협의)와 함께 표기</td><td><span class="badge">미정 표기 유지</span></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="note" style="margin:9px 0 0">도면과 사양서에 적힌 수량과 규격이 달라 발주 전에 다시 확인할 항목을 35건으로 정리했습니다.</p>
-      <p class="note" style="margin:6px 0 0">※ 발주 주체별 4개 숫자(48 · 8 · 19 · 26)는 원본 요약표에 적힌 그대로입니다. 항목 수와 시스템 수가 섞여 있어 단순 합(101)이 총 98항목과 맞지 않으므로, 목록 본문은 A~H 8개 구분의 합(98)을 기준으로 삼았습니다.</p>
-    </div>
   </article>
 
   <div class="card pad" style="margin-top:4px;border-left:3px solid var(--navy)">
     <div class="spread">
       <div style="flex:1 1 620px">
-        <h4 style="font-size:13.4px;color:var(--navy)">이 일에서 가져간 것</h4>
+        <h4 style="font-size:13.4px;color:var(--navy)">같은 원칙을 API 응답에도 적용했습니다</h4>
         <p style="margin:4px 0 0;font-size:12.8px;color:var(--mut);line-height:1.75;max-width:820px">
-          AI로 읽은 문서는 수량과 금액을 다시 계산하고 원본과 대조합니다. HeyARI에서도 이 방식으로 매시간 장부를 맞춰 보고, 백테스트에서 거래 시점이 하루씩 어긋나는 문제를 찾아냈습니다. <a href="#tab-3" data-goto="3">문제 해결 사례 보기 →</a>
+          단가를 확인하지 못한 행에는 추정값을 넣지 않았습니다. HeyARI에서도 잔고 조회가 실패한 경우와 실제 잔고가 0인 경우를 구분했습니다. <a href="#tab-3" data-goto="3">오류 재현 과정 보기 →</a>
         </p>
       </div>
       <span class="badge ok">검증 우선</span>
