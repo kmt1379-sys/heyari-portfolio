@@ -2709,14 +2709,38 @@ function phoneJump(target, focus = target) {
   }
   target.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
+// 세로 화면에서는 탭 목록과 도움말·저장·백업·처음 화면으로 단추를 아래 띠의 단추로 여닫는 창에 둔다.
+function tabMenu(on) {
+  const B = document.body;
+  if (on && !matchMedia('(max-width:700px) and (orientation:portrait)').matches) on = false;
+  if (B.classList.contains('tab-menu') === on) return;
+  B.classList.toggle('tab-menu', on);
+  let shade = document.getElementById('tabShade');
+  if (on && !shade) { shade = document.createElement('div'); shade.id = 'tabShade'; B.appendChild(shade); }
+  const k = document.getElementById('vitTabs'); if (k) k.setAttribute('aria-expanded', String(on));
+  if (on) { const t = $('tabs').querySelector('[aria-selected=true]'); if (t) t.focus({ preventScroll: true }); }
+}
+document.addEventListener('click', ev => { if (document.body.classList.contains('tab-menu') && !(ev.target.closest && ev.target.closest('#vitTabs'))) tabMenu(false); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') tabMenu(false); });
 $('tabs').onclick = ev => {
   const b = ev.target.closest('[data-t]'); if (!b) return;
-  if (b.dataset.t === 'home') { setView('home'); phoneJump($('phaseBar')); return; }
+  if (b.dataset.t === 'home') { setView('home'); phoneJump(document.querySelector('.store-scene-panel')); return; }
   setView('tab'); tab = b.dataset.t;
   $('tabs').querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-selected', x === b));
   renderPanel();
   phoneJump(document.querySelector('.management-panel'), document.querySelector('.management-panel .panel-heading'));
 };
+// 세로 화면의 긴 탭: 구역 제목을 본문 위에 모아 두고, 누르면 그 구역으로 옮긴다. 제목이 셋 이상일 때만 보인다.
+(() => {
+  const P = $('panel'); if (!P || !P.parentNode || typeof MutationObserver !== 'function') return;
+  const nav = document.createElement('nav'); nav.id = 'panelIdx'; nav.hidden = true; P.parentNode.insertBefore(nav, P);
+  const name = h => [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+  const titles = () => [...P.querySelectorAll('.section-title')].filter(name);
+  let key = '';
+  const build = () => { const T = titles().map(name), k = T.join('|'); if (k === key) return; key = k; nav.hidden = T.length < 3; nav.innerHTML = T.length < 3 ? '' : T.map((t, i) => `<button type="button" data-sec="${i}">${esc(t)}</button>`).join(''); };
+  nav.onclick = ev => { const b = ev.target.closest('[data-sec]'), h = b && titles()[+b.dataset.sec]; if (!h) return; h.tabIndex = -1; h.focus({ preventScroll: true }); h.scrollIntoView({ block: 'start', behavior: 'instant' }); };
+  new MutationObserver(build).observe(P, { childList: true }); build();
+})();
 const SPEEDS = [0, 1500, 400, 30];
 let lastRunSpeed = 1;
 function setSpeed(s) {
@@ -7603,12 +7627,22 @@ function vitHud() { let el = document.getElementById('vitHud'); const on = !!(S 
   if (!on) { if (el) el.hidden = true; document.body.classList.remove('vit-on'); const p = document.getElementById('vitPop'); if (p) p.hidden = true; return; }
   if (!el) { el = document.createElement('div'); el.id = 'vitHud'; el.className = 'vit-hud'; document.body.appendChild(el);
     // 빠른 속도에서 시각이 바뀌어도 누르고 있는 버튼과 초점은 교체하지 않는다.
-    el.innerHTML = '<div class="vit-readout"></div><button type="button" id="vitTabs" aria-controls="tabs">↑ 탭 목록</button><button type="button" id="vitSpeed"></button>';
+    el.innerHTML = '<div class="vit-readout"></div><nav id="vitNav"></nav><button type="button" id="vitTabs" aria-controls="tabs" aria-expanded="false">↑ 탭 목록</button><button type="button" id="vitSpeed"></button>';
+    // 세로 화면의 아래 띠에 자주 쓰는 탭을 바로 둔다. 누르면 탭 목록의 같은 탭을 누른 것과 같다.
+    const nav = $('vitNav'), marks = () => nav.querySelectorAll('button').forEach(b => { const t = $('tabs').querySelector('[data-t="' + b.dataset.nav + '"]'); b.setAttribute('aria-pressed', String(!!t && t.getAttribute('aria-selected') === 'true')); });
+    nav.innerHTML = ['home', 'owner', 'staff', 'ops', 'books'].map(k => { const t = $('tabs').querySelector('[data-t="' + k + '"]'); return t ? `<button type="button" data-nav="${k}">${t.innerHTML}</button>` : ''; }).join('');
+    nav.onclick = ev => { const b = ev.target.closest('[data-nav]'); if (!b || !S || S.over || modalOpen) return; const t = $('tabs').querySelector('[data-t="' + b.dataset.nav + '"]'); if (t) t.click(); };
+    if (typeof MutationObserver === 'function') new MutationObserver(marks).observe($('tabs'), { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
+    marks();
     const measure = () => { if (!el.hidden) document.body.style.setProperty('--vit-h', el.offsetHeight + 'px'); };
     new ResizeObserver(measure).observe(el);
+    // 세로 화면에서 위에 고정되는 현황 띠의 높이. 본문으로 옮겨 갈 때 그 아래에 맞춘다.
+    const bar = document.querySelector('.status-bar');
+    const top = () => document.documentElement.style.setProperty('--top-h', document.body.classList.contains('in-game') && matchMedia('(max-width:700px) and (orientation:portrait)').matches && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight + 'px' : '0px');
+    if (bar) { new ResizeObserver(top).observe(bar); addEventListener('resize', top); }
     $('vitTabs').onclick = () => {
       if (!S || S.over || modalOpen) return;
-      phoneJump($('tabs'), $('tabs').querySelector('[aria-selected=true]'));
+      tabMenu(!document.body.classList.contains('tab-menu'));
     };
     $('vitSpeed').onclick = () => {
       if (!S || S.over || modalOpen || S.phase !== 'open') return;
@@ -7618,7 +7652,8 @@ function vitHud() { let el = document.getElementById('vitHud'); const on = !!(S 
   const v = vitState(), acts = vitActs(), dn = typeof dutyLeft === 'function' ? dutyLeft() : 0, modal = document.getElementById('modal').classList.contains('on'), key = [v.f, v.s, v.st, S.phase, S.phase === 'open' ? S.hour : '', modal ? 1 : 0, acts.map(a => a.a + a.t).join(','), dn].join('|');
   if (el._k === key && !el.hidden) return; el._k = key; el.hidden = false; document.body.classList.add('vit-on');
   el.dataset.lv = Math.max(v.fl, v.sl, v.st ? 2 : 0); el.classList.toggle('has-st', !!v.st); el.classList.toggle('has-acts', acts.length > 0 || dn > 0);
-  $('vitTabs').disabled = modal;
+  $('vitTabs').disabled = modal; if (modal) tabMenu(false);
+  $('vitNav').querySelectorAll('button').forEach(b => { b.disabled = modal; });
   $('vitSpeed').hidden = S.phase !== 'open';
   $('vitSpeed').disabled = modal;
   vitSpeedLabel();
@@ -11498,7 +11533,7 @@ function webReady() {
   delete window.ssimWebProfile;
 }
 
-fetch('data/economy.json?v=88e2ca41c259667c36bb', {integrity:'sha256-Ub40c7FJCAErdZ97JCcah/im2HcVHTBgOdpfgFEV9t0='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=316e9df8c74f35019150', {integrity:'sha256-Ub40c7FJCAErdZ97JCcah/im2HcVHTBgOdpfgFEV9t0='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
