@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>김민송 포트폴리오 | 자재 발주·견적 검수 · HeyARI · 창업 시뮬레이터</title>
-<meta name="description" content="선박 전기자재 발주와 견적 검수, 케이블 라벨 작성에 AI를 활용한 김민송의 작업 기록입니다. 원본과 판독 결과를 대조한 과정, HeyARI 운영과 창업 시뮬레이터 개발 사례를 소개합니다.">
+<title>김민송 작업 기록 | 선박 전기자재와 라벨, HeyARI, 창업 시뮬레이터</title>
+<meta name="description" content="선박 전기공사 현장에서 제가 만들어 쓴 라벨과 발주 자료, 개인적으로 운영하는 HeyARI와 직접 만든 게임을 소개합니다.">
 <style>
 :root{
   --bg:#F4F7FA; --card:#FFFFFF; --ink:#1B2430; --navy:#173A5E; --navy2:#22496F;
@@ -517,6 +517,43 @@ footer {border-top-color:var(--ink)}
 @media(prefers-reduced-motion:reduce) {
   html {scroll-behavior:auto}
 }
+/* Reading and photo layouts */
+.story,.album figcaption,.more summary,.case-answer {
+  word-break:keep-all;overflow-wrap:anywhere;line-break:strict;letter-spacing:-.018em;
+}
+.story {font-size:16px;line-height:1.88;max-width:48em;color:var(--ink);margin:0 0 .85em}
+.story-head {font:700 21px/1.5 var(--book);color:var(--ink);letter-spacing:-.03em;margin:36px 0 12px}
+.story a,.more a {color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.hero-grid .hero-card .go {margin-top:auto}
+.album {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:19px 0 23px}
+.album.single {grid-template-columns:minmax(0,1fr);max-width:800px}
+.album figure {margin:0}
+.album img {display:block;width:100%;height:auto;max-height:350px;object-fit:contain;background:var(--paper-dim);cursor:zoom-in}
+.album.single img {max-height:450px}
+.album figcaption {font-size:14px;line-height:1.7;color:var(--mut);padding-top:8px}
+.more {border-top:1px solid var(--line);margin:0;padding:0 0 1px}
+.more>summary {font-size:15px;line-height:1.65;padding:14px 0;font-weight:650;cursor:pointer;color:var(--navy)}
+.more[open]>summary {color:var(--acc)}
+.more[open] {padding-bottom:16px}
+.more .story {font-size:15px}
+.more .tbl-wrap {margin:10px 0 16px}
+.panel .case-answer {font-size:15px;line-height:1.8;margin-top:12px;color:var(--ink);max-width:48em}
+.panel .flow {display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.panel .flow .step {display:block;flex:0 1 auto;min-width:auto;padding:8px 12px;text-align:left;font:inherit;font-size:14px;color:var(--navy);border:1px solid var(--line);cursor:pointer}
+.panel .flow .step.done {color:var(--acc);border-color:var(--acc);font-weight:bold}
+.panel .flow .step:hover {border-color:var(--acc)}
+.panel .flow .step::after,.panel .flow .step::before {display:none}
+.panel .case h3 {font-size:18px;line-height:1.5;margin-bottom:12px}
+.panel .case {margin-bottom:20px}
+.panel h2 {text-wrap:pretty}
+@media(max-width:700px) {
+  .story {font-size:15px;line-height:1.82}
+  .story-head {font-size:19px;margin-top:29px}
+  .album {grid-template-columns:minmax(0,1fr);gap:18px}
+  .album figcaption {font-size:13px}
+  .panel .flow .step {font-size:13px;padding:7px 9px}
+}
+
 </style>
 </head>
 <body>
@@ -524,82 +561,124 @@ footer {border-top-color:var(--ink)}
 <header class="top">
   <div class="wrap">
     <div class="brand">
-      <div class="logo"><span class="mark">M</span>김민송</div>
-      <div class="sub">자재 발주·견적 검수 · HeyARI · 창업 시뮬레이터</div>
-      <span class="pill">작업 기록 · 2026.12.24</span>
-    </div>
-    <p class="hash">선박 전기 결선과 자재 발주를 맡고 있습니다. 견적과 도면을 읽는 일은 AI로 줄였습니다. 어떤 단가를 합계에 넣고 어느 수량을 다시 확인할지는 원본을 대조해 결정했습니다.</p>
-    <div class="hero-grid">
-      <a class="hero-card" href="#tab-6" data-goto="6">
-        <div class="k">전기자재 발주 · 견적 검수</div>
-        <div class="v">35<small>건 · 발주 전 확인</small></div>
-        <div class="d">도면과 사양서 9종에서 구매 자재 98항목을 추렸습니다. 협력사 14곳의 기존 자료에서 수량 변경과 청구 대상 차이를 가려냈습니다.</div>
-        <div class="go">자재 목록과 견적 검수 과정 →</div>
-      </a>
-      <a class="hero-card" href="#tab-1" data-goto="1">
-        <div class="k">HeyARI · API 연동과 운영</div>
-        <div class="v">4<small>개 계좌 · 매시간 대조</small></div>
-        <div class="d">인증이 만료되면 장부에 0이 찍혔습니다. 실패 응답을 재현해 마지막 정상값을 보존하고 다시 조회하도록 고쳤습니다.</div>
-        <div class="go">운영 화면과 장애 대응 →</div>
-      </a>
-      <a class="hero-card" href="#tab-5" data-goto="5">
-        <div class="k">창업 시뮬레이터</div>
-        <div class="v">상가 답사부터 폐업까지</div>
-        <div class="d">같은 돈으로 어떤 가게를 열어야 더 오래 버틸까? 보증금부터 공사비, 인허가에 든 시간까지 개업 후 잔액에 반영하는 경영 게임을 만들었습니다.</div>
-        <div class="go">창업 과정 살펴보고 플레이하기 →</div>
-      </a>
+      <h1 class="logo" style="margin:0"><span class="mark">M</span>김민송</h1>
+<div class="sub">작업 기록</div>
+</div>
+<p class="hash">선박 전기공사 현장에서 배전반을 결선하고 자재를 발주합니다. 일하면서 만든 자료와 개인적으로 개발하는 프로그램을 모았습니다.</p>
+<div class="hero-grid">
+<a class="hero-card" href="#tab-6" data-goto="6">
+  <div class="v">발주서와 케이블 라벨</div>
+  <div class="d">손으로 쓴 케이블 목록 일곱 장을 받아 전선 양쪽에 붙일 라벨 428장을 만들었습니다.</div>
+  <div class="go">현장에서 쓴 자료 →</div>
+</a>
+<a class="hero-card" href="#tab-1" data-goto="1">
+  <div class="v">HeyARI</div>
+  <div class="d">제가 쓰는 자동매매 프로그램입니다. 어느 날 장부에 잔고가 0으로 찍혀서 조회 기록을 다시 봤습니다.</div>
+  <div class="go">운영 화면과 오류 기록 →</div>
+</a>
+<a class="hero-card" href="#tab-5" data-goto="5">
+  <div class="v">창업 시뮬레이터</div>
+  <div class="d">가게를 시작할 때 겪는 일을 최대한 현실에 가깝게 담고 싶었습니다. 매물을 보러 다니는 동안에도 생활비가 나갑니다.</div>
+  <div class="go">게임 해 보기 →</div>
+</a>
     </div>
     <div class="links">
-      <a href="#tab-6" data-goto="6">발주·견적 자동화</a>
-      <a href="#tab-1" data-goto="1">실행 모니터링</a>
-      <a href="#tab-5" data-goto="5">창업 시뮬레이터</a>
-      <a href="#tab-4" data-goto="4">배전반 3D화</a>
-      <a href="#tab-3" data-goto="3">문제 해결 &amp; AI 에이전트</a>
-      <a href="#tab-2" data-goto="2">전략 검증 OOS</a>
       <a href="https://my-shop-sim-7kmt.crispowlet262144.chatgpt.site/" target="_blank" rel="noopener noreferrer">게임 계정 로그인 · 이어하기 ↗</a>
       <a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener">GitHub 저장소 ↗</a>
     </div>
   </div>
 </header>
 
-<nav class="tabs" aria-label="데모 섹션">
+<nav class="tabs" aria-label="작업 목록">
   <div class="wrap" role="tablist">
-    <button class="tab" id="t6" role="tab" aria-selected="true" aria-controls="tab-6" data-tab="6"><span class="no">01</span>발주·견적 자동화</button>
-    <button class="tab" id="t1" role="tab" aria-selected="false" aria-controls="tab-1" data-tab="1"><span class="no">02</span>실행 모니터링</button>
+    <button class="tab" id="t6" role="tab" aria-selected="true" aria-controls="tab-6" data-tab="6"><span class="no">01</span>발주와 라벨</button>
+    <button class="tab" id="t1" role="tab" aria-selected="false" aria-controls="tab-1" data-tab="1"><span class="no">02</span>HeyARI</button>
     <button class="tab" id="t5" role="tab" aria-selected="false" aria-controls="tab-5" data-tab="5"><span class="no">03</span>창업 시뮬레이터</button>
-    <button class="tab" id="t4" role="tab" aria-selected="false" aria-controls="tab-4" data-tab="4"><span class="no">04</span>배전반 3D화</button>
-    <button class="tab" id="t3" role="tab" aria-selected="false" aria-controls="tab-3" data-tab="3"><span class="no">05</span>문제 해결 · AI 에이전트</button>
-    <button class="tab" id="t2" role="tab" aria-selected="false" aria-controls="tab-2" data-tab="2"><span class="no">06</span>전략 검증 · OOS</button>
+    <button class="tab" id="t4" role="tab" aria-selected="false" aria-controls="tab-4" data-tab="4"><span class="no">04</span>배전반 3D 모델</button>
+    <button class="tab" id="t3" role="tab" aria-selected="false" aria-controls="tab-3" data-tab="3"><span class="no">05</span>오류 수정 기록</button>
+    <button class="tab" id="t2" role="tab" aria-selected="false" aria-controls="tab-2" data-tab="2"><span class="no">06</span>과거 데이터 실험</button>
   </div>
 </nav>
 
 <main class="wrap">
-
-<!-- ══════════════ TAB 1 ══════════════ -->
+<section class="panel on" id="tab-6" role="tabpanel" aria-labelledby="t6">
+<div class="sec-head"><h2>케이블에 붙일 라벨 428장</h2></div>
+<p class="story">케이블 양쪽 끝에 같은 번호를 붙여야 나중에 반대편에서 어느 선인지 찾을 수 있습니다. 이번에 받은 손글씨 목록은 일곱 장에 214줄이었습니다. 한 줄씩 입력해서 두 장씩 뽑으려면 세 시간은 넘게 걸릴 것 같았습니다.</p>
+<p class="story">사진을 찍어 AI로 글씨를 읽은 뒤 라벨 용지 두 칸에 같은 내용이 들어가도록 배치했습니다. <b>인쇄할 파일을 만드는 데 10분 정도 걸렸습니다.</b> 인쇄 전에는 따로 시간을 내서 원본 214줄과 라벨을 일일이 대조했습니다.</p>
+<p class="story">그때 AI가 한 줄이 빠졌다고 해서 출력 파일을 열어 봤습니다. 그 번호는 출력 파일에 있었고 AI가 따로 만든 요약에만 빠져 있었습니다. 하마터면 같은 라벨을 두 장 더 뽑을 뻔했습니다. 다 확인하고 나서 출력한 라벨은 동료들도 썼습니다.</p>
+<div class="album">
+<figure><img class="zoomable" loading="lazy" src="assets/cable_handwritten_1.jpg" alt="케이블 목록 첫 장입니다. 번호와 길이, 구분을 한 줄씩 확인했습니다."><figcaption>케이블 목록 첫 장입니다. 번호와 길이, 구분을 한 줄씩 확인했습니다.</figcaption></figure>
+<figure><img class="zoomable" loading="lazy" src="assets/cable_formtec_3621.jpg" alt="사용한 용지입니다. 한 장에 36칸씩, 열두 장을 쓰고 네 칸이 남았습니다."><figcaption>사용한 용지입니다. 한 장에 36칸씩, 열두 장을 쓰고 네 칸이 남았습니다.</figcaption></figure>
+</div>
+<details class="more"><summary>손글씨를 읽으면서 다시 확인한 부분</summary>
+<p class="story">BILGH로 적힌 곳은 BILGE로 고쳤습니다. 이렇게 철자를 바로잡은 표기가 여섯 종류였습니다. 흐려서 끝까지 읽기 어려운 세 곳은 원문을 남겨 두고 따로 표시했습니다.</p>
+<div class="album">
+<figure><img class="zoomable" loading="lazy" src="assets/cable_handwritten_2.jpg" alt="두 번째 장에서 BILGH HOLD TANK라고 적힌 부분을 다시 봤습니다."><figcaption>두 번째 장에서 BILGH HOLD TANK라고 적힌 부분을 다시 봤습니다.</figcaption></figure>
+<figure><img class="zoomable" loading="lazy" src="assets/cable_handwritten_3.jpg" alt="〃 표시가 있는 줄은 그 위의 내용과 이어서 읽었습니다."><figcaption>〃 표시가 있는 줄은 그 위의 내용과 이어서 읽었습니다.</figcaption></figure>
+</div>
+</details>
+<h3 class="story-head">견적과 발주서의 줄 수가 달랐던 건</h3>
+<p class="story">케이블 견적은 34줄인데 발주서는 38줄이었습니다. 얼마나 더 주문했는지 길이를 더해 보니 둘 다 8,717m였습니다.</p>
+<p class="story">다른 건은 29줄에서 수량이 바뀌었습니다. 여덟 줄이 빠지고 네 줄이 새로 들어가기도 했습니다. 이런 내역은 엑셀에 ‘확인 필요’ 시트를 따로 만들어 적어 뒀습니다.</p>
+<p class="story">그동안 주고받은 자료를 모으니 파일 이름이 ‘견적서’인데 가격이 없는 것도 있었습니다. 저희가 견적을 요청하면서 보낸 파일이었습니다. 그래서 보낸 사람과 단가를 보고 요청서와 업체가 회신한 견적서를 구분했습니다. 단가를 확인한 항목만 합계에 넣었습니다.</p>
+<div class="album">
+<figure><img class="zoomable" loading="lazy" src="assets/order_review_masked.png" alt="‘확인 필요’ 시트의 30행과 33행에 두 건을 각각 적었습니다."><figcaption>‘확인 필요’ 시트의 30행과 33행에 두 건을 각각 적었습니다.</figcaption></figure>
+<figure><img class="zoomable" loading="lazy" src="assets/order_summary_masked.png" alt="협력사별로 정리한 엑셀 원장입니다. 거래처와 선박을 알아볼 수 있는 부분은 가렸습니다."><figcaption>협력사별로 정리한 엑셀 원장입니다. 거래처와 선박을 알아볼 수 있는 부분은 가렸습니다.</figcaption></figure>
+</div>
+<details class="more"><summary>거래처 14곳의 자료를 정리한 기준</summary>
+<p class="story">2022년 10월부터 2026년 10월까지 모인 파일 317개와 사진 61장을 정리했습니다. AI로 내용을 읽고, 여러 번 수정한 건은 마지막 자료를 기준으로 삼았습니다. 열두 척에 들어가는 자재 1,312줄 가운데 단가를 확인한 건 230줄이었습니다. 엑셀 수식 3,048개도 전부 다시 계산해 봤습니다.</p>
+<p class="story">발주서에는 200만 원인데 정리 파일에는 190만 원인 건도 있었습니다. 원본을 다시 찾을 수 있게 두 금액을 같이 적었습니다. 받는 곳이 잘못 적힌 세 건과 청구 대상이 다른 두 건도 원본과 대조했습니다.</p>
+</details>
+<details class="more"><summary>견적서 사진 세 장을 두 가지 AI로 읽어 본 결과</summary>
+<p class="story">한 장은 합계가 맞는데 두 줄의 금액이 틀렸습니다. 다른 장은 열 줄이 전부 맞고 합계만 틀렸습니다. 그 뒤로는 한 줄씩 금액을 대조하고 합계도 따로 계산합니다.</p>
+      <div class="tbl-wrap">
+        <table aria-label="견적서 사진 3장의 모델별 판독 결과">
+          <thead><tr><th scope="col">모델</th><th scope="col">행별 일치</th><th scope="col">합계 일치</th><th scope="col">장당 평균</th></tr></thead>
+          <tbody>
+            <tr><td>Qwen3-VL:8b-instruct</td><td>34 / 36줄</td><td>2 / 3장</td><td>32초</td></tr>
+            <tr><td>Qwen2.5vl:7b</td><td>36 / 36줄</td><td>3 / 3장</td><td>145초</td></tr>
+            <tr><td>Qwen2.5vl:7b 재검증</td><td>36 / 36줄</td><td>3 / 3장</td><td>144초</td></tr>
+          </tbody>
+        </table>
+      </div>
+<p class="story">같은 사진 세 장만 놓고 비교했습니다. 사진 상태나 견적서 양식에 따라 결과가 달라질 수 있습니다.</p>
+</details>
+<h3 class="story-head">연기감지기를 여섯 개 살지 일곱 개 살지</h3>
+<p class="story">사양서와 승인도를 보니 연기감지기가 한쪽에는 여섯 개, 다른 쪽에는 일곱 개로 적혀 있었습니다. 도면과 사양서 아홉 종류에서 AI로 구매할 자재를 추렸습니다. 이렇게 내용이 엇갈린 35건은 제가 원본을 다시 봤습니다.</p>
+<p class="story">개정된 승인도를 기준으로 수량을 정했습니다. 선주와 협의할 게 남아 있으면 수량 칸에 ‘—’를 넣고 이유를 적었습니다. 이렇게 구매 목록 98개 항목을 정리했습니다.</p>
+<details class="more"><summary>구매 목록과 도면 보기</summary>
+<div class="album single">
+<figure><img class="zoomable" loading="lazy" src="assets/bom_list_masked.png" alt="주문할 쪽과 확인할 내용을 구분해 놓은 구매 목록 첫 장입니다."><figcaption>주문할 쪽과 확인할 내용을 구분해 놓은 구매 목록 첫 장입니다.</figcaption></figure>
+</div>
+<p class="story">위쪽 요약표에는 시스템 수도 들어 있어서 자재는 본문의 여덟 구분을 더해 셌습니다. ‘확인 후 발주’ 26개 항목은 공급처나 사양 등을 더 알아봐야 하는 자재입니다.</p>
+<p class="story">배전반 결선에 쓴 도면은 <a href="#tab-4" data-goto="4">3D 모델로 옮긴 과정</a>도 따로 정리했습니다.</p>
+</details>
+<h3 class="story-head">같은 이름으로 저장한 작업을 다시 열 때</h3>
+<p class="story">실제 업무에는 앞에서 본 엑셀 원장을 썼습니다. 다음에 비슷한 일을 할 때는 파일을 한꺼번에 불러오고 싶어서 파이썬으로 ‘발주정리’라는 프로그램을 만들기 시작했습니다. 아직 시제품입니다.</p>
+<p class="story">처음엔 거래처나 주제별로 묶어서 저장하게 했습니다. 그런데 같은 이름의 작업을 가져오면 어느 쪽에 자료가 더 들어 있는지 알기 어려웠습니다. 지금은 양쪽의 파일 수와 줄 수를 먼저 보여 줍니다. 둘 다 필요하면 따로 저장할 수 있습니다.</p>
+<div class="album">
+<figure><img class="zoomable" loading="lazy" src="assets/order_app_v3_3.png?v=3.4-1" alt="3.3에서 12월 거래처 자료를 묶어 저장한 화면입니다."><figcaption>3.3에서 12월 거래처 자료를 묶어 저장한 화면입니다.</figcaption></figure>
+<figure><img class="zoomable" loading="lazy" src="assets/order_app_v3_4_import.png?v=3.4-1" alt="3.4에서 기존 파일 4개와 새로 가져올 파일 2개를 비교하는 모습입니다."><figcaption>3.4에서 기존 파일 4개와 새로 가져올 파일 2개를 비교하는 모습입니다.</figcaption></figure>
+</div>
+<details class="more"><summary>윈도우에서 시험한 범위</summary>
+<p class="story">예제 자료에서 한 줄은 500원 올리고 다른 한 줄은 500원 내렸습니다. 합계는 8,000원 그대로였지만 바뀐 두 줄을 모두 찾았습니다.</p>
+<p class="story">2026년 12월 24일에 윈도우 10에서 시험한 건 초기 버전의 파일 읽기와 계산 등 여덟 가지입니다. 3.4 화면 조작과 다른 컴퓨터로 옮기는 과정, AI 판독과 최종 엑셀 출력은 이 시험에 들어 있지 않습니다.</p>
+<a href="assets/windows_checks.json" target="_blank" rel="noopener noreferrer">시험 기록 파일 ↗</a>
+</details>
+  <p class="note">원본 크기로 보기　<a href="assets/order_review_masked.png" target="_blank" rel="noopener noreferrer">검수 기록 30·33행 ↗</a>　·　<a href="assets/order_summary_masked.png" target="_blank" rel="noopener noreferrer">협력사별 원장 ↗</a>　·　<a href="assets/bom_list_masked.png" target="_blank" rel="noopener noreferrer">구매 목록 ↗</a>　·　<a href="assets/order_app_v3_4_import.png?v=3.4-1" target="_blank" rel="noopener noreferrer">발주정리 3.4 시제품 ↗</a></p>
+</section>
 <section class="panel" id="tab-1" role="tabpanel" aria-labelledby="t1">
-  <div class="sec-head">
-    <div>
-      <div class="eyebrow">02 · Operations</div>
-      <h2>HeyARI · 실행 모니터링 대시보드</h2>
-    </div>
-    <span class="badge gray">샘플 모드 · 실시간 아님</span>
-  </div>
-  <p class="lead">2025년 6월부터 설계하고 운영하는 개인 프로젝트입니다. Linux에서 매시간 REST API로 4개 계좌를 조회하고, 장부와 맞지 않는 항목을 대시보드에 표시합니다. 아래 시연에는 샘플 데이터를 사용합니다.</p>
-    <p class="field-proof"><b>잔고가 0인 경우와 잔고를 읽지 못한 경우를 구분했습니다.</b> AI로 작성한 코드가 인증 만료 때도 빈 목록을 반환했습니다. 정상 응답의 0은 기록하고, 조회에 실패하면 직전 값을 보존하도록 수정했습니다. 인증 만료를 재현해 재시도 경로를 확인했습니다. <a href="#tab-3" data-goto="3">원인 추적과 수정 과정 →</a></p>
-        <p class="note" style="margin-bottom:16px">운영 화면은 React와 TypeScript로 구현해 Playwright 검사 24건을 통과했습니다. 아래 장부 대조 표에서 불일치 상황을 재현할 수 있습니다.</p>
-
-  <div class="kpis">
-    <div class="kpi"><div class="v">4<small>곳</small></div><div class="l">거래소·증권사 API 연동</div></div>
-    <div class="kpi"><div class="v">매시간</div><div class="l">실제 잔고와 장부 대조</div></div>
-    <div class="kpi"><div class="v">24<small>건</small></div><div class="l">운영 화면 자동 검사 통과</div></div>
-    <div class="kpi"><div class="v">26<small>회/일</small></div><div class="l">보유 종목 공시 감시 (평일)</div></div>
-  </div>
-
+<div class="sec-head"><h2>제가 쓰는 자동매매 프로그램, HeyARI</h2></div>
+<p class="story">2025년 6월에 처음 매매 프로그램을 짰습니다. 지금은 거래소와 증권사 네 곳의 계좌를 매시간 조회해서 프로그램이 기록해 둔 수량과 맞춰 봅니다.</p>
+<p class="story">한번은 장부에 보유 수량이 0으로 찍혔습니다. 직접 계좌를 열어 보니 잔고가 그대로였습니다. AI로 작성한 코드에서 인증 기한이 지났을 때도 빈 목록을 돌려주고 있었습니다.</p>
+<p class="story">지금은 조회에 실패하면 마지막으로 확인한 수량을 남겨 두고 다시 조회합니다. 정상적으로 조회했는데도 보유한 종목이 없을 때만 0으로 적습니다. <a href="#tab-3" data-goto="3">고친 뒤에 다시 확인한 과정</a>도 적어 뒀습니다.</p>
+<h3 class="story-head">장부에 없는 종목이 계좌에 있을 때</h3>
+<p class="story">아래는 예시 자료로 만든 화면입니다. 표 위의 <b>불일치 재현</b>을 누르면 오후 2시 5분 기록이 바뀌고 경고가 뜹니다. 실제 계좌와 연결돼 있지 않습니다.</p>
   <div class="banner" id="recoBanner">
     <div class="icon" id="recoIcon">✓</div>
     <div>
       <div class="t" id="recoTitle">전 계좌 장부 일치 — 마지막 대조 14:05</div>
-      <div class="d" id="recoDesc">4개 계좌의 실잔고와 봇 장부가 모두 일치합니다. 불일치 0건.</div>
+<div class="d" id="recoDesc">네 계좌 모두 장부에 적힌 수량과 맞습니다.</div>
     </div>
   </div>
 
@@ -629,41 +708,16 @@ footer {border-top-color:var(--ink)}
       <div class="meta"><span>다음 실행 <b>22:35</b></span><span>대조 <b>일치</b></span></div>
     </article>
   </div>
-
-  <div class="card pad" style="margin-bottom:18px">
-    <div class="spread">
-      <div style="flex:1 1 520px">
-        <h3 style="font-size:14.5px;color:var(--navy)">관제와 브리핑 — 크레딧 0원 로컬 LLM</h3>
-        <p class="note" style="margin:4px 0 0;max-width:780px">서버에 상주한 로컬 모델(<b>gpt-oss:120b</b>)이 매일 08:00 아침 브리핑을 만들고(외부 API 호출 0회), 보유 종목 악재 공시를 평일 30분 간격으로 감시합니다. 같은 모델로 DART 자사주 공시 1,848건을 12분에 분류해 전략 기준선을 쌓았습니다 — 자세한 내용은 03 탭.</p>
-      </div>
-      <span class="badge ok">USAGE 0회 · 로컬 실행</span>
-    </div>
-  </div>
-
-  <div class="fig-card">
-    <div class="fig-head">
-      <div>
-        <h3>전체 실행 아키텍처 — 4개 계좌 · 서버 · GPU · 알림</h3>
-        <div class="note">수집 → 신호 → 리스크 → 주문 → 매시 대조까지 단일 파이프라인</div>
-      </div>
-      <span class="note">클릭하면 크게 봅니다</span>
-    </div>
-    <figure class="fig-frame">
-      <img class="zoomable" src="assets/arch.png" alt="HeyARI 4개 계좌 수집·신호·리스크·주문·대조 및 ZGX 서버·RTX 5090·ntfy 알림 구조도" loading="lazy">
-      <figcaption>ZGX Linux 서버(24시간 무인 실행)와 RTX 5090(5분 간격 추론·그림자 검증)이 역할을 나누어 돌고, 매시 실잔고와 봇 장부를 대조합니다.</figcaption>
-    </figure>
-  </div>
-
   <div class="reco">
     <div class="card pad">
       <div class="spread" style="margin-bottom:10px">
         <div>
-          <h3 style="font-size:14.5px;color:var(--navy)">매시 장부 대조기</h3>
-          <div class="note">실잔고와 봇 장부를 매시 비교 — 불일치는 대시보드 최상단 경고로</div>
+<h3>계좌별 확인 내역</h3>
+
         </div>
         <div class="row">
-          <button class="btn" id="btnSim">불일치 시뮬레이션</button>
-          <button class="btn ghost" id="btnReset">정상 복구</button>
+<button class="btn" id="btnSim">불일치 재현</button>
+<button class="btn ghost" id="btnReset">다시 맞춰 보기</button>
         </div>
       </div>
       <div class="tbl-wrap">
@@ -692,50 +746,214 @@ footer {border-top-color:var(--ink)}
         <div class="ln"><span class="ts">14:05:04</span><span class="ok">전 계좌 수량·평단 일치 — 불일치 0건</span></div>
         <div class="ln"><span class="ts">14:05:04</span><span class="dim">알림 없음 · 다음 실행 15:05</span></div>
       </div>
-      <p class="note" style="margin:10px 0 0">불일치가 나면 <b>실매매 봇과 본체 대조기는 건드리지 않고</b>, 원인 확정 → 예외 등록만으로 되돌립니다.</p>
+<p class="note" style="margin-top:12px">이 예에서는 예외로 둘 종목의 만기일을 등록하고 다음 조회 때 다시 확인합니다.</p>
     </div>
   </div>
-
-  <div class="sec-head" style="margin-top:6px">
-    <div><h2 style="font-size:15.5px">3중 안전장치</h2></div>
-    <span class="note">버튼을 누르면 주문 직전 검증이 어떤 순서로 도는지 보여 줍니다</span>
-  </div>
+<h3 class="story-head">주문할 때 따로 확인하는 것들</h3>
   <div class="safes">
     <article class="safe" data-safe="dup">
-      <h4>① 중복 주문 차단</h4>
-      <p>같은 신호가 두 번 실행돼도 주문은 한 번만. 주문 키(전략·종목·방향)를 원장에 먼저 적고, 있으면 보내지 않습니다.</p>
+<h4>같은 주문이 두 번 들어오면</h4>
+<p>종목과 매수·매도 방향, 전략이 같은 주문을 이미 기록했는지 확인합니다.</p>
       <div class="res"></div>
       <div class="steps"></div>
-      <button class="btn primary" style="align-self:flex-start">시험 실행</button>
+      <button class="btn primary" style="align-self:flex-start">예시 보기</button>
     </article>
     <article class="safe" data-safe="neg">
-      <h4>② 음수 잔고 차단</h4>
-      <p>보유 수량을 넘는 매도, 잔고를 넘는 매수를 계산 단계에서 거부합니다. 부분 체결 뒤 남은 수량도 다시 셉니다.</p>
+<h4>가진 것보다 많이 팔려고 하면</h4>
+<p>주문을 보내기 전에 보유 수량을 봅니다. 살 때는 잔고 안에서 살 수 있는지 따집니다.</p>
       <div class="res"></div>
       <div class="steps"></div>
-      <button class="btn primary" style="align-self:flex-start">시험 실행</button>
+      <button class="btn primary" style="align-self:flex-start">예시 보기</button>
     </article>
     <article class="safe" data-safe="fill">
-      <h4>③ 체결 확인</h4>
-      <p>주문 응답은 “접수”일 뿐입니다. 체결 조회로 실제 수량을 확인하고, 부분 체결은 남은 수량만 재주문합니다.</p>
+<h4>열 주 중 여섯 주만 팔리면</h4>
+<p>주문을 접수한 뒤 실제로 몇 주가 체결됐는지 조회합니다. 남은 네 주만 다시 주문합니다.</p>
       <div class="res"></div>
       <div class="steps"></div>
-      <button class="btn primary" style="align-self:flex-start">시험 실행</button>
+      <button class="btn primary" style="align-self:flex-start">예시 보기</button>
     </article>
   </div>
+<details class="more"><summary>프로그램을 어떻게 돌리고 있는지</summary>
+<p class="story">리눅스 서버에서 파이썬 프로그램을 정해진 시간에 실행합니다. 거래소와 증권사의 API로 잔고를 읽어 장부와 비교하고, 차이가 나면 운영 화면 위에 경고를 띄웁니다.</p>
+<p class="story">제가 쓰는 화면은 React와 TypeScript로 만들었습니다. Playwright로 화면 동작 24가지를 검사했습니다.</p>
+<p class="story">서버에서 직접 돌리는 AI로 아침마다 요약을 받고, 평일에는 30분마다 보유 종목의 공시를 확인합니다.</p>
+<div class="album single">
+<figure><img class="zoomable" loading="lazy" src="assets/arch.png" alt="서버에서 주문을 처리하고 계좌와 장부를 대조하는 과정입니다."><figcaption>서버에서 주문을 처리하고 계좌와 장부를 대조하는 과정입니다.</figcaption></figure>
+</div>
+</details>
+<p class="story"><a href="#tab-2" data-goto="2">매매 규칙을 바꿔 가며 과거 자료로 시험해 본 기록</a>도 남겼습니다.</p>
 </section>
-
-<!-- ══════════════ TAB 2 ══════════════ -->
-<section class="panel" id="tab-2" role="tabpanel" aria-labelledby="t2">
-  <div class="sec-head">
-    <div>
-      <div class="eyebrow">06 · Validation</div>
-      <h2>전략 검증 &amp; 워크포워드 OOS</h2>
-    </div>
-    <span class="badge gray">배수 기준 · 백테스트</span>
+<section class="panel" id="tab-5" role="tabpanel" aria-labelledby="t5">
+<div class="sec-head"><h2>창업 시뮬레이터</h2>
+    <span class="badge ok" id="game-release">공개 플레이 중</span>
   </div>
-  <p class="lead">같은 기간·같은 비용 조건에서 후보를 나란히 놓고, <b>워크포워드 OOS</b>와 <b>비용 스트레스</b>를 통과한 것만 실매매에 넣습니다. IS 2020.06–2023.12 · OOS 2024.01–2026.12. 표를 만든 도구가 틀리면 결론도 틀리므로, 백테스트 엔진의 신호 지연을 찾아낸 기록도 함께 남겼습니다(문제 해결 탭 CASE 04).</p>
-
+<p class="story">제가 만들고 싶었던 건 가게를 차려 보기 전에 실제 창업 과정을 최대한 비슷하게 겪어 볼 수 있는 게임입니다. 상가를 직접 보러 다니고, 대출로 얼마까지 마련할 수 있을지 따져 본 뒤 계약할 자리를 고릅니다.</p>
+<p class="story">가게 문을 열기도 전에 돈이 나갑니다. 매물을 하루 더 보러 가면 그날 생활비가 나갑니다. 구청 업무 시간이 지나면 다음에 다시 와야 하고, 공사가 끝나도 영업신고를 못 했으면 손님을 받을 수 없습니다.</p>
+  <div class="play-banner">
+    <div class="play-banner-in">
+      <div>
+<h3>창업 시뮬레이터 해 보기</h3>
+        <p class="note">로그인 없이 시작하면 이 브라우저에 저장됩니다. 다른 기기에서 이어 하려면 같은 Google 계정으로 로그인한 뒤 <b>계정 저장 완료</b>를 확인하세요.</p>
+        <p class="note">이미 시작한 가게는 백업 코드를 복사한 뒤 로그인해서 <b>기존 가게 가져오기</b>에 붙여 넣으세요.</p>
+      </div>
+      <div class="play-actions">
+        <a class="btn primary play-btn" href="game/" target="_blank" rel="noopener">로그인 없이 플레이 ↗</a>
+        <a class="btn play-btn" href="https://my-shop-sim-7kmt.crispowlet262144.chatgpt.site/" target="_blank" rel="noopener noreferrer">Google로 로그인하고 플레이 ↗</a>
+      </div>
+    </div>
+  </div>
+<h3 class="story-head">월세가 싼 가게를 골라 한 달을 보내 봤습니다</h3>
+<p class="story">게임에서 똑같이 1억 5천만 원을 들고 대로변과 골목에 각각 카페를 열어 봤습니다. 골목 쪽은 월세가 36만 원쯤 쌌습니다.</p>
+<p class="story">그런데 골목 가게가 16㎡ 더 넓은 데다 천장에 물이 샌 흔적도 있어 시설비가 1,774만 원쯤 더 들었습니다. 첫 월세를 낸 뒤에는 오히려 골목 가게에 <b>현금이 약 1,048만 원 덜 남았습니다.</b></p>
+<div class="album">
+<figure><img class="zoomable" loading="lazy" src="assets/newgame_property_v3.jpg" alt="매물을 보러 가면 천장에 물이 샌 자국 같은 단서를 확인할 수 있습니다."><figcaption>매물을 보러 가면 천장에 물이 샌 자국 같은 단서를 확인할 수 있습니다.</figcaption></figure>
+<figure><img class="zoomable" loading="lazy" src="assets/newgame_setup_v3.jpg" alt="개업할 때 나갈 돈을 먼저 빼고 얼마로 영업을 시작할지 계산합니다."><figcaption>개업할 때 나갈 돈을 먼저 빼고 얼마로 영업을 시작할지 계산합니다.</figcaption></figure>
+</div>
+<details class="more"><summary>카페 두 곳에 적용한 게임 설정과 장부</summary>
+    <div class="tbl-wrap">
+      <table class="sim-compare" aria-label="같은 자본과 운영 조건에서 카페 매물 두 곳을 비교한 게임 결과">
+      <thead><tr><th scope="col">게임 속 조건</th><th scope="col">대로변 · 태양프라자</th><th scope="col">골목 · 삼화상가</th></tr></thead>
+      <tbody>
+        <tr><td>면적</td><td>70㎡</td><td>86㎡</td></tr>
+        <tr><td>월세 (부가세 별도)</td><td>1,789,023원</td><td>1,428,947원</td></tr>
+        <tr><td>시설비</td><td>50,468,579원</td><td>68,204,680원</td></tr>
+        <tr><td>초기 투자 합계</td><td>86,737,085원</td><td>97,173,444원</td></tr>
+        <tr><td>첫 월말 현금</td><td><b>57,517,068원</b></td><td><b>47,038,060원</b></td></tr>
+        <tr><td>90일 뒤 현금</td><td>47,421,768원</td><td>37,175,420원</td></tr>
+      </tbody>
+      </table>
+    </div>
+<p class="story">위 사진은 초기 개발 화면입니다. 표에 있는 두 매장은 공개판 2.1.0에서 대출 없이 직접 창업하는 조건으로 비교했습니다. 첫 월말은 게임에서 23일째라서 첫 월세는 날짜에 맞춰 계산했습니다. 두 곳 모두 90일째에도 영업 중이었습니다.</p>
+      <p class="note" style="margin-top:8px">공개판 v2.1.0의 게임 코드를 Node.js에서 실행했습니다. 전국 소규모상가 평균, 1층, 중급 인테리어, 개업 준비 14일, 개업 인원 2명, 재료 5일분을 공통으로 설정했습니다. 난수 시드를 12345로 고정하고 상황마다 첫 선택지를 골라 각 매장을 두 번씩 검증했습니다. 일반 플레이에서는 매물과 사건이 달라집니다.</p>
+</details>
+<h3 class="story-head">카드로 번 돈이 들어오기 전에 월세 내는 날이 왔습니다</h3>
+<p class="story">저녁에 독서 모임 열 명이 갈 수 있느냐는 예약 문의가 왔습니다. 재료는 14인분 남았고, 통장에 157만 원이 있습니다. 오늘 내야 하는 월세는 158만 2천 원입니다.</p>
+<p class="story">한 번은 마트에서 8인분을 더 샀고, 다시 할 때는 도매로 18인분을 샀습니다. 도매로 사면 손님 두 명을 더 받을 수 있어 매출이 11,800원 늘지만 재료비가 당장 16,800원 더 나갑니다. 카드 대금은 2영업일 뒤에 들어오니 오늘 통장에 더 들어온 돈은 2,891원뿐입니다.</p>
+      <div class="tbl-wrap">
+        <table aria-label="같은 카페에서 구매처와 수량을 바꾼 두 결과">
+          <thead><tr><th scope="col">추가 구매</th><th scope="col">재료비 지출</th><th scope="col">저녁 매출</th><th scope="col">월세 차감 후</th></tr></thead>
+          <tbody>
+            <tr><td>마트 8인분</td><td>21,000원</td><td>129,800원</td><td>3,331원 남음</td></tr>
+            <tr><td>도매 18인분</td><td>37,800원</td><td>141,600원</td><td>10,578원 부족</td></tr>
+          </tbody>
+        </table>
+      </div>
+<p class="story">직접 해 보려면 ‘오늘 저녁 맡아보기’에서 3편을 고르면 됩니다. 두 번 다 예약을 받고 마지막에는 남은 직원에게 맡겼습니다. 중간에 재료를 어디서 얼마나 살지만 바꿨습니다.</p>
+<h3 class="story-head">지인들에게 먼저 해 보라고 했습니다</h3>
+<p class="story">어느 난이도를 골라야 할지, 뭘 해야 잘한 건지 애매하다는 얘기를 들었습니다. 난이도 이름만 봐서는 손님이 얼마나 늘어나는지 알기 어려웠습니다.</p>
+<p class="story">시작 화면에 쉬움은 손님이 두 배, 보통은 1.5배라고 적었습니다. 현실 모드에서는 손님 수를 늘려 주지 않고 업적 보상도 없습니다. 이번 주에는 ‘놓친 손님 0명’처럼 당장 해 볼 일을 보여 주고, 3년 뒤에는 가게를 계속 운영하면서 시작할 때보다 순자산이 줄지 않았는지 결산합니다.</p>
+<details class="more"><summary>처음 만든 화면과 참고한 자료</summary>
+<p class="story">한국부동산원의 상권별 시세와 업종 통계, 대출 금리를 참고했습니다. 자료만으로 알기 어려운 예상 매출이나 재료 폐기율은 제가 정한 가정이라고 표시했습니다. 점포와 손익은 모두 게임 안의 예시입니다.</p>
+<div class="album">
+<figure><img class="zoomable" loading="lazy" src="assets/newgame_title_v3.jpg" alt="2026년 12월 13일에 남겨 둔 첫 화면입니다."><figcaption>2026년 12월 13일에 남겨 둔 첫 화면입니다.</figcaption></figure>
+<figure><img class="zoomable" loading="lazy" src="assets/newgame_ingame_v3.jpg" alt="한식당에서 손님을 받는 장면입니다."><figcaption>한식당에서 손님을 받는 장면입니다.</figcaption></figure>
+</div>
+<p class="story">매물을 보고 자금을 마련하는 순서부터 영업을 접을 때까지 어떤 선택을 하게 할지 직접 정했습니다. 계산 코드와 화면 시안, 삽화는 Claude와 ChatGPT의 도움을 받았습니다. Codex로는 정산과 저장 파일을 다시 여는 과정을 시험했습니다.</p>
+</details>
+<h3 class="story-head">폐업할 때 100만 원이 더 남던 문제</h3>
+<p class="story">같은 날 가게를 접는데 부가세를 미룬 쪽에 다음 가게를 차릴 돈이 100만 원 더 남았습니다. 두 가게에서 다르게 한 건 세금을 내는 시점뿐이었습니다.</p>
+<p class="story">이미 낸 세금은 빼고 미납액만 한 번 차감하도록 기준을 정했습니다. AI로 계산 과정을 따라가며 수정안과 테스트를 만들었습니다. 고친 뒤 저장 파일 두 개를 다시 열어 보니 양쪽 다 53,402,314원이 남았습니다.</p>
+      <p class="note">수정 당시 코드　<a href="https://github.com/kmt1379-sys/heyari-portfolio/blob/1f0c4e1143924c8a24f5d5d83234ad066e6def0c/game/app.js#L5084-L5094" target="_blank" rel="noopener noreferrer">미납 세금 계산 ↗</a>　·　<a href="https://github.com/kmt1379-sys/heyari-portfolio/blob/1f0c4e1143924c8a24f5d5d83234ad066e6def0c/game/app.js#L9674-L9688" target="_blank" rel="noopener noreferrer">폐업 정산에서 차감 ↗</a></p>
+<details class="more"><summary>가맹점을 운영하고 저장한 뒤 다시 열어 본 기록</summary>
+<p class="story">개발 중인 버전에서 가맹 조건 열아홉 가지로 운영안을 적용할 때와 적용하지 않을 때를 나눴습니다. 각각 게임 속에서 60일을 보내며 발주와 월말 정산 내역이 저장한 뒤에도 그대로 남는지 살폈습니다.</p>
+<p class="story">공개판은 하루 마감 중 오류가 나면 시간과 저장을 멈추도록 했습니다. <a href="https://github.com/kmt1379-sys/heyari-portfolio/pull/9" target="_blank" rel="noopener noreferrer">운영자금과 폐업 정산을 고친 기록 ↗</a></p>
+</details>
+</section>
+<section class="panel" id="tab-4" role="tabpanel" aria-labelledby="t4">
+<div class="sec-head"><h2>도면을 보며 그린 선박용 배전반</h2></div>
+<p class="story">결선할 때는 한쪽 단자에서 시작한 선이 어디로 이어지는지 도면을 여러 장 넘겨 가며 찾습니다. 선 하나를 누르면 반대쪽 단자도 같이 보였으면 해서, 예인선에 들어가는 배전반을 3D로 그렸습니다. 예전에 캐릭터를 모델링하면서 배운 걸 여기에 써 봤습니다.</p>
+<p class="story">아래에는 외관부터 분해한 모습까지 네 장을 올렸습니다. 직접 전선을 따라가려면 <b>3D 모델 직접 보기</b>를 열고 선을 눌러 보세요. 같은 번호의 선이 주황색으로 표시되고 양쪽 단자가 나옵니다.</p>
+  <div class="poko-viewer" style="margin-bottom:6px">
+    <div class="bar">
+      <div class="chips" role="group" aria-label="보기 전환">
+        <button class="chip" data-poko="ext" aria-pressed="true">외관</button>
+        <button class="chip" data-poko="int" aria-pressed="false">문 열기</button>
+        <button class="chip" data-poko="inner" aria-pressed="false">내부</button>
+        <button class="chip" data-poko="exp" aria-pressed="false">분해</button>
+      </div>
+      <a class="btn primary" href="https://claude.ai/artifact/Sdj2nBwEwRtsjbGsjkDnaT" target="_blank" rel="noopener">3D 모델 직접 보기 ↗</a>
+    </div>
+    <div class="stage">
+      <figure data-poko-pane="ext" class="on">
+        <img class="zoomable" src="assets/poko_exterior.png" alt="POKO 3001 주배전반 외관 3D 뷰 — 도어 13짝이 닫힌 전면" loading="lazy">
+      </figure>
+      <figure data-poko-pane="int">
+        <img class="zoomable" src="assets/poko_internal.png" alt="POKO 3001 주배전반 문 열기 3D 뷰 — 도어 13짝이 열리고 내부 기기와 부스바·결선이 보이는 화면" loading="lazy">
+      </figure>
+      <figure data-poko-pane="inner">
+        <img class="zoomable" src="assets/poko_inner.png" alt="POKO 3001 주배전반 내부 3D 뷰 — 도어와 전면 기기를 숨겨 내부 기기·모선·결선이 드러난 화면" loading="lazy">
+      </figure>
+      <figure data-poko-pane="exp">
+        <img class="zoomable" src="assets/poko_exploded.png" alt="POKO 3001 주배전반 분해 3D 뷰 — 도어·내부기기·덕트·캐노피를 층별로 띄운 화면" loading="lazy">
+      </figure>
+    </div>
+<div class="cap" id="pokoCap">앞에서 본 배전반입니다. ‘문 열기’를 누르면 문 뒤쪽에 가려진 기기를 볼 수 있습니다.</div>
+  </div>
+<h3 class="story-head">도면에 없는 내부는 제가 배치했습니다</h3>
+<p class="story">외형과 앞쪽 기기 위치는 도면대로 옮겼습니다. 안쪽에 기기를 고정하는 판, 모선과 덕트가 지나갈 자리는 도면에 없어서 제가 생각한 배치로 그렸습니다. 실제 제작할 때는 다시 확인해야 하는 부분입니다.</p>
+<p class="story">첫 모델에는 전선 971가닥을 옮겼습니다. 제작 전에 검토할 열여덟 가지 중에서 도면을 다시 봐야 하는 일곱 곳은 화면에서 바로 찾을 수 있게 표시했습니다.</p>
+<details class="more"><summary>참고한 도면과 실물 사진</summary>
+<div class="album">
+<figure><img class="zoomable" loading="lazy" src="assets/poko_drawing_gen.png" alt="발전기 쪽을 그릴 때 참고한 계통도입니다."><figcaption>발전기 쪽을 그릴 때 참고한 계통도입니다.</figcaption></figure>
+<figure><img class="zoomable" loading="lazy" src="assets/poko_drawing_feeder.png" alt="220V 전원을 나누는 쪽의 계통도입니다."><figcaption>220V 전원을 나누는 쪽의 계통도입니다.</figcaption></figure>
+</div>
+<div class="album single">
+<figure><img class="zoomable" loading="lazy" src="assets/poko_compare.jpg" alt="기존에 제작한 배전반 사진과 비교해 뒤쪽 모선이 꺾이는 모양을 고쳤습니다."><figcaption>기존에 제작한 배전반 사진과 비교해 뒤쪽 모선이 꺾이는 모양을 고쳤습니다.</figcaption></figure>
+</div>
+</details>
+<h3 class="story-head">두 번째 배전반에서는 선 번호가 달랐습니다</h3>
+<p class="story">두 번째 도면은 50쪽이었습니다. GP2-4의 선 번호를 비교해 보니 단자표와 회로도에서 2씩 차이가 났습니다. 모델에는 회로도 쪽 번호를 썼고, 실제 결선 전에 다시 볼 부분으로 남겼습니다.</p>
+<div class="album single">
+<figure><img class="zoomable" loading="lazy" src="assets/dh2601_exterior.png" alt="두 번째로 그린 배전반입니다. 앞쪽에 문이 스물세 개 달려 있습니다."><figcaption>두 번째로 그린 배전반입니다. 앞쪽에 문이 스물세 개 달려 있습니다.</figcaption></figure>
+</div>
+<details class="more"><summary>아직 다 옮기지 못한 부분</summary>
+<p class="story">화면에서 전선끼리 겹쳐 보이는 곳이 164쌍 남았습니다. Y-Δ 기동기 여섯 대의 동력선 경로와 도면 43~47쪽의 육전 수전함, 조합반도 아직 모델에 넣지 않았습니다.</p>
+</details>
+</section>
+<section class="panel" id="tab-3" role="tabpanel" aria-labelledby="t3">
+<div class="sec-head"><h2>HeyARI를 돌리면서 고친 것들</h2></div>
+<p class="story">실제로 겪은 일 네 가지입니다. 각 기록에서 버튼을 누르면 어디를 확인했고 어떻게 고쳤는지 이어서 볼 수 있습니다.</p>
+<article class="case"><h3>잔고가 남았는데 장부에는 0이라고 찍혔습니다</h3>
+<div class="flow" data-flow="2"><button type="button" data-i="0" class="step done" aria-pressed="true" aria-controls="case-2">계좌 확인</button>
+<button type="button" data-i="1" class="step" aria-pressed="false" aria-controls="case-2">인증 만료</button>
+<button type="button" data-i="2" class="step" aria-pressed="false" aria-controls="case-2">수정</button>
+<button type="button" data-i="3" class="step" aria-pressed="false" aria-controls="case-2">다시 확인</button></div>
+<div class="case-answer" aria-live="polite" data-detail="2" id="case-2">먼저 계좌에 들어가 보유 수량을 봤습니다. 가지고 있던 수량은 그대로였고 프로그램에만 0으로 적혀 있었습니다.</div>
+</article>
+<article class="case"><h3>계좌에만 있는 종목이 하나 있었습니다</h3>
+<div class="flow" data-flow="1"><button type="button" data-i="0" class="step done" aria-pressed="true" aria-controls="case-1">경고</button>
+<button type="button" data-i="1" class="step" aria-pressed="false" aria-controls="case-1">빠진 설정</button>
+<button type="button" data-i="2" class="step" aria-pressed="false" aria-controls="case-1">다시 조회</button></div>
+<div class="case-answer" aria-live="polite" data-detail="1" id="case-1">장부와 수량을 맞춰 보던 중 한 계좌에 장부에 없는 보유분이 잡혔습니다. 경고가 뜬 시각의 기록을 열어 계좌와 종목, 수량을 확인했습니다.</div>
+</article>
+<article class="case"><h3>지정가 주문에서 가격이 빠졌습니다</h3>
+<div class="flow" data-flow="3"><button type="button" data-i="0" class="step done" aria-pressed="true" aria-controls="case-3">오류 번호</button>
+<button type="button" data-i="1" class="step" aria-pressed="false" aria-controls="case-3">빈 가격 칸</button>
+<button type="button" data-i="2" class="step" aria-pressed="false" aria-controls="case-3">체결 확인</button></div>
+<div class="case-answer" aria-live="polite" data-detail="3" id="case-3">주문이 거절돼서 응답에 찍힌 APBK1234를 보고, 그때 보낸 주문 내용을 다시 열어 봤습니다.</div>
+</article>
+<article class="case"><h3>세 번 다 같은 표가 나왔는데 날짜가 하루씩 밀렸습니다</h3>
+<div class="flow" data-flow="4"><button type="button" data-i="0" class="step done" aria-pressed="true" aria-controls="case-4">공통점</button>
+<button type="button" data-i="1" class="step" aria-pressed="false" aria-controls="case-4">날짜 대조</button>
+<button type="button" data-i="2" class="step" aria-pressed="false" aria-controls="case-4">다시 계산</button></div>
+<div class="case-answer" aria-live="polite" data-detail="4" id="case-4">AI 세 개로 비교한 결과가 같았습니다. 그런데 세 번 다 같은 계산 프로그램을 쓰고 있어 프로그램 자체가 맞는지 확인해 보기로 했습니다.</div>
+</article>
+<h3 class="story-head">개인 비서를 만들면서 겪은 일</h3>
+<p class="story">개인 서버와 일정을 관리하는 데 쓸 AI 비서도 만들어 봤습니다. 이때 AI가 원장에 없는 숫자를 지어내는 일이 있었습니다. 그 뒤로는 답변에 숫자가 들어가면 원장에 있는 값과 맞는지 한 번 더 확인합니다.</p>
+<details class="more"><summary>개인 비서부터 공시 분류까지</summary>
+<p class="story">2026년 3월부터 10월까지 일정과 NAS 관리 등을 맡길 도구 76개를 연결했습니다. 역할을 달리한 모델 16개에 LoRA를 각각 적용해 보기도 했습니다.</p>
+<p class="story">12월에는 제 서버에서 돌리는 모델로 DART의 자사주 공시 1,848건을 분류했습니다. 한 달치 자료를 봤을 때 차이가 있어 보여서 넣었던 조건이 3년치에서는 차이가 작아져 그 조건을 뺐습니다.</p>
+<div class="album single">
+<figure><img class="zoomable" loading="lazy" src="assets/timeline.png" alt="3D 모델링을 하던 시기와 매매 프로그램, 개인 비서를 만든 시기를 정리한 그림입니다."><figcaption>3D 모델링을 하던 시기와 매매 프로그램, 개인 비서를 만든 시기를 정리한 그림입니다.</figcaption></figure>
+</div>
+</details>
+</section>
+<section class="panel" id="tab-2" role="tabpanel" aria-labelledby="t2">
+<div class="sec-head"><h2>과거 자료로 매매 규칙을 시험한 기록</h2></div>
+<p class="story">AI 세 개가 똑같은 표를 내놓고도 계산이 틀린 적이 있습니다. 공통으로 쓴 프로그램이 시세를 하루 더 늦게 가져오고 있었습니다. <a href="#tab-3" data-goto="3">어느 날짜의 가격을 썼는지 확인한 과정</a>을 정리했습니다.</p>
+<p class="story">아래는 과거 시세로 계산한 모의 결과입니다. 2020년 6월부터 2023년 12월까지의 자료로 규칙을 정하고, 그 뒤인 2024년 1월부터 2026년 12월까지의 자료로 다시 계산했습니다. 이 두 번째 기간을 표에서는 OOS라고 적었습니다.</p>
+<h3 class="story-head">거래 비용을 세 배로 잡으면</h3>
+<p class="story">거래 비용을 평소의 세 배로 가정하자 한 조합의 연 수익률이 38.4%에서 26.9%로 내려갔습니다. 비용에 따라 차이가 얼마나 나는지 두 조합을 다시 계산해 봤습니다.</p>
   <div class="card pad" style="margin-bottom:14px">
     <div class="spread" style="margin-bottom:14px">
       <div class="chips" role="group" aria-label="비용 조건">
@@ -755,11 +973,11 @@ footer {border-top-color:var(--ink)}
       <svg id="oosChart" viewBox="0 0 860 330" role="img" aria-label="워크포워드 OOS 연 수익 비교 막대 차트"></svg>
     </div>
     <div class="legend">
-      <span><i style="background:#173A5E"></i>숏 오버레이 조합</span>
-      <span><i style="background:#9FB1C6"></i>기준선(롱 단독)</span>
-      <span><i style="background:#DCE4EC"></i>비용 스트레스 미측정</span>
+      <span><i style="background:#173A5E"></i>하락에 베팅하는 거래도 포함</span>
+      <span><i style="background:#9FB1C6"></i>비교 기준</span>
+<span><i style="background:#DCE4EC"></i>비용을 바꿔 보지 않은 조합</span>
     </div>
-    <p class="note" style="margin-top:2px">막대는 <b>OOS 연 수익률(%)</b>. 3배 비용은 숏 오버레이가 들어간 조합만 실측했습니다. 백테스트 결과이며 실현 수익이 아닙니다.</p>
+<p class="note">막대는 검증 기간의 연평균 복리 수익률입니다. 비용을 세 배로 설정한 값이 없는 곳은 비워 뒀습니다.</p>
   </div>
 
   <div class="card" style="margin-bottom:14px;overflow:hidden">
@@ -772,73 +990,21 @@ footer {border-top-color:var(--ink)}
       </table>
     </div>
   </div>
-
-  <div class="row" style="align-items:stretch;gap:14px">
-    <div class="card pad" style="flex:1 1 320px">
-      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">기각된 후보 — 버린 것도 결과입니다</h3>
+<p class="story">MDD는 자산이 고점에서 가장 많이 줄어든 폭입니다. Sharpe는 수익률이 얼마나 오르내렸는지 감안해 수익을 비교하는 지표입니다.</p>
+<details class="more"><summary>기존 규칙에 넣지 않은 세 가지 방법</summary>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>후보</th><th class="num">OOS</th><th class="num">MDD</th><th>이유</th></tr></thead>
           <tbody>
-            <tr><td>4시간봉 브레이크아웃</td><td class="num down">−9.9%</td><td class="num">−38.6%</td><td class="mutc">거래 63회 · 비용에 잠식</td></tr>
-            <tr><td>200일선 필터 숏</td><td class="num">+0.9%</td><td class="num">−38.3%</td><td class="mutc">필터가 신호를 죽임</td></tr>
-            <tr><td>데드크로스 단독</td><td class="num">+3.5%</td><td class="num">−19.3%</td><td class="mutc">파킹(연 4%)보다 낮음</td></tr>
+            <tr><td>4시간봉 브레이크아웃</td><td class="num down">−9.9%</td><td class="num">−38.6%</td><td class="mutc">거래 63회 · 거래 비용 부담</td></tr>
+            <tr><td>200일선 필터 숏</td><td class="num">+0.9%</td><td class="num">−38.3%</td><td class="mutc">조건을 붙이자 거래 기회가 줄었음</td></tr>
+            <tr><td>데드크로스 단독</td><td class="num">+3.5%</td><td class="num">−19.3%</td><td class="mutc">현금 대기 기준(연 4%)보다 낮음</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="note" style="margin:10px 0 0">표본 20회 미만 후보는 성적이 좋아도 채택하지 않습니다.</p>
-    </div>
-    <div class="card pad" style="flex:1 1 320px">
-      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">채택 전 통과해야 하는 게이트</h3>
-      <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--mut);line-height:1.9">
-        <li>워크포워드 <b>OOS 연 수익 &gt; 0</b> (IS에서 고른 파라미터로)</li>
-        <li>비용 <b>2배</b>에서도 부호 유지</li>
-        <li>부트스트랩 5% 분위가 치명적이지 않을 것</li>
-        <li>연도별 부호가 한 해에 몰리지 않을 것</li>
-        <li>거래 수 ≥ 20 · <b>청산 0건</b> (격리 청산가 사전 계산)</li>
-      </ul>
-      <p class="note" style="margin:10px 0 0">변동성 타겟팅 전략은 이 게이트 <b>9개 중 8개</b>를 통과했습니다(연 +12.8% · MDD −12.8%).</p>
-    </div>
-  </div>
-
-  <div class="sec-head" style="margin-top:28px">
-    <div>
-      <div class="eyebrow">06 · Leverage &amp; Inversion</div>
-      <h2>다중 레버리지 v3 — 배수를 조건에 맞춰 여는 구조</h2>
-    </div>
-    <span class="badge gray">지연 1일 · 세후 기준</span>
-  </div>
-  <p class="lead">레버리지와 인버스(리버스)는 “쓰느냐”가 아니라 <b>어떤 조건에서만 여느냐</b>로 검증했습니다. 배수는 계좌 요건과 변동성 문턱을 통과할 때만 열리고, 열리지 않은 배수는 1배로 남깁니다. 아래 수치는 전부 백테스트이며 실현 수익이 아닙니다.</p>
-
-  <div class="levers">
-    <article class="lever">
-      <h4>바이비트 — 상황별 배수 <span class="badge ok">실전</span></h4>
-      <p>상황(추세·변동성)에 따라 배수를 바꾸되, <b>목표변동성 60%</b>와 <b>청산거리 40% 가드</b>를 함께 걸었습니다. 매일 09:09에 다시 판단하고, 청산가가 가까워지면 먼저 줄입니다.</p>
-      <div class="kv"><span>2018~ 누적 수익</span><b>87.6% → 85.1%</b></div>
-      <div class="kv"><span>최대 낙폭</span><b>−81.7% → −60.7%</b></div>
-      <div class="kv"><span>목표변동성 40% 조합</span><b>낙폭 −51.1%</b></div>
-    </article>
-    <article class="lever">
-      <h4>미국 TQQQ (3배) <span class="badge warn">보류</span></h4>
-      <p>3배의 성과는 배수 자체가 아니라 <b>변동성 문턱(vol &lt; 32%)</b>에서 나왔습니다. 문턱을 넘는 날은 1배로 남깁니다. 기본예탁금 1,000만 원·사전교육 요건을 확인했고, 요건이 차기 전에는 주문하지 않습니다.</p>
-      <div class="kv"><span>알파의 원천</span><b>변동성 문턱</b></div>
-      <div class="kv"><span>요건</span><b>예탁금 + 사전교육</b></div>
-      <div class="kv"><span>당일 신호</span><b>vol 41.2% · 0주</b></div>
-    </article>
-    <article class="lever">
-      <h4>국내 418660 (2배) <span class="badge warn">보류</span></h4>
-      <p>사전교육 이수와 거래신청은 마쳤지만 예탁 평가금이 기본예탁금에 미달해 거래가 열리지 않았습니다. 90일 경과 뒤 500만 원 단계로 여는 설계를 택했고, 그 전에는 1배(<b>133690</b>)로 돕니다.</p>
-      <div class="kv"><span>현재</span><b>거래불가</b></div>
-      <div class="kv"><span>대안</span><b>133690 1배</b></div>
-      <div class="kv"><span>개시 설계</span><b>90일 · 500만 단계</b></div>
-    </article>
-  </div>
-
-  <div class="card pad" style="margin-bottom:14px">
-    <div class="spread" style="margin-bottom:10px">
-      <h3 style="font-size:14.5px;color:var(--navy)">인버스(리버스) 11개 조합 — 전부 기각</h3>
-      <span class="note">하락 구간(추세 OFF)에만 진입하는 조건부 비교</span>
-    </div>
+</details>
+<details class="more"><summary>하락장에서 현금으로 기다리는 경우도 비교해 봤습니다</summary>
+<p class="story">하락 신호가 뜰 때만 인버스 상품을 사는 조건으로 열한 가지 조합을 비교했습니다. 전날 종가를 보고 다음 날 시가에 거래하는 조건에서 전부 현금을 들고 기다리는 쪽보다 수익이 낮았고, 손실 폭도 컸습니다. 이 조건에서는 원래 규칙을 유지했습니다.</p>
     <div class="tbl-wrap">
       <table>
         <thead><tr><th>하락 구간 진입</th><th class="num">연 수익 (세후)</th><th class="num">MDD</th><th>판정</th></tr></thead>
@@ -850,818 +1016,20 @@ footer {border-top-color:var(--ink)}
         </tbody>
       </table>
     </div>
-    <p class="note" style="margin:10px 0 0">11개 조합 모두 현금보다 수익이 낮고 낙폭이 컸습니다. 1배 인버스는 기본예탁금 없이 매수할 수 있지만, 하락 구간을 맞히는 것보다 <b>현금으로 기다리는 쪽</b>이 지연 1일·세후 기준에서 우월했습니다. 판정은 “인버스 미도입, 현금·CD 유지”입니다.</p>
-  </div>
-
-  <div class="banner warn" style="margin-bottom:16px">
-    <div class="icon">!</div>
-    <div>
-      <div class="t">이 표를 만들던 중 백테스트 엔진의 지연 오류를 찾았습니다</div>
-      <div class="d">같은 엔진이 신호를 이틀 전 종가로 만들어 이틀 지연으로 계산하고 있었습니다. 실제 집행(1일 지연)으로 다시 돌리자 결론이 바뀌었고, 바꿔 두었던 규칙을 원복했습니다 — 문제 해결 탭 CASE 04.</div>
-    </div>
-  </div>
-
-  <div class="fig-card" style="margin-top:16px">
-    <div class="fig-head">
-      <div>
-        <h3>실측 백테스트 차트 — OOS 비교 &amp; 누적 배수 · 낙폭</h3>
-        <div class="note">모두 배수(1x)·비율(%) 기준이며 실현 수익이 아닙니다</div>
-      </div>
-      <span class="note">클릭하면 크게 봅니다</span>
-    </div>
-    <div class="fig-grid">
-      <figure class="fig-frame">
-        <img class="zoomable" src="assets/oos.png" alt="워크포워드 OOS 연 수익률 및 MDD 비교 막대 차트" loading="lazy">
-        <figcaption><b>후보군 OOS 비교</b> — BTC 보유 1배(+10.5%)·롱 단독(+31.6%) 대비 숏 오버레이 조합이 연 수익과 MDD 방어를 함께 개선했습니다.</figcaption>
-      </figure>
-      <figure class="fig-frame">
-        <img class="zoomable" src="assets/short_oos_curve.png" alt="바이비트 롱+숏 오버레이 누적 자본 배수, 드로우다운, 연도별 수익률 실측 차트" loading="lazy">
-        <figcaption><b>2020.06–2026.12 실측 곡선</b> — 상단 누적 배수(로그 스케일), 중단 낙폭(Drawdown), 하단 연도별 수익률로 하락장(2022·2026) 방어를 확인합니다.</figcaption>
-      </figure>
-    </div>
-  </div>
+</details>
+<details class="more"><summary>검증 기간의 그래프 두 장</summary>
+<div class="album">
+<figure><img class="zoomable" loading="lazy" src="assets/oos.png" alt="검증 기간에 조합별 결과가 어떻게 달라졌는지 표시했습니다."><figcaption>검증 기간에 조합별 결과가 어떻게 달라졌는지 표시했습니다.</figcaption></figure>
+<figure><img class="zoomable" loading="lazy" src="assets/short_oos_curve.png" alt="하락에 베팅하는 거래를 더해서 비교한 그래프입니다."><figcaption>하락에 베팅하는 거래를 더해서 비교한 그래프입니다.</figcaption></figure>
+</div>
+</details>
 </section>
-
-<!-- ══════════════ TAB 3 ══════════════ -->
-<section class="panel" id="tab-3" role="tabpanel" aria-labelledby="t3">
-  <div class="sec-head">
-    <div>
-      <div class="eyebrow">05 · Incidents &amp; Agents</div>
-      <h2>문제 해결 4건 &amp; AI 에이전트</h2>
-    </div>
-    <span class="note">단계를 누르면 그때의 판단이 열립니다</span>
-  </div>
-  <p class="lead">실제 운영 중에 발생한 장애를 <b>증상 → 추적 → 원인 → 최소 수정 → 재검증</b> 순서로 기록했습니다. 아래 CASE 04는 장애가 아니라 <b>AI 세 개가 같은 결론을 낸 표에서 오류를 찾아낸 사례</b>입니다. 금액은 모두 배수·비율 기준입니다.</p>
-
-  <article class="case">
-    <h3><span class="n">CASE 01</span>실잔고와 봇 장부가 어긋난 날</h3>
-    <div class="tags"><span class="badge">정합성</span><span class="badge">매시 대조기</span><span class="badge ok">당일 복구</span></div>
-    <div class="flow" data-flow="1">
-      <div class="step" data-i="0"><div class="k">증상</div><div class="s">대시보드 최상단에 경고 — 장부에 없는 보유분이 실계좌에 잡힘</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="1"><div class="k">추적</div><div class="s">대조 로그에서 해당 계좌·종목·수량을 먼저 특정</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="2"><div class="k">원인</div><div class="s">만기 지정 예외가 빠진 채 잔고만 남아 있던 케이스</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="3"><div class="k">최소 수정</div><div class="s">실매매 봇·본체 대조기 무수정, 예외 등록만</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="4"><div class="k">재검증</div><div class="s">다음 대조 사이클에서 ‘전부 맞음’ 확인</div><button class="btn-mini">열기 →</button></div>
-    </div>
-    <div class="note" data-detail="1" style="margin-top:10px"></div>
-  </article>
-
-  <article class="case">
-    <h3><span class="n">CASE 02</span>API가 실패하면 “0주”를 정상값처럼 돌려주던 버그</h3>
-    <div class="tags"><span class="badge">어댑터 규약</span><span class="badge">재시도 정책</span><span class="badge ok">재발 방지</span></div>
-    <div class="flow" data-flow="2">
-      <div class="step" data-i="0"><div class="k">증상</div><div class="s">잔고가 갑자기 0으로 보이는 날, 주문 판단이 흔들림</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="1"><div class="k">추적</div><div class="s">토큰 만료 시 빈 목록 응답 → 그대로 장부 반영</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="2"><div class="k">원인</div><div class="s">“실패”와 “실제 0건”을 같은 값으로 표현한 반환 규약</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="3"><div class="k">수정</div><div class="s">실패는 예외로 올리고, 조회 실패·0건을 분리 처리</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="4"><div class="k">재검증</div><div class="s">토큰 만료를 일부러 만들어 재시도 경로 확인</div><button class="btn-mini">열기 →</button></div>
-    </div>
-    <div class="note" data-detail="2" style="margin-top:10px"></div>
-  </article>
-
-  <article class="case">
-    <h3><span class="n">CASE 03</span>주문 필드 누락(에러코드 APBK1234) 추적과 핫픽스</h3>
-    <div class="tags"><span class="badge">핫픽스</span><span class="badge">에러코드 → payload</span><span class="badge ok">전량 체결 확인</span></div>
-    <div class="flow" data-flow="3">
-      <div class="step" data-i="0"><div class="k">증상</div><div class="s">매도 주문이 반복 거절 — 장 마감이 다가옴</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="1"><div class="k">추적</div><div class="s">거래소 에러코드 → 요청 payload 순으로 좁힘</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="2"><div class="k">원인</div><div class="s">지정가 필드 누락 — 시장가만 있던 경로 재사용</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="3"><div class="k">수정</div><div class="s">장 마감 후 핫픽스, 주문 전 필드 검사 추가</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="4"><div class="k">재검증</div><div class="s">전량 체결 확인 → 같은 요청 재발 0건</div><button class="btn-mini">열기 →</button></div>
-    </div>
-    <div class="note" data-detail="3" style="margin-top:10px"></div>
-  </article>
-
-  <article class="case">
-    <h3><span class="n">CASE 04</span>백테스트가 신호를 이틀 늦게 만들고 있었다</h3>
-    <div class="tags"><span class="badge">검증 도구 검증</span><span class="badge">3자 교차검증</span><span class="badge ok">원복·재검증</span></div>
-    <div class="flow" data-flow="4">
-      <div class="step" data-i="0"><div class="k">증상</div><div class="s">새 규칙으로 바꾼 뒤 비교표가 실집행과 맞지 않음</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="1"><div class="k">추적</div><div class="s">백테스트가 신호를 어느 시점 가격으로 잡는지 따라감</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="2"><div class="k">원인</div><div class="s">시프트가 두 번 — 이틀 전 종가로 신호를 만듦</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="3"><div class="k">수정</div><div class="s">실집행(1일 지연)으로 재계산 후 규칙 원복</div><button class="btn-mini">열기 →</button></div>
-      <div class="step" data-i="4"><div class="k">재검증</div><div class="s">해시 일치·주문 0건 확인, 3자 재합의로 마무리</div><button class="btn-mini">열기 →</button></div>
-    </div>
-    <div class="note" data-detail="4" style="margin-top:10px"></div>
-  </article>
-
-  <hr class="sep">
-
-  <div class="sec-head">
-    <div><h2 style="font-size:15.5px">AI 에이전트 — 개인 AI 비서와 멀티 에이전트 조직</h2></div>
-    <span class="note">2026.03 ~ 2026.10 · 1인 설계·운영, 2026.12 로컬 LLM 관제 추가</span>
-  </div>
-  <div class="fig-card">
-    <div class="fig-head">
-      <div>
-        <h3>전체 흐름 — 3D 모델링에서 4계좌 실전 시스템까지</h3>
-        <div class="note">2018~2026 누적 이력</div>
-      </div>
-      <span class="note">클릭하면 크게 봅니다</span>
-    </div>
-    <figure class="fig-frame">
-      <img class="zoomable" src="assets/timeline.png" alt="2018-2022 3D 모델링부터 2026.08-현재 4계좌 실전 시스템까지 타임라인" loading="lazy">
-    </figure>
-  </div>
-  <div class="agent">
-    <div class="card pad">
-      <div class="stats">
-        <div class="stat"><div class="v">76</div><div class="l">비서에 연결한 도구</div></div>
-        <div class="stat"><div class="v">1,491</div><div class="l">실사용 대화 건수</div></div>
-        <div class="stat"><div class="v">16</div><div class="l">페르소나 개별 LoRA</div></div>
-        <div class="stat"><div class="v">6,761</div><div class="l">운영 사이클</div></div>
-      </div>
-      <hr class="sep">
-      <h4 style="font-size:13px;color:var(--navy);margin-bottom:6px">에이전트가 숫자를 다루는 방식</h4>
-      <p style="margin:0;font-size:12.5px;color:var(--mut);line-height:1.7">
-        대화 → 도구 라우팅 → 실행 → <b>원장 대조</b> 순서로 돕니다. AI가 그럴듯한 숫자를 지어내는 문제를 겪은 뒤로,
-        숫자는 반드시 원장과 대조해 통과분만 쓰게 고정했습니다. 이 규칙은 지금 HeyARI의 장부 검증에도 그대로 이어집니다.
-      </p>
-      <div class="row" style="margin-top:12px">
-        <span class="badge">일정·기억</span><span class="badge">서버·NAS</span><span class="badge">PC 원격</span>
-        <span class="badge">봇 조작</span><span class="badge">알림</span><span class="badge">검증</span>
-      </div>
-    </div>
-    <div class="card pad">
-      <ul class="tl">
-        <li><div class="yr">2025.06</div><div class="tt">첫 자동매매 코드</div><div class="dd">Colab에서 빗썸 XRP 봇 — 실제 주문 0건.</div></li>
-        <li><div class="yr">2026.01</div><div class="tt">24시간 무인 운영</div><div class="dd">NAS Docker로 상시 가동 전환.</div></li>
-        <li><div class="yr">2026.03–10</div><div class="tt">개인 AI 비서</div><div class="dd">도구 76개 · 대화 1,491건 · 마지막 12.5일 사람 접속 0건.</div></li>
-        <li><div class="yr">2026.05–08</div><div class="tt">AI 직원 회사화</div><div class="dd">페르소나 16명 · 개별 LoRA 16개 · 사이클 6,761회.</div></li>
-        <li><div class="yr">2026.08–현재</div><div class="tt">4계좌 실전 시스템</div><div class="dd">봇 6 + 파킹 1 · 매시 대조 · 푸시 리포트.</div></li>
-      </ul>
-    </div>
-  </div>
-
-  <div class="card pad" style="margin-top:14px">
-    <div class="spread" style="margin-bottom:12px">
-      <div style="flex:1 1 520px">
-        <h3 style="font-size:14.5px;color:var(--navy)">로컬 LLM 관제 — 크레딧 0원으로 서버에서 도는 분석·감시 (2026.12)</h3>
-        <div class="note">외부 API 호출 없이 GPU 서버에 상주한 gpt-oss:120b(65GB)로 브리핑·공시 분류·악재 감시를 처리합니다. 읽기 전용 경로에만 두어 주문 계층과 분리했습니다.</div>
-      </div>
-      <span class="badge ok">USAGE 0회</span>
-    </div>
-    <div class="stats" style="grid-template-columns:repeat(4,1fr)">
-      <div class="stat"><div class="v">1,848<small style="font-size:12px">건</small></div><div class="l">DART 자사주 공시 분류 (약 12분)</div></div>
-      <div class="stat"><div class="v">+1.77%</div><div class="l">공시 후 5일 초과수익 (법 시행 후 +2.96%)</div></div>
-      <div class="stat"><div class="v">08:00</div><div class="l">매일 아침 브리핑 (첫 실행 21.7초)</div></div>
-      <div class="stat"><div class="v">26<small style="font-size:12px">회/일</small></div><div class="l">보유 6종목 악재 공시 감시</div></div>
-    </div>
-    <p class="note" style="margin:12px 0 0">셀프테스트 120/120 · DART API 대조 5/5 · 10건 형식 시험 JSON 10/10을 통과한 뒤 기준선을 쌓았습니다. 결과는 규칙을 <b>해제하는 근거</b>로도 썼습니다 — 갭 4% 이상 진입 상한은 3년 표본에서 차이가 없어(p=0.569) 11월 표본의 우연으로 보고 해제했고, 임직원 보상형은 유의하게 약해(p=0.015) 걸러 냅니다. 자사주 공시 필터는 <b>evt_live v1.5</b>(갭·손절 방어, 단위시험 33/33 PASS)로 실전에 적용했습니다.</p>
-  </div>
-
-  <div class="card pad" style="margin-top:14px">
-    <div class="spread">
-      <div style="flex:1 1 320px">
-        <h4 style="font-size:13.5px;color:var(--navy)">현장에서 시작된 시각화 — 2D 도면을 3D로</h4>
-        <p style="margin:4px 0 10px;font-size:12.5px;color:var(--mut);max-width:720px">
-          전기공사 현장에서 3D 모델링 역량으로 도면을 3D로 다시 세워 확인했습니다. 지금은 같은 방식으로 시스템 구조를
-          그림으로 그려 설명합니다 — 이 페이지의 구조도가 그 결과입니다.
-        </p>
-        <a class="badge" href="#tab-4" data-goto="4" style="text-decoration:none;cursor:pointer">두화전기 · 도면 3D화 → 04 탭에서 보기</a>
-      </div>
-      <a class="thumb-link" href="#tab-4" data-goto="4" title="04 배전반 3D화 탭으로 이동">
-        <img src="assets/poko_internal.png" alt="POKO 3001 주배전반 내부 3D 뷰 미리보기" loading="lazy">
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- ══════════════ TAB 4 ══════════════ -->
-<section class="panel" id="tab-4" role="tabpanel" aria-labelledby="t4">
-  <div class="sec-head">
-    <div>
-      <div class="eyebrow">04 · Electrical 3D</div>
-      <h2>배전반 3D화 — POKO 3001 · DH-2601</h2>
-    </div>
-    <span class="badge gray">가상 제작 모델 · 공개 3D</span>
-  </div>
-  <p class="lead">대륙상운 5160PS 예인선에 들어가는 주배전반을 <b>도면(POKO-3001, 두화전기 2026.11.30 기준)</b>만 보고 3D로 다시 세운 모델입니다. 부품 5,358개를 형상으로 쌓고, 전선 971가닥의 결선을 따라가며, 제작 전에 확인해야 할 18개 항목을 화면에서 하나씩 짚습니다. 현장에서 종이 도면을 펴 놓고 하던 확인을, 로그인 없이 브라우저에서 직접 돌려 볼 수 있게 옮긴 작업입니다. 아래에 두 번째 도면(DH-2601)으로 같은 작업을 한 번 더 했습니다.</p>
-
-  <div class="poko-viewer" style="margin-bottom:6px">
-    <div class="bar">
-      <div class="chips" role="group" aria-label="보기 전환">
-        <button class="chip" data-poko="ext" aria-pressed="true">외관</button>
-        <button class="chip" data-poko="int" aria-pressed="false">문 열기</button>
-        <button class="chip" data-poko="inner" aria-pressed="false">내부</button>
-        <button class="chip" data-poko="exp" aria-pressed="false">분해</button>
-      </div>
-      <a class="btn primary" href="https://claude.ai/artifact/Sdj2nBwEwRtsjbGsjkDnaT" target="_blank" rel="noopener">3D 모델 직접 조작해 보기 (새 창) ↗</a>
-    </div>
-    <div class="stage">
-      <figure data-poko-pane="ext" class="on">
-        <img class="zoomable" src="assets/poko_exterior.png" alt="POKO 3001 주배전반 외관 3D 뷰 — 도어 13짝이 닫힌 전면" loading="lazy">
-      </figure>
-      <figure data-poko-pane="int">
-        <img class="zoomable" src="assets/poko_internal.png" alt="POKO 3001 주배전반 문 열기 3D 뷰 — 도어 13짝이 열리고 내부 기기와 부스바·결선이 보이는 화면" loading="lazy">
-      </figure>
-      <figure data-poko-pane="inner">
-        <img class="zoomable" src="assets/poko_inner.png" alt="POKO 3001 주배전반 내부 3D 뷰 — 도어와 전면 기기를 숨겨 내부 기기·모선·결선이 드러난 화면" loading="lazy">
-      </figure>
-      <figure data-poko-pane="exp">
-        <img class="zoomable" src="assets/poko_exploded.png" alt="POKO 3001 주배전반 분해 3D 뷰 — 도어·내부기기·덕트·캐노피를 층별로 띄운 화면" loading="lazy">
-      </figure>
-    </div>
-    <div class="cap" id="pokoCap">외관 — 도어 13짝이 닫힌 상태입니다. 위의 공개 링크를 열면 외관 · 문 열기 · 내부 · 분해 4단계 뷰어와 부위 토글(외함 · 도어 · 전면기기 · 내부기기 · 부스바 · 덕트 · 결선 · 조명)을 직접 조작할 수 있습니다.</div>
-  </div>
-
-  <div class="specs">
-    <div class="spec"><div class="v">5,358<small>개</small></div><div class="l">부품 형상 (도어 13짝 · 판넬 7면)</div></div>
-    <div class="spec"><div class="v">971<small>가닥</small></div><div class="l">전선 (회로 28개 · 외부 케이블 107조)</div></div>
-    <div class="spec"><div class="v">18<small>항목</small></div><div class="l">제작 검토 — 확인 필요 7개</div></div>
-    <div class="spec"><div class="v">약 999<small>kg</small></div><div class="l">총 중량 (분할 운반 649 + 350)</div></div>
-  </div>
-
-  <div class="poko-2col" style="margin-top:16px">
-    <div class="card pad">
-      <div class="spread" style="margin-bottom:8px">
-        <h3 style="font-size:14.5px;color:var(--navy)">원본 종이 도면 — POKO 동력계통도 (E-002)</h3>
-        <span class="badge gray">입력 도면</span>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <figure style="margin:0">
-          <img class="zoomable" src="assets/poko_drawing_gen.png" alt="POKO 동력계통도 E-002 p.10 — MAIN SWITCH BOARD (AC GENERATOR PANEL)" loading="lazy" style="width:100%;height:230px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);background:#fff">
-          <figcaption class="note" style="margin:6px 0 0;font-size:11.5px">p.10 · 발전기반 (AC Generator Panel) — 클릭 확대</figcaption>
-        </figure>
-        <figure style="margin:0">
-          <img class="zoomable" src="assets/poko_drawing_feeder.png" alt="POKO 동력계통도 E-002 p.12 — MAIN SWITCH BOARD (AC 220V FEEDER PANEL)" loading="lazy" style="width:100%;height:230px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);background:#fff">
-          <figcaption class="note" style="margin:6px 0 0;font-size:11.5px">p.12 · 급전·기동반 (Feeder &amp; Starter Panel) — 클릭 확대</figcaption>
-        </figure>
-      </div>
-      <p class="note" style="margin:8px 0 0">실제 선박 주배전반의 종이 도면(E-002 계통도)에서 차단기 정격·결선·케이블 규격을 읽어 위 3D 모델로 재구성했습니다.</p>
-    </div>
-    <div class="card pad">
-      <div class="spread" style="margin-bottom:8px">
-        <h3 style="font-size:14.5px;color:var(--navy)">실물 사진 대조 · 결선 디테일 검수</h3>
-        <span class="badge">오차 검증</span>
-      </div>
-      <figure style="margin:0">
-        <img class="zoomable" src="assets/poko_compare.jpg" alt="기존 제작 실물 사진과 3D 모델 후면 계단식 모선, 상튜브 및 R 굽힘 개선 전후 비교" loading="lazy" style="width:100%;height:230px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#0f172a">
-      </figure>
-      <p class="note" style="margin:8px 0 0">기존 제작 실물 사진과 3D 모델 후면(계단식 모선 · 직선 인출 · 상튜브 · R 굽힘)을 나란히 대조해 결선 오류를 검수한 기록입니다.</p>
-    </div>
-  </div>
-
-  <div class="poko-2col" style="margin-top:16px">
-    <div class="card pad">
-      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">화면에서 되는 것</h3>
-      <ul class="poko-list">
-        <li><b>4단계 뷰어</b> — 외관 → 문 열기(도어 13짝이 열리며 내부 노출) → 내부(도어·전면기기 숨김) → 분해(도어·내부기기·덕트·캐노피를 층별로 띄움).</li>
-        <li><b>조립 순서 1~10단계</b> — 하단 슬라이더로 한 단계씩 쌓아 올리며, 각 단계에 무엇이 들어가는지 문장으로 함께 보여 줍니다.</li>
-        <li><b>결선 추적</b> — 전선을 누르면 같은 선번 전체가 주황색, 케이블은 노란색으로 표시되고 양 끝 단자가 나옵니다.</li>
-        <li><b>제작 검토 18개 항목</b> — 도면과 대조해 확인이 필요한 7개를 따로 표시. 클릭하면 해당 지점으로 확대되고, 가까이 가면 압착단자·나사까지 드러납니다.</li>
-      </ul>
-    </div>
-    <div class="card pad">
-      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">기준과 출처</h3>
-      <div class="tbl-wrap" style="border:0">
-        <table style="min-width:0">
-          <tbody>
-            <tr><th style="width:78px;background:transparent;border-bottom:1px solid var(--line2)">대상</th><td style="white-space:normal">대륙상운 5160PS 예인선</td></tr>
-            <tr><th style="background:transparent;border-bottom:1px solid var(--line2)">도면</th><td style="white-space:normal">POKO-3001 (두화전기, 2026.11.30)</td></tr>
-            <tr><th style="background:transparent;border-bottom:1px solid var(--line2)">외형</th><td style="white-space:normal">W3000 × H1800 × D580 (도어 포함 610) · 캐노피 200 돌출 · 베이스 75</td></tr>
-            <tr><th style="background:transparent;border-bottom:1px solid var(--line2)">도장</th><td style="white-space:normal">7.5BG 7/2 (sRGB #96B3B1)</td></tr>
-            <tr><th style="background:transparent">구분</th><td style="white-space:normal"><b>가상 제작 모델</b> — 실물 제작물이 아닙니다</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="note" style="margin:10px 0 0">외형·전면 기기 배치·부품 사양은 도면 기준이고, 내부 배치(마운팅 플레이트 · 모선 경로 · 덕트)는 도면에 없어 <b>설계안으로 그린 부분</b>입니다. 모델 안에서도 이 구분을 숨기지 않고 표시해 두었습니다.</p>
-    </div>
-  </div>
-
-  <div class="card pad" style="margin-top:14px">
-    <div class="spread">
-      <div>
-        <h4 style="font-size:13.5px;color:var(--navy)">왜 이 작업이 여기 있나</h4>
-        <p style="margin:4px 0 0;font-size:12.8px;color:var(--mut);max-width:760px;line-height:1.7">
-          전기공사 현장에서 도면을 확인하는 일은 사람이 눈으로 짚는 일이었습니다. 이 모델은 그 확인을 <b>누가 봐도 같은 형태로 재현되는 화면</b>으로 바꾼 시도이고,
-          지금은 같은 방식으로 HeyARI의 실행 구조와 전략 검증 결과를 그림으로 그려 설명합니다. 3D 모델링(2018~2022) → 배전반 도면 3D화 → 시스템 시각화로 이어지는 한 줄기입니다.
-        </p>
-      </div>
-      <a class="btn" href="https://claude.ai/artifact/Sdj2nBwEwRtsjbGsjkDnaT" target="_blank" rel="noopener">공개 3D 아티팩트 열기 ↗</a>
-    </div>
-  </div>
-
-  <!-- ─────────── DH-2601 (두 번째 도면) ─────────── -->
-  <div class="sec-head" style="margin-top:38px">
-    <div>
-      <div class="eyebrow">04 · Electrical 3D · 두 번째 도면</div>
-      <h2>DH-2601 주배전반 3D화</h2>
-    </div>
-    <span class="badge gray">가상 제작 모델 · 2026.12.09</span>
-  </div>
-  <p class="lead">(주)흥해 5220PS 예인선용 주배전반을 <b>두화전기 도면 DH-2601(50쪽) + 계통도 E-002</b> 기준으로 다시 세운 두 번째 모델입니다. 판넬 8면 · 도어 23짝 · 부품 형상 5,791개, 전선 1,009가닥(회로 29개 · 외부 케이블 114조)을 도면의 선번 그대로 옮겼고 총 중량은 약 1,077kg입니다. POKO-3001과 같은 순서(도면 → 형상 → 결선 → 검사 → 대조)로 만들어, 서로 다른 두 도면을 같은 화면 언어로 비교할 수 있습니다.</p>
-
-  <div class="poko-viewer" style="margin-bottom:6px">
-    <div class="bar">
-      <div class="chips" role="group" aria-label="보기 안내"><span class="badge gray">외관 · 문 열기 · 내부 · 분해 4단계 뷰</span></div>
-      <span class="note" style="margin:0">아티팩트 화면 캡처</span>
-    </div>
-    <div class="stage">
-      <figure class="on">
-        <img class="zoomable" src="assets/dh2601_exterior.png" alt="DH-2601 주배전반 3D 외관 뷰 — 판넬 8면·도어 23짝이 닫힌 전면과 오른쪽 모델 요약(형상 5,791개, 전선 1,009가닥, 총 중량 1,077kg)" loading="lazy">
-      </figure>
-    </div>
-    <div class="cap">외관 — 도어 23짝이 닫힌 전면입니다. 오른쪽 요약에 형상 5,791개 · 도어 23짝 · 판넬 8면, 제작 검토 19개 항목 중 확인 필요 4개가 표시됩니다.</div>
-  </div>
-
-  <div class="specs">
-    <div class="spec"><div class="v">5,791<small>개</small></div><div class="l">부품 형상 (도어 23짝 · 판넬 8면)</div></div>
-    <div class="spec"><div class="v">1,009<small>가닥</small></div><div class="l">전선 (회로 29개 · 외부 케이블 114조)</div></div>
-    <div class="spec"><div class="v">19<small>항목</small></div><div class="l">제작 검토 — 확인 필요 4개</div></div>
-    <div class="spec"><div class="v">약 1,077<small>kg</small></div><div class="l">총 중량 (분할 운반 388 + 689)</div></div>
-  </div>
-
-  <div class="poko-2col" style="margin-top:16px">
-    <div class="card pad">
-      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">모델에서 잰 검사 결과</h3>
-      <ul class="poko-list">
-        <li><b>관통 0건</b> — 전선·심선·케이블이 철판·기기·모선을 뚫는 곳이 없습니다.</li>
-        <li><b>허공 단자 0곳</b> — 단자 1,866곳 모두 전선이 물려 있습니다.</li>
-        <li><b>이격</b> — 모선 탭 러그에서 다른 상까지 37.5mm, 접지까지 20.1mm · 상간 20.0mm · 충전부–접지 22.0mm.</li>
-        <li><b>겹침·간섭</b> — 부품 겹침 0건, 도어 간섭 0건. 전선끼리 겹쳐 그려진 곳은 164쌍 남았습니다(POKO 119쌍).</li>
-      </ul>
-    </div>
-    <div class="card pad">
-      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">대조 탭에서 걸러 낸 것</h3>
-      <ul class="poko-list">
-        <li><b>정격 불일치 25건</b> — 도면끼리 차단기 정격·케이블이 다른 회로. P-15·P-24는 p.20·21에 60/63A로 적혀 있는데 명판표는 16A·32A입니다.</li>
-        <li><b>케이블 허용전류 초과 14건</b> — 차단기 정격이 케이블 허용전류보다 큰 회로(예: SCB 150A / TPYC-25 84A).</li>
-        <li><b>선번 어긋남</b> — GP2-4 단자표 선번이 회로도와 2씩 달라 회로도 기준으로 결선했습니다.</li>
-        <li><b>발열 검토</b> — 급전반 수직모선 40×5가 차단기 정격합 75%(638A)에서 92.7°C로 계산돼 확인이 필요합니다.</li>
-      </ul>
-    </div>
-  </div>
-
-  <div class="card pad" style="margin-top:14px">
-    <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">기준과 한계</h3>
-    <div class="tbl-wrap" style="border:0">
-      <table style="min-width:0">
-        <tbody>
-          <tr><th style="width:86px;background:transparent;border-bottom:1px solid var(--line2)">대상</th><td style="white-space:normal">(주)흥해 5220PS 예인선 · D.H. 조선</td></tr>
-          <tr><th style="background:transparent;border-bottom:1px solid var(--line2)">도면</th><td style="white-space:normal">DH-2601 (두화전기, 50쪽) + 계통도 E-002</td></tr>
-          <tr><th style="background:transparent;border-bottom:1px solid var(--line2)">외형</th><td style="white-space:normal">W3600 × H1800 × D580 (도어 포함 610) · 캐노피 200 돌출 · 베이스 75</td></tr>
-          <tr><th style="background:transparent;border-bottom:1px solid var(--line2)">결선 범위</th><td style="white-space:normal">p.14~42 선번 그대로 · 기동반 16유닛 · 발전기·ACB 인터록 · 육전 · 비상정지 · 축전지반</td></tr>
-          <tr><th style="background:transparent">남은 것</th><td style="white-space:normal">Y-Δ 유닛 6대 동력선 경로, 육전 수전함·조합반(p.43~47) 미포함</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="note" style="margin:10px 0 0">외형·전면 기기 배치·부품 사양은 도면 기준이고, 내부 배치(마운팅 플레이트 · 모선 경로 · 덕트)는 도면에 없어 <b>설계안으로 그린 부분</b>입니다. 도면과 다르게 잡은 두 곳(기동반 네 방식 결선, SCB 50mm² 전선)도 모델 안에 표시해 두었습니다.</p>
-  </div>
-</section>
-
-<!-- ══════════════ TAB 5 ══════════════ -->
-<section class="panel" id="tab-5" role="tabpanel" aria-labelledby="t5">
-  <div class="sec-head">
-    <div>
-      <div class="eyebrow">03 · Product Build</div>
-      <h2>창업 시뮬레이터</h2>
-    </div>
-    <span class="badge ok" id="game-release">공개 플레이 중</span>
-  </div>
-  <p class="lead"><b>“내 돈으로 이 자리에 가게를 열면 첫 월세를 내고 얼마가 남을까?”</b> 실제로 계약금을 걸기 전에 창업의 전 과정을 경험할 수 있도록 기획했습니다. 매물을 보러 다니는 날에도 생활비가 들고, 대출과 계약, 공사와 인허가에 쓴 돈과 시간만큼 개업 후 쓸 수 있는 자금이 줄어듭니다.</p>
-
-  <div class="play-banner">
-    <div class="play-banner-in">
-      <div>
-        <div class="play-kicker">직접 창업해 보기</div>
-        <h3>상권을 고르고 매물을 둘러보세요</h3>
-        <p class="note">로그인 없이 시작하면 이 브라우저에 저장됩니다. 다른 기기에서 이어 하려면 같은 Google 계정으로 로그인한 뒤 <b>계정 저장 완료</b>를 확인하세요.</p>
-        <p class="note">이미 시작한 가게는 백업 코드를 복사한 뒤 로그인해서 <b>기존 가게 가져오기</b>에 붙여 넣으세요.</p>
-      </div>
-      <div class="play-actions">
-        <a class="btn primary play-btn" href="game/" target="_blank" rel="noopener">로그인 없이 플레이 ↗</a>
-        <a class="btn play-btn" href="https://my-shop-sim-7kmt.crispowlet262144.chatgpt.site/" target="_blank" rel="noopener noreferrer">Google로 로그인하고 플레이 ↗</a>
-      </div>
-    </div>
-  </div>
-  <article class="case" style="margin:16px 0">
-    <h3><span class="n">본편 · 매물 비교</span>월세가 36만 원 싼 가게에 한 달 뒤 남은 돈은?</h3>
-    <p class="field-proof">초기 자본 1억 5천만 원으로 대출 없이 독립 카페를 열었습니다. 골목의 삼화상가는 매달 월세가 360,076원 저렴했지만, 면적이 넓고 누수 흔적으로 공사비가 가산됐습니다. <b>첫 월말에 남은 현금은 대로변 가게보다 10,479,008원 적었습니다.</b></p>
-    <div class="tbl-wrap">
-      <table class="sim-compare" aria-label="같은 자본과 운영 조건에서 카페 매물 두 곳을 비교한 게임 결과">
-      <thead><tr><th scope="col">게임 속 조건</th><th scope="col">대로변 · 태양프라자</th><th scope="col">골목 · 삼화상가</th></tr></thead>
-      <tbody>
-        <tr><td>면적</td><td>70㎡</td><td>86㎡</td></tr>
-        <tr><td>월세 (부가세 별도)</td><td>1,789,023원</td><td>1,428,947원</td></tr>
-        <tr><td>시설비</td><td>50,468,579원</td><td>68,204,680원</td></tr>
-        <tr><td>초기 투자 합계</td><td>86,737,085원</td><td>97,173,444원</td></tr>
-        <tr><td>첫 월말 현금</td><td><b>57,517,068원</b></td><td><b>47,038,060원</b></td></tr>
-        <tr><td>90일 뒤 현금</td><td>47,421,768원</td><td>37,175,420원</td></tr>
-      </tbody>
-      </table>
-    </div>
-    <p class="note" style="margin:10px 0 0">두 매장 모두 90일째 영업 중이었습니다. 첫 월말은 게임 23일째로, 첫 월세는 일할 계산됩니다. 이 사례에서는 매달 내는 월세를 줄여도 시작할 때 더 든 돈이 석 달 안에 회수되지 않았습니다.</p>
-    <details style="margin-top:10px"><summary style="cursor:pointer">비교 조건과 재현 방법</summary>
-      <p class="note" style="margin-top:8px">공개판 v2.1.0의 게임 코드를 Node.js에서 실행했습니다. 전국 소규모상가 평균, 1층, 중급 인테리어, 개업 준비 14일, 개업 인원 2명, 재료 5일분을 공통으로 설정했습니다. 난수 시드를 12345로 고정하고 상황마다 첫 선택지를 골라 각 매장을 두 번씩 검증했습니다. 일반 플레이에서는 매물과 사건이 달라집니다.</p>
-    </details>
-  </article>
-  <article class="case" style="margin:16px 0">
-    <h3><span class="n">플레이 의견</span>난이도와 목표를 어떻게 알려 줄까?</h3>
-    <p class="field-proof">지인들에게 배포한 뒤 난이도와 목표가 모호하다는 의견을 받아 패치했습니다. 현재는 시작 화면에 손님 수 보정과 보상 여부를 적고, 한 번의 영업에서 도전할 일과 긴 기간에 걸쳐 달성할 목표를 나누어 보여 줍니다.</p>
-    <ul class="poko-list">
-      <li><b>첫 저녁</b>　월세를 냈는지, 응대 인원을 채웠는지, 재료를 정해진 양 이하로 남기며 흑자를 냈는지 세 가지 기준으로 별을 매깁니다.</li>
-      <li><b>본편 난이도</b>　쉬움은 손님 수를 2배, 보통은 1.5배로 보정합니다. 현실 모드는 손님 수 보정과 업적 보상이 없습니다.</li>
-      <li><b>본편 목표</b>　이번 주에는 ‘놓친 손님 0명’ 같은 과제에 도전하고, 3년 결산에서는 폐업하지 않고 순자산을 시작 자본 이상으로 유지했는지 봅니다.</li>
-    </ul>
-  </article>
-  <article class="case" style="margin:16px 0">
-    <h3><span class="n">저녁 체험 3편</span>손님을 더 받았는데 월세가 모자란 이유</h3>
-    <p class="note">‘오늘 저녁 맡아보기’를 누르면 1편 한식당의 12명 회식으로 시작합니다. 상단에서 <b>3편</b>을 선택하면 카페의 ‘모임 예약’으로 이동합니다.</p>
-    <p class="field-proof">카페에 독서 모임 10명이 예약을 요청했습니다. 현재 잔액은 157만 원, 오늘 낼 월세는 158만 2천 원입니다. 남은 재료가 14인분이라면 어디서 얼마나 더 사야 할까요?</p>
-    <p class="note" style="margin-bottom:12px">두 번 모두 <b>‘예약을 받는다’</b>와 마지막 <b>‘남은 직원에게 맡긴다’</b>를 선택하세요. 중간에 구매처와 수량만 달리하면 아래 결과를 비교할 수 있습니다.</p>
-      <div class="tbl-wrap">
-        <table aria-label="같은 카페에서 구매처와 수량을 바꾼 두 결과">
-          <thead><tr><th scope="col">추가 구매</th><th scope="col">재료비 지출</th><th scope="col">저녁 매출</th><th scope="col">월세 차감 후</th></tr></thead>
-          <tbody>
-            <tr><td>마트 8인분</td><td>21,000원</td><td>129,800원</td><td>3,331원 남음</td></tr>
-            <tr><td>도매 18인분</td><td>37,800원</td><td>141,600원</td><td>10,578원 부족</td></tr>
-          </tbody>
-        </table>
-      </div>
-    <p class="note" style="margin-top:10px">도매로 사면 손님 두 명을 더 받아 매출이 11,800원 늘어납니다. 카드 대금은 2영업일 뒤에 들어와 당일 입금액은 2,891원만 늘어납니다. 추가 재료비 16,800원은 바로 나가서 오히려 월세를 낼 돈이 부족해집니다.</p>
-  </article>
-    <div class="work-log" aria-label="게임에서 경험하는 창업 과정">
-      <article>
-        <span>01 · 상권 조사와 계약</span>
-        <h3>월세 151만 원인 가게의 첫 비용은?</h3>
-        <p>한 매물은 보증금 2,903만 원, 중개보수 162만 원, 시설·인테리어비 4,798만 원이 듭니다. 1억 5천만 원에서 7,863만 원을 쓰면 7,137만 원이 남습니다. 천장에 누수 흔적이 보이면 수리비도 다시 따져야 합니다.</p>
-      </article>
-      <article>
-        <span>02 · 자금 조달과 개업 준비</span>
-        <h3>아직 문을 열지 못해도 돈이 나갑니다</h3>
-        <p>보유 자금과 대출 조건을 살피고, 직접 창업할지 가맹 계약을 맺을지 결정합니다. 매물을 보러 다니는 동안에도 생활비가 들고 공사와 인허가에는 시간이 걸립니다. 개업일까지 쓸 돈과 영업을 시작한 뒤 남겨 둘 돈을 함께 계산해야 합니다.</p>
-      </article>
-      <article>
-        <span>03 · 영업과 정산</span>
-        <h3>오늘 번 돈으로 오늘 월세를 낼 수 있을까?</h3>
-        <p>재료비는 발주할 때 나가지만 카드 매출은 정산일이 지나야 들어옵니다. 매출이 늘어도 월세를 낼 현금이 부족할 수 있습니다. 첫해 누적 손익과 가용 자금을 비교하고, 영업을 접을 때는 남은 채무까지 정산합니다.</p>
-      </article>
-    </div>
-    <p class="field-proof"><b>현실을 게임 규칙으로 옮긴 방법</b>　한국부동산원의 17개 시·도 254개 상권 시세와 업종별 통계, 대출 금리 자료를 참고했습니다. 자료에 없는 매출 추정 방식과 폐기율 등은 게임 속 가정으로 표시했습니다. 화면에 나오는 점포와 손익은 선택을 비교하기 위한 모의 사례입니다.</p>
-    <article class="case" style="margin-bottom:16px">
-      <h3>폐업할 때 미납 부가세가 빠지는지 확인했습니다</h3>
-      <p class="field-proof">같은 날 폐업하는 두 가게에서 부가세 납부 시점만 바꿨더니 납부를 미룬 쪽에 재창업 자금이 100만 원 더 남았습니다. 저는 미납액만 한 번 차감하도록 기준을 정하고, AI에 계산 경로 추적과 수정안·테스트 작성을 맡겼습니다. 수정 뒤 두 저장 파일을 직접 다시 열어 잔액이 모두 53,402,314원으로 같아진 것을 확인했습니다.</p>
-      <p class="note">수정 당시 코드　<a href="https://github.com/kmt1379-sys/heyari-portfolio/blob/1f0c4e1143924c8a24f5d5d83234ad066e6def0c/game/app.js#L5084-L5094" target="_blank" rel="noopener noreferrer">미납 세금 계산 ↗</a>　·　<a href="https://github.com/kmt1379-sys/heyari-portfolio/blob/1f0c4e1143924c8a24f5d5d83234ad066e6def0c/game/app.js#L9674-L9688" target="_blank" rel="noopener noreferrer">폐업 정산에서 차감 ↗</a></p>
-    </article>
-  <div class="fig-card">
-    <div class="fig-head">
-      <div>
-        <h3>초기 개발 화면 · 창업 설정부터 가게 영업까지 (2026.12.13 캡처)</h3>
-        <div class="note">버전 63, 개발 4일차 화면입니다. 업종·매출·금액은 게임 안의 예시 값입니다.</div>
-      </div>
-      <span class="note">클릭하면 크게 봅니다</span>
-    </div>
-    <div class="fig-grid">
-      <figure class="fig-frame">
-        <img class="zoomable" src="assets/newgame_title_v3.jpg" alt="창업 시뮬레이터 시작 화면 — 골목 상가 거리 일러스트 위 나무 간판, 새로 창업하기·지난 개업 결과·도움말·용어 버튼, 수치 기준일 2026-12-09" loading="lazy">
-        <figcaption><b>1. 시작 화면</b> — 동네 골목 상가를 그린 타이틀 화면입니다. <b>새로 창업하기</b> · <b>지난 개업 결과</b> · <b>도움말·용어</b> 세 갈래로 시작하고, 오른쪽 위에 자동 저장과 수치 기준일(2026-12-09)이 표시됩니다. 화면 아래에는 공개 자료를 기준으로 하고 가정은 「가정」으로 표시한다는 원칙을 한 줄로 적어 두었습니다.</figcaption>
-      </figure>
-      <figure class="fig-frame">
-        <img class="zoomable" src="assets/newgame_setup_v3.jpg" alt="창업 설정 1단계 업종과 자리 화면 — 창업 컨설턴트 계약 150만원, 예상 개업 비용 계산서 임대 보증금 4,292만원·중개보수 240만원·시설 인테리어 4,807만원 합계 9,339만원, 남는 운영자금 5,661만원, 업종 11개" loading="lazy">
-        <figcaption><b>2. 창업 설정 — 업종과 자리</b> — 1단계에서 업종 11개 중 하나를 고르고, 창업 컨설턴트 계약(150만원 · 부가세 포함)을 할지 직접 준비할지 정합니다. 오른쪽 계산서는 임대 보증금 4,292만원 · 중개보수(상한 0.9%) 240만원 · 시설·인테리어(중급) 4,807만원을 더해 합계 9,339만원, 보유 현금+대출 1.5억에서 빼고 남는 운영자금 5,661만원을 바로 보여 줍니다. 월 고정지출(월세 224만원 · 공과금·관리비 35만원)과 대출 첫 달 상환까지 같은 화면에서 잡히고, 자금과 대출 → 주요 설비 → 가게 설정 3단계가 이어집니다.</figcaption>
-      </figure>
-      <figure class="fig-frame">
-        <img class="zoomable" src="assets/newgame_property_v3.jpg" alt="매물 보러 다니기 1일째 화면 — 미래타워 2층 대로변 98㎡·월세 151만원, 초기 비용 7,863만원·계약 후 잔액 7,137만원, 현장 확인(천장 물 샌 자국), 등기부등본·건축물대장 발급, 임대료 협상" loading="lazy">
-        <figcaption><b>3. 매물 보러 다니기</b> — 후보 매물을 목록에 두고 하루에 두 곳까지 현장에 가 봅니다. 미래타워 2층(대로변 98㎡ · 월세 151만원 · 권리금 없음)은 임대 보증금 2,903만원 · 중개보수(상한 0.9%) 162만원 · 시설·인테리어 4,798만원을 더해 초기 비용 7,863만원, 계약 후 잔액 7,137만원이 됩니다. 현장 확인에는 낮·저녁 손님 흐름으로 본 기대 월매출(약 1,989만원)과 천장에 물이 샌 자국(공사비 10% 추가) 같은 것이 붙고, 등기부등본(700원)·건축물대장(무료)을 떼어 본 뒤 임대료 협상으로 넘어갑니다. 매물을 보러 다니는 동안에도 생활비가 하루 8만원씩 나갑니다.</figcaption>
-      </figure>
-      <figure class="fig-frame">
-        <img class="zoomable" src="assets/newgame_ingame_v3.jpg" alt="한식 음식점 가게 영업 화면 — 2026.12.26 14시, 오늘 매출 17만원·받은 손님 11명·평균 대기 7.5분·청결도 100, 가게 안 좌석 5/58·직원 5명, 손님 대화 기록" loading="lazy">
-        <figcaption><b>4. 가게 영업 중</b> — 한식 음식점으로 문을 연 2026년 12월 26일(토) 오후 2시 화면입니다. 왼쪽 운영 탭(가게 · 사장 · 직원 · 근무표 · 채용 · 운영 · 손님 · 상권 · 관공서·은행 · 메뉴 · 매장 · 장부 · 사건 …)에서 가게를 고르면, 가게 안 배치도 위로 손님·직원·대기 손님이 움직이고 좌석 5/58 · 근무 2명이 표시됩니다. 오른쪽에는 오늘 매출 17만원 · 받은 손님 11명(놓친 손님 없음) · 평균 대기 7.5분 · 청결도 100, 그 아래에 손님 대화 기록(“근처 오피스 빌딩에서 일하는데 점심 먹으러 왔어요.” — 11시 장하준)과 시간대별 손님이 쌓입니다. 아래에는 사장 피로 0(거뜬함) · 스트레스 30(보통) · 점검 업무 3건이 붙습니다.</figcaption>
-      </figure>
-    </div>
-  </div>
-
-  <div class="specs">
-    <div class="spec"><div class="v">11<small>개 업종</small></div><div class="l">업종과 입지에 따라 달라지는 개업 비용</div></div>
-    <div class="spec"><div class="v">16<small>개</small></div><div class="l">운영 탭 — 가게부터 장부·사건까지</div></div>
-    <div class="spec"><div class="v">254<small>곳</small></div><div class="l">17개 시·도 상권 시세 · 통계 45개</div></div>
-    <div class="spec"><div class="v">296<small>개</small></div><div class="l">사건 창 · 대출 8종 · 기관 8곳</div></div>
-  </div>
-
-  <div class="poko-2col" style="margin-top:16px">
-    <div class="card pad">
-      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">초기 설계에서 참고한 시장 자료</h3>
-      <ul class="poko-list">
-        <li><b>업종별 면적·매출</b> — 2025 외식업체 경영실태조사 평균과 2% 안에서 맞췄습니다(1차 반영 완료). 카페 77㎡ 연 1.9억 · 한식 108㎡ 연 2.9억 · 분식 44㎡ 연 1.9억 · 치킨 54㎡ 연 2.5억.</li>
-        <li><b>지역별 매출</b> — 2024년 통계청 프랜차이즈 통계를 참고해 게임에 지역별 차이를 반영했습니다.</li>
-        <li><b>상권 시세</b> — 한국부동산원 2026년 3분기 17개 시·도 254개 상권 시세에 국토교통부 실거래가와 통계청 소상공인실태조사를 겹쳐 보정했습니다.</li>
-        <li><b>대출 8종</b> — 한국은행·서민금융진흥원·소상공인시장진흥공단 자료를 참고해 보유 현금과 신용, 주택 보유 여부에 따라 게임에서 조달 가능한 자금과 이자 부담이 달라지도록 설계했습니다.</li>
-      </ul>
-    </div>
-    <div class="card pad">
-      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">출처 45개, 가정은 가정이라고 적었습니다</h3>
-      <ul class="poko-list">
-        <li><b>출처 있는 수치 45개</b> — 「수치·출처」 탭에서 출처 링크와 함께 표로 공개합니다.</li>
-        <li><b>확인 필요 23개</b> — 기준일이 6개월 넘은 값은 따로 묶어 표시합니다(2026.12.13 기준 23개).</li>
-        <li><b>가정</b> — 통계가 없는 항목(면적-매출 비례, 상권 급수 차등, 재료 폐기분 9%)은 화면에 「가정」으로 표시해 출처 값과 분리했습니다.</li>
-        <li><b>고친 값</b> — 수정한 수치는 JSON으로 내보내고 다시 가져올 수 있습니다.</li>
-      </ul>
-    </div>
-  </div>
-
-  <div class="poko-2col" style="margin-top:14px">
-    <div class="card pad">
-      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">행정 절차가 게임 규칙입니다</h3>
-      <ul class="poko-list">
-        <li><b>8개 기관</b> — 위생교육장 · 보건소 · 구청 · 세무서 · 은행 · 신용보증재단 등을 평일 09~18시 운영 시간과 소요 시간으로 배치했습니다. 밤에 가면 문이 닫혀 있습니다.</li>
-        <li><b>순서</b> — 영업신고 · 위생교육 · 보건증 · 사업자등록을 순서대로 밟아야 개업할 수 있습니다. 하나라도 빠지면 영업 시작이 막힙니다.</li>
-        <li><b>준비 기간</b> — 개업 준비는 날짜 단위로 흐릅니다(매물 보러 다니기 1일째 · 개업 후 영업 중 14시). 공사 완료·인허가 승인·직원 면접까지 남은 날이 화면에 표시됩니다.</li>
-      </ul>
-    </div>
-    <div class="card pad">
-      <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">어제 왜 손님을 놓쳤는지 분해합니다</h3>
-      <ul class="poko-list">
-        <li><b>원인 분해</b> — 어제 매출과 놓친 손님을 자재가 다 떨어짐 · 라이벌과의 경쟁 · 앞 가게에서 넘어온 손님 · 계산 등 항목으로 나눠 보여 줍니다.</li>
-        <li><b>시간대 막대</b> — 어느 시간에 사람이 들어오고 어느 시간에 비는지 막대로 보입니다.</li>
-        <li><b>손님 대화 기록</b> — “근처 오피스 빌딩에서 일하는데 점심 먹으러 왔어요.” 같은 손님 말이 기록으로 남아 판단 근거가 됩니다.</li>
-        <li><b>상권 지도</b> — 같은 업종 라이벌과 손님을 보내 주는 연계 매장을 그림 위에 배치해, 경쟁으로 인한 손님 증감(+18%)과 어제 연계 손님 수를 한눈에 보게 했습니다.</li>
-      </ul>
-    </div>
-  </div>
-
-  <div class="card pad" style="margin-top:14px">
-    <h3 style="font-size:14.5px;color:var(--navy);margin-bottom:8px">개발 과정과 역할 분담</h3>
-    <ul class="poko-list">
-      <li><b>직접 맡은 일</b> — 실제 창업 과정에서 어떤 순서로 결정을 내리는지 조사하고, 매물 선택과 자금 조달, 개업 일정, 영업과 정산의 규칙을 설계했습니다. 같은 자본으로 다른 선택을 해 보며 예상 비용과 실제 게임 장부를 대조했습니다.</li>
-      <li><b>Claude와 ChatGPT</b> — 세금·보험·시세 계산과 상태 관리 코드, 화면 시안, 아이콘과 삽화 제작에 활용했습니다.</li>
-      <li><b>검증</b> — 부가세 정산 오류는 제가 직접 두 조건을 대조하면서 발견했고, 패치 뒤 같은 저장 파일을 불러와 잔액을 재검사했습니다.</li>
-    </ul>
-  </div>
-
-  <div class="card pad" style="margin-top:14px">
-    <div class="spread">
-      <div style="flex:1 1 560px">
-        <h4 style="font-size:13.5px;color:var(--navy)">끝까지 플레이했을 때 무엇이 남을까?</h4>
-        <p style="margin:4px 0 0;font-size:12.8px;color:var(--mut);max-width:800px;line-height:1.75">
-          운영자금 마련 방법 네 가지를 비교하고, 첫해 누적 손익과 실제로 쓸 수 있는 돈을 따로 확인하도록 화면을 다듬었습니다. Codex를 활용해 채무 정산과 저장 복구를 검증했습니다.
-        </p>
-        <p class="note" style="margin:8px 0 0;max-width:800px">개발판에서는 가맹 계약 사례 19개를 대상으로 운영안 적용 여부에 따라 각각 게임 속 60일을 진행해 발주와 월 마감, 저장 후 복구를 확인했습니다. 공개판에서는 하루 마감이 실패하면 시간 진행과 저장을 멈춥니다. <a href="https://github.com/kmt1379-sys/heyari-portfolio/pull/9" target="_blank" rel="noopener">운영자금 비교와 폐업 정산 변경 기록 ↗</a></p>
-      </div>
-      <span class="badge gray">개발 기록 · 2026.12</span>
-    </div>
-  </div>
-</section>
-
-<!-- ══════════════ TAB 6 ══════════════ -->
-<section class="panel on" id="tab-6" role="tabpanel" aria-labelledby="t6">
-  <div class="sec-head">
-    <div>
-      <div class="eyebrow">01 · Document Automation</div>
-      <h2>선박 전기자재 발주와 견적 검수</h2>
-    </div>
-    <span class="badge gray">실제 회사 업무 · 비식별화</span>
-  </div>
-  <p class="lead">케이블 견적 요청과 발주서를 비교하니 <b>수량 변경 29줄, 제외 8줄, 추가 4줄</b>이 있었습니다. 다른 건은 견적이 34줄, 발주서가 38줄이었지만 물량은 모두 8,717m였습니다. 그래서 항목별 변경 내역과 전체 물량을 따로 대조합니다.</p>
-  <p class="note">공개용 화면　<a href="assets/order_review_masked.png" target="_blank" rel="noopener noreferrer">검수 기록 30·33행 ↗</a>　·　<a href="assets/order_summary_masked.png" target="_blank" rel="noopener noreferrer">협력사별 원장 ↗</a>　·　<a href="assets/bom_list_masked.png" target="_blank" rel="noopener noreferrer">구매 목록 ↗</a>　·　<a href="assets/order_app_v3_4_import.png?v=3.4-1" target="_blank" rel="noopener noreferrer">발주정리 3.4 시제품 ↗</a></p>
-  <p class="field-proof"><b>어떤 금액을 합계에 넣을까?</b> 협력사 14곳의 발주·견적 관련 파일 317개와 사진 61장(2022.10~2026.10)을 엑셀 원장으로 정리했습니다. 단가 근거가 있는 금액만 합산했습니다. 발주서에는 200만 원, 정리 파일에는 190만 원으로 적힌 건은 원본을 다시 확인할 수 있게 별도 시트에 표시했습니다.</p>
-
-  <div class="kpis k5">
-    <div class="kpi"><div class="v">1,312<small>줄</small></div><div class="l">선박 12척의 발주 내역</div></div>
-    <div class="kpi"><div class="v">98<small>항목</small></div><div class="l">도면·사양서 9종 대조 → 발주 전기 자재 목록</div></div>
-    <div class="kpi"><div class="v">3,048<small>개</small></div><div class="l">엑셀 수식 재계산 · 오류 셀 0개</div></div>
-    <div class="kpi"><div class="v">35<small>건</small></div><div class="l">규격·수량 등 발주 전 확인 사항</div></div>
-    <div class="kpi"><div class="v">428<small>장</small></div><div class="l">라벨 작성 10분 · 검수 별도</div></div>
-  </div>
-
-  <article class="case" style="margin-bottom:16px">
-    <h3>사진 견적 검수와 AI 판독 실험</h3>
-    <p class="field-proof"><b>실무 검산</b>　사진으로 받은 견적 34줄을 직접 옮겨 수량과 단가를 곱한 뒤 줄별 금액과 합계를 확인했습니다. 이 작업과 별도로, 아래 실험에서는 사진 3장에 담긴 36줄을 사용했습니다.</p>
-    <h4>별도 실험 · 사진 3장, 36줄을 두 시각 언어 모델로 읽었습니다</h4>
-    <p class="note" style="margin:8px 0 12px">빠른 모델은 한 문서에서 합계가 맞아도 두 줄의 금액이 원본과 달랐습니다. 다른 문서에서는 열 줄이 모두 맞았는데 합계가 달랐습니다. 그래서 행별 금액과 문서 합계를 각각 비교했습니다.</p>
-      <div class="tbl-wrap">
-        <table aria-label="견적서 사진 3장의 모델별 판독 결과">
-          <thead><tr><th scope="col">모델</th><th scope="col">행별 일치</th><th scope="col">합계 일치</th><th scope="col">장당 평균</th></tr></thead>
-          <tbody>
-            <tr><td>Qwen3-VL:8b-instruct</td><td>34 / 36줄</td><td>2 / 3장</td><td>32초</td></tr>
-            <tr><td>Qwen2.5vl:7b</td><td>36 / 36줄</td><td>3 / 3장</td><td>145초</td></tr>
-            <tr><td>Qwen2.5vl:7b 재검증</td><td>36 / 36줄</td><td>3 / 3장</td><td>144초</td></tr>
-          </tbody>
-        </table>
-      </div>
-    <p class="note" style="margin-top:10px">같은 사진 3장을 사용한 결과입니다. 다른 양식과 촬영 조건에서의 정확도는 따로 확인해야 합니다.</p>
-  </article>
-
-  <article class="case">
-    <h3><span class="n">CASE A</span>협력사 14곳의 발주와 견적을 한 원장에 모았습니다 (2026.12)</h3>
-    <div class="tags"><span class="badge">과거 자료 2022.10~2026.10</span><span class="badge">발주서 117건</span><span class="badge">업체 견적서 25건</span></div>
-    <p class="field-proof"><b>자료를 분류한 기준</b>　이름이 ‘견적서’인 엑셀 중에 단가가 없는 견적 요청서가 있었습니다. 제가 문서의 발신자와 가격 근거를 확인해 요청서와 업체 견적서를 구분하고, 공급가액과 부가세를 따로 기록했습니다.</p>
-
-    <div class="card pad" style="margin-top:14px">
-      <div class="spread" style="margin-bottom:8px">
-        <div>
-          <h4 style="font-size:13.4px;color:var(--navy)">실제 산출물 화면 (공개용 마스킹 사본)</h4>
-          <div class="note">화면의 거래처와 프로젝트는 가명으로 표시하고 금액은 가렸습니다.</div>
-        </div>
-        <span class="note">클릭하면 크게 봅니다</span>
-      </div>
-      <div class="fig-grid">
-        <figure class="fig-frame">
-          <img class="zoomable" src="assets/order_summary_masked.png" alt="발주·견적 회사별 통합 요약 시트 — 거래처 A사~N사 14곳, PJT-01~12 12척 발주 집계 및 교차 대사 표, 수식 3,048개 전수 검증" loading="lazy">
-          <figcaption><b>1. 통합 원장</b>　발주·견적 관련 파일 317개와 사진 61장을 받았습니다. 발주 1,312줄 중 단가를 확인한 230줄을 구분하고 협력사별 합계와 선박별 내역을 대조했습니다.</figcaption>
-        </figure>
-        <figure class="fig-frame">
-          <img class="zoomable" src="assets/order_review_masked.png" alt="확인 필요 시트에 수신처, 청구 대상, 금액 및 누락 서류 등 검토 후보 34건을 유형별로 나눈 화면" loading="lazy">
-          <figcaption><b>2. 확인 필요 시트</b>　수신처 오기재 3건, 청구 대상 불일치 2건, 금액 불일치 1건을 원본과 대조했습니다. 30행에는 케이블 수량 변경, 33행에는 견적과 발주 물량을 맞춰 본 기록이 있습니다.</figcaption>
-        </figure>
-      </div>
-    </div>
-
-    <div class="card pad" style="margin-top:14px">
-      <div class="spread" style="margin-bottom:8px">
-        <div>
-          <h4 style="font-size:13.4px;color:var(--navy)">반복 업무를 위한 데스크톱 시제품 · <b>발주정리 3.4</b></h4>
-          <div class="note">위 원장을 만든 뒤 같은 업무를 반복할 수 있도록 별도로 개발한 시제품입니다. 실제 업무에 사용한 결과물은 엑셀 원장입니다.</div>
-        </div>
-        <span class="note">클릭하면 크게 봅니다</span>
-      </div>
-      <div class="fig-grid" style="align-items:start">
-        <figure class="fig-frame">
-          <img class="zoomable" src="assets/order_app_v3_3.png?v=3.4-1" alt="발주정리 3.3에서 12월 거래처 주제를 저장한 화면" loading="lazy">
-          <figcaption><b>3. 작업 이어서 하기</b>　거래처별로 작업을 저장하고 다음 자료가 오면 같은 주제에 추가합니다. 사용자가 이미 고친 값은 유지합니다.</figcaption>
-        </figure>
-        <figure class="fig-frame">
-          <img class="zoomable" src="assets/order_app_v3_4_import.png?v=3.4-1" alt="같은 이름의 작업을 불러올 때 파일 수와 줄 수를 비교하는 창" loading="lazy">
-          <figcaption><b>4. 같은 이름의 작업 가져오기</b>　가져올 자료는 파일 2개·5줄, 기존 자료는 4개·6줄입니다. 두 작업을 비교한 뒤 기존본을 보관하고 교체하거나, 별도로 저장하거나, 취소할 수 있습니다.</figcaption>
-        </figure>
-      </div>
-    </div>
-
-    <div class="card pad" style="margin-top:14px">
-      <h4>초기 Python판 검증 · Windows 10에서 8가지 시험 통과</h4>
-      <p class="field-proof"><b>합계가 맞아도 품목별 금액이 틀릴 수 있습니다.</b> 합성 견적의 한 줄에 500원을 더하고 다른 줄에서 500원을 뺐습니다. 총액은 8,000원으로 같았지만 두 줄 모두 불일치로 표시됐습니다. 반대로 각 줄의 계산이 맞아도 합계 8,000원과 공급가액 9,000원이 다르면 불일치로 표시됐습니다.</p>
-      <ul class="poko-list">
-        <li><b>문서 읽기 2건</b>　엑셀 3행에서 수량과 단위를 분리하고 표지와 비고에 적힌 서로 다른 청구 대상을 추출했습니다.</li>
-        <li><b>처리 내역 3건</b>　저장 후 복구, 이름만 바꾼 중복 파일의 재등록 방지, 손상 파일을 만나도 기존 자료가 유지되는지 확인했습니다.</li>
-        <li><b>금액 대조 3건</b>　위 두 오류와 함께 8,800원에서 세액 800원을 뺀 값이 공급가액 8,000원과 일치하는 경우도 확인했습니다.</li>
-      </ul>
-      <p class="note" style="margin:10px 0 0">2026.12.24 · Python 3.12.14 · 합성 데이터로 엑셀 처리·검산 함수를 시험했습니다. AI 호출, 완성 원장 생성, 3.4 화면 실행과 PC 간 전송은 이번 시험 범위에서 제외했습니다. <a href="assets/windows_checks.json" target="_blank" rel="noopener noreferrer">시험별 입력과 결과 보기 (JSON) ↗</a></p>
-    </div>
-
-    <div class="split2" style="margin-top:14px">
-      <div class="card pad">
-        <h4>원장 작성에 AI를 활용한 부분</h4>
-        <ul class="poko-list">
-          <li>파일의 표에서 품목·규격·수량·단가·금액 추출</li>
-          <li>거래처명과 품목 표기 통일, 확인할 행 표시</li>
-        </ul>
-      </div>
-      <div class="card pad">
-        <h4>제가 결정하고 검증한 부분</h4>
-        <ul class="poko-list">
-          <li>정정 발주서는 최종본만 반영하고 중복 파일은 제외</li>
-          <li>가격 출처와 청구 선박을 대조하고 누락 서류 목록 작성</li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="card pad">
-      <div class="spread" style="margin-bottom:8px">
-        <h4 style="font-size:13.4px;color:var(--navy)">문서 검수 결과</h4>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>검증</th><th>방법</th><th>결과</th></tr></thead>
-          <tbody>
-            <tr><td><b>수식</b></td><td>원장의 수식 3,048개를 전부 다시 계산해 오류 셀 확인</td><td><span class="badge ok">오류 0건</span></td></tr>
-            <tr><td><b>문서 합계</b></td><td>거래처 견적서에 적힌 합계와 줄별 합계를 하나씩 비교</td><td><span class="badge ok">차이 0건</span></td></tr>
-            <tr><td><b>사진 견적</b></td><td>견적 34줄과 발주서 38줄의 물량 합산</td><td><span class="badge ok">각 8,717m</span></td></tr>
-            <tr><td><b>원본 서류</b></td><td>수신처 · 청구 대상 · 금액을 원본과 대조</td><td><span class="badge warn">수신처 3 · 청구 2 · 금액 1</span></td></tr>
-            <tr><td><b>파일 상태</b></td><td>열리지 않는 파일과 있어야 할 서류를 확인</td><td><span class="badge warn">손상 2 · 누락 4</span></td></tr>
-            <tr><td><b>근거 없는 금액</b></td><td>단가 근거가 없는 항목은 추정값으로 채우지 않고 별도 표시</td><td><span class="badge">본문과 분리</span></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-  </article>
-
-  <hr class="sep">
-
-  <div class="sec-head">
-    <div><h2 style="font-size:15.5px">엑셀 원장을 만든 과정</h2></div>
-  </div>
-  <div class="pipe">
-    <div class="p"><div class="n">STEP 1</div><div class="t">수집 · 판별</div><div class="s">엑셀·PDF·한글·사진까지 모아 무엇이 어떤 문서인지 분류</div></div>
-    <div class="p"><div class="n">STEP 2</div><div class="t">구조 추출</div><div class="s">머리글·표에서 품목·수량·단가·금액을 뽑아 표로</div></div>
-    <div class="p"><div class="n">STEP 3</div><div class="t">정규화</div><div class="s">회사·프로젝트·품목명·단위를 하나의 기준으로 통일</div></div>
-    <div class="p"><div class="n">STEP 4</div><div class="t">교차검증</div><div class="s">문서 간 금액·수량·청구 대상 대조, 수식 전수 재계산</div></div>
-    <div class="p"><div class="n">STEP 5</div><div class="t">예외 리포트</div><div class="s">근거 약한 값·오류·누락을 본문과 분리해 목록으로</div></div>
-  </div>
-
-  <article class="case" style="margin-top:16px">
-    <h3><span class="n">CASE B</span>손글씨 케이블 일람 7쪽 → 라벨 428장 (2026.11)</h3>
-    <p class="field-proof"><b>수작업으로 3시간 이상 걸릴 것으로 예상한 라벨 작성을 AI로 10분 만에 마쳤습니다.</b> 작성 시간과 별도로, 인쇄 전에 손글씨 214줄을 양쪽 끝에 붙일 라벨 428장과 일일이 대조했습니다. AI가 빠졌다고 요약한 줄도 원본에서 확인해 불필요한 수정을 막았습니다. 동료들도 완성한 라벨을 사용했습니다.</p>
-    <div class="tags"><span class="badge">손글씨 판독</span><span class="badge">라벨 서식 자동 작성</span><span class="badge ok">214줄 1:1 대조 누락 0</span></div>
-    <div class="card pad">
-      <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">결과를 믿은 기준</h4>
-      <ul class="poko-list">
-        <li>원본 214줄을 케이블 양끝에 한 장씩 배치했습니다. 번호·길이·구분을 대조해 누락이 없음을 확인했습니다.</li>
-                <li>AI가 누락으로 보고한 번호는 출력 파일에 있었고 요약에서만 빠졌습니다. 원문과 출력 파일을 확인한 뒤 라벨은 그대로 두었습니다.</li>
-                <li>BILGH를 BILGE로 고치는 등 철자 6종을 바로잡았습니다. 글자가 흐린 세 곳은 원문을 남기고 표시했습니다.</li>
-      </ul>
-    </div>
-
-    <div class="card pad" style="margin-top:14px">
-      <div class="spread" style="margin-bottom:8px">
-        <div>
-          <h4 style="font-size:13.4px;color:var(--navy)">현장 원본 — 손글씨 일람 3쪽과 인쇄에 쓴 라벨지</h4>
-          <div class="note">라벨 428장이 나온 출발점입니다. 손글씨 일람 7쪽 가운데 3쪽과, 그 내용을 인쇄한 Formtec 3621 라벨지 실물입니다. 회사명·호선명은 사진에 나오지 않습니다.</div>
-        </div>
-        <span class="note">클릭하면 크게 봅니다</span>
-      </div>
-      <div class="fig-grid">
-        <figure class="fig-frame">
-          <img class="zoomable" src="assets/cable_handwritten_1.jpg" alt="손글씨 선박 케이블 일람 NO.1 원본 — 케이블번호·규격·FROM·TO·미터·구분 6개 열이 손으로 적힌 종이" loading="lazy">
-          <figcaption><b>1. 케이블 한 가닥에 라벨 두 장</b>　번호·규격·출발점·도착점·길이·구분을 한 줄씩 대조했습니다.</figcaption>
-        </figure>
-        <figure class="fig-frame">
-          <img class="zoomable" src="assets/cable_handwritten_2.jpg" alt="손글씨 선박 케이블 일람 NO.2 원본 — BILGH HOLD TANK, GROUP BELL WARING 4/T 등 현장 표기가 섞인 쪽" loading="lazy">
-          <figcaption><b>2. 철자 검수</b>　BILGH HOLD TANK와 WARING 4/T의 표기를 점검했습니다.</figcaption>
-        </figure>
-        <figure class="fig-frame">
-          <img class="zoomable" src="assets/cable_handwritten_3.jpg" alt="손글씨 선박 케이블 일람 NO.3 원본 — 전원·경보 계통 케이블이 이어지는 마지막 쪽" loading="lazy">
-          <figcaption><b>3. 반복 표기</b>　규격이 ‘〃’로 적힌 칸은 바로 위 줄의 규격을 따르도록 했습니다.</figcaption>
-        </figure>
-        <figure class="fig-frame">
-          <img class="zoomable" src="assets/cable_formtec_3621.jpg" alt="인쇄에 쓴 라벨지 Formtec 3621 실물 — LS 3621, 36칸형, 95×14mm, 3,600라벨 적색 표지" loading="lazy">
-          <figcaption><b>4. 라벨 용지</b>　Formtec 3621 한 시트에 36칸씩, 12시트 432칸 중 428칸을 사용했습니다.</figcaption>
-        </figure>
-      </div>
-    </div>
-  </article>
-
-  <article class="case" style="margin-top:16px">
-    <h3><span class="n">CASE C</span>도면·사양서 9종 대조 → 전기 구매 자재 98항목 산출 (2026.11)</h3>
-    <p class="field-proof">사양서와 승인도에서 연기감지기 수량이 6개와 7개로 달랐습니다. 승인도 개정본을 우선하고, 선주와 협의가 필요한 항목은 따로 분리했습니다. 수량이 미정인 곳은 ‘—’로 표시하고 사유를 기록했습니다.</p>
-    <p class="note" style="margin:10px 0 14px"><b>표 읽는 법</b>　구매 목록의 총 <b>98항목</b>은 본문 A~H 8개 구분을 합한 수입니다. ‘확인 후 발주’ <b>26항목</b>은 형식이나 공급 주체 등을 검토할 자재이고, <b>35건</b>은 사양서와 도면 사이에서 발견한 차이입니다. 위쪽 네 칸을 더한 101에는 항목 수와 시스템 수가 섞여 있어 총 품목 수로 쓰지 않았습니다.</p>
-    <div class="fig-grid doc">
-      <figure class="fig-frame">
-        <img class="zoomable" src="assets/bom_list_masked.png" alt="PJT-01호 전기 구매 자재 목록 1쪽 — 총 98항목 요약, 발주 주체별 구분, 사양서·도면 차이 35건, 선박 제원·발전기 사양 표 (공개용 마스킹 사본)" loading="lazy">
-        <figcaption><b>구매 목록 1쪽</b>　총 98항목과 사양서·도면 차이 35건을 요약한 공개용 사본입니다.</figcaption>
-      </figure>
-      <div class="card pad">
-        <h4 style="font-size:13.4px;color:var(--navy);margin-bottom:8px">98항목은 이렇게 갈립니다</h4>
-        <ul class="poko-list">
-          <li><b>A. 판넬·배전반 &mdash; 14</b> &mdash; MSB · BCP · 조타실 GDB · 조명·동력 분전반</li>
-          <li><b>B. 조명기구 &mdash; 30</b> &mdash; 등기구 168개 (천정등 78 · 외등·펜던트 35 · 비상등 12 외)</li>
-          <li><b>C. 배선기구·정션박스 &mdash; 12</b> &mdash; 스위치·콘센트·JB 143개</li>
-          <li><b>D. 조작·경보 기구 &mdash; 7</b> &mdash; RPB · 경보벨 · 레벨스위치 8 · 산소농도 경보기</li>
-          <li><b>E. 축전지·전원 &mdash; 4</b> &mdash; 일반 축전지 12V 200AH×4 · 시동축전지 공급주체 확인</li>
-          <li><b>F. 항해·통신 장비 &mdash; 19</b> &mdash; PA · 화재탐지 · VHF · 레이더 · AIS · E-NAV 등 시스템</li>
-          <li><b>G. 예비품·공구 &mdash; 5</b> &mdash; 예비 램프 61개 · 공구 세트</li>
-          <li><b>H. 포설 부자재 &mdash; 7</b> &mdash; 트레이·관통금물·전선관·단자·접지 (경로 확정 후 수량)</li>
-        </ul>
-        <p class="note" style="margin:10px 0 0">A~H 8개 구분의 합 <b>14+30+12+7+4+19+5+7 = 98</b> &mdash; 총 품목 수와 일치합니다.</p>
-      </div>
-    </div>
-
-    <div class="split2" style="margin-top:14px">
-      <div class="card pad">
-        <h4>AI에게 시킨 일</h4>
-        <ul class="poko-list">
-          <li>계통도·사양서·배치도 9종에서 품목 · 규격 · 수량 · 설치 위치를 추출</li>
-          <li>회로별로 흩어진 수량을 품목 단위로 합산 (조명 회로 → 등기구 수)</li>
-          <li>사양서 문장과 도면 표를 같은 품목으로 짝짓고 차이 후보 표시</li>
-          <li>발주 주체(직구매 · 판넬 · 항해·통신 · 확인)별 분류 초안 작성</li>
-        </ul>
-      </div>
-      <div class="card pad">
-        <h4>제가 정하고 검증한 일</h4>
-        <ul class="poko-list">
-          <li>구분(태그) 정의를 먼저 정함 — 누가 발주하는 자재인지가 목록의 뼈대</li>
-          <li>사양서와 도면이 다를 때 기준을 정함 — 승인도(Rev.A)를 우선, 선주 협의 항목은 따로 분리</li>
-          <li>차이 후보 35건을 원문과 다시 대조해 ‘발주 전 확인’ 목록으로 확정</li>
-          <li>수량 미정 항목은 추정값으로 채우지 않고 ‘—’와 사유만 남김</li>
-        </ul>
-      </div>
-    </div>
-
-  </article>
-
-  <div class="card pad" style="margin-top:4px;border-left:3px solid var(--navy)">
-    <div class="spread">
-      <div style="flex:1 1 620px">
-        <h4 style="font-size:13.4px;color:var(--navy)">같은 원칙을 API 응답에도 적용했습니다</h4>
-        <p style="margin:4px 0 0;font-size:12.8px;color:var(--mut);line-height:1.75;max-width:820px">
-          단가를 확인하지 못한 행에는 추정값을 넣지 않았습니다. HeyARI에서도 잔고 조회가 실패한 경우와 실제 잔고가 0인 경우를 구분했습니다. <a href="#tab-3" data-goto="3">오류 재현 과정 보기 →</a>
-        </p>
-      </div>
-      <span class="badge ok">검증 우선</span>
-    </div>
-    <p class="note" style="margin:10px 0 0">이 페이지에 게시된 엑셀 화면은 실제 협력사명(A~N사) · 호선 번호(PJT-01~12) · 선주명 · 단가를 안전하게 마스킹한 공개용 사본입니다.</p>
-  </div>
-</section>
-
 <footer>
   <div class="wrap" style="padding:0">
-    <b>공개 자료 안내</b>　실무 자료는 거래처와 선박을 식별할 수 없도록 가렸습니다. 게임 속 매출과 비용은 모의 사례이며 HeyARI 대시보드는 샘플 데이터를 사용합니다.
-    OOS·백테스트 수치는 과거 검증 결과이고 실현 수익이 아닙니다.<br>
-    발주·견적 자동화 · HeyARI · 창업 시뮬레이터 · 배전반 3D화 · 김민송 · <a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener">github.com/kmt1379-sys/heyari-portfolio</a>
+김민송　·　<a href="https://github.com/kmt1379-sys/heyari-portfolio" target="_blank" rel="noopener noreferrer">GitHub ↗</a><br>업무 자료는 거래처와 선박 정보를 가려 공개했습니다. HeyARI 화면은 예시이며, 게임 속 금액과 과거 시세로 계산한 결과는 모두 모의 자료입니다.
   </div>
 </footer>
 </main>
-
 <div class="lb" id="lightbox" role="dialog" aria-modal="true" aria-label="이미지 크게 보기">
   <figure>
     <img id="lbImg" src="" alt="">
@@ -1731,10 +1099,10 @@ footer {border-top-color:var(--ink)}
 
   /* ── poko 3D viewer ── */
   var pokoCaps = {
-    ext: '외관 — 도어 13짝이 닫힌 상태입니다. 위의 공개 링크를 열면 외관 · 문 열기 · 내부 · 분해 4단계 뷰어와 부위 토글(외함 · 도어 · 전면기기 · 내부기기 · 부스바 · 덕트 · 결선 · 조명)을 직접 조작할 수 있습니다.',
-    int: '문 열기 — 도어 13짝이 열리며 내부 배선과 기기가 드러납니다.',
-    inner: '내부 — 도어와 전면 기기를 숨겨 내부 기기 배치, R/S/T 모선(부스바), 덕트, 결선 경로를 한눈에 봅니다.',
-    exp: '분해 — 캐노피·도어·전면기기·내부기기·외함 구조를 층별로 띄워 조립 구조와 간섭 여부를 확인합니다.'
+  ext: "앞에서 본 배전반입니다. ‘문 열기’를 누르면 문 뒤쪽에 가려진 기기를 볼 수 있습니다.",
+  int: "문을 모두 열었을 때의 배선과 기기 위치입니다.",
+  inner: "문과 앞쪽 기기를 가려서 모선과 전선이 지나가는 자리를 볼 수 있게 했습니다.",
+  exp: "덮개와 문, 기기, 외함을 서로 띄워서 배치했습니다."
   };
   var pokoBtns = Array.prototype.slice.call(document.querySelectorAll('[data-poko]'));
   pokoBtns.forEach(function(b){
@@ -1763,13 +1131,16 @@ footer {border-top-color:var(--ink)}
     d.innerHTML = '<span class="ts">'+t+'</span><span'+(cls?' class="'+cls+'"':'')+'>'+txt+'</span>';
     return d;
   }
-  function pushLines(lines, delay){
+  var logTimers = [];
+function pushLines(lines, delay){
+  logTimers.forEach(function(id){ window.clearTimeout(id); });
+  logTimers = [];
     log.innerHTML = '';
     lines.forEach(function(l, i){
-      window.setTimeout(function(){
+      logTimers.push(window.setTimeout(function(){
         log.appendChild(line(l[0], l[1], l[2]));
         log.scrollTop = log.scrollHeight;
-      }, (delay||220) * i);
+      }, (delay||220) * i));
     });
   }
 
@@ -1785,7 +1156,7 @@ footer {border-top-color:var(--ink)}
     banner.className = 'banner warn';
     bIcon.textContent = '!';
     bTitle.textContent = '불일치 감지 — 바이비트 14:05 (실잔고에 장부 밖 보유 1건)';
-    bDesc.textContent = '경고는 대시보드 최상단에 고정됩니다. 실매매 봇과 본체 대조기는 그대로 두고 원인만 확정합니다.';
+bDesc.textContent = '계좌에만 잡힌 종목이 하나 있습니다. 아래 기록에서 해당 종목과 수량을 확인합니다.';
 
     pushLines([
       ['14:05:02','4개 계좌 실잔고 조회 — 성공 4/4'],
@@ -1793,7 +1164,7 @@ footer {border-top-color:var(--ink)}
       ['14:05:04','경고 생성 → 대시보드 최상단 · 푸시 알림 발송','warn'],
       ['14:06:10','추적: 해당 종목의 최근 주문·체결 로그 대조','dim'],
       ['14:06:31','원인 확정 — 만기 지정 예외가 등록되지 않은 잔고','dim'],
-      ['14:07:02','수정: 예외 등록(만기일 지정)만 추가 · 봇/대조기 무수정','ok'],
+      ['14:07:02','수정: 예외 등록(만기일 지정) 추가','ok'],
       ['15:05:03','다음 대조 사이클 — 전 계좌 수량·평단 일치','ok'],
       ['15:05:03','경고 해제 · 불일치 0건','ok']
     ], 260);
@@ -1833,8 +1204,8 @@ footer {border-top-color:var(--ink)}
     neg: [
       ['보유 수량 0 · 매도 요청 10주','warn'],
       ['계산 단계에서 거부 (음수 잔고 방지)','ok'],
-      ['부분 체결 6주 → 남은 4주만 재계산','dim'],
-      ['최종 잔고 ≥ 0 확인','ok']
+['거래소에 주문을 보내지 않음','dim'],
+['보유 수량 0주 유지','ok']
     ],
     fill: [
       ['주문 접수 응답 수신 (체결 아님)','dim'],
@@ -1860,7 +1231,7 @@ footer {border-top-color:var(--ink)}
         if(i >= lines.length){
           window.clearInterval(timer); timer = null;
           btn.disabled = false;
-          resEl.textContent = '통과 — 주문 1건 · 중복 0 · 잔고 음수 0';
+resEl.textContent = {dup:'중복 주문을 보내지 않았습니다.',neg:'보유 수량을 넘는 주문을 막았습니다.',fill:'남은 4주까지 모두 체결됐습니다.'}[key];
           return;
         }
         var d = document.createElement('div');
@@ -1880,7 +1251,7 @@ footer {border-top-color:var(--ink)}
     {id:'s05',  name:'롱 + 숏 0.5x',           struct:'SMA40 숏 오버레이',        cagr:38.4, c3:26.9, sharpe:0.868, mdd:-46.6, verdict:'채택 후보', kind:'short'},
     {id:'sf05', name:'롱 + 숏 0.5x (펀딩>0)',  struct:'펀딩 필터 숏 오버레이',     cagr:41.3, c3:null, sharpe:0.906, mdd:-46.6, verdict:'채택 후보', kind:'short'},
     {id:'s10',  name:'롱 + 숏 1.0x',           struct:'SMA40 숏 오버레이',        cagr:43.2, c3:28.9, sharpe:0.900, mdd:-50.3, verdict:'공격적',    kind:'short'},
-    {id:'svt',  name:'롱 + 숏 변동성타겟 30%', struct:'변동성 타겟 숏 오버레이',   cagr:51.1, c3:null, sharpe:0.980, mdd:-48.6, verdict:'최고 기대', kind:'short'}
+    {id:'svt',  name:'롱 + 숏 변동성타겟 30%', struct:'변동성 타겟 숏 오버레이',   cagr:51.1, c3:null, sharpe:0.980, mdd:-48.6, verdict:'모의 결과', kind:'short'}
   ];
   var state = {cost:1, sort:'cagr'};
 
@@ -1891,7 +1262,8 @@ footer {border-top-color:var(--ink)}
     arr.sort(function(a,b){
       if(state.sort==='mdd') return b.mdd - a.mdd;       // 덜 나쁜(-42) 먼저
       if(state.sort==='sharpe') return b.sharpe - a.sharpe;
-      return b.cagr - a.cagr;
+      if(state.cost===3) return (b.c3 ?? -Infinity) - (a.c3 ?? -Infinity);
+    return b.cagr - a.cagr;
     });
     return arr;
   }
@@ -1934,12 +1306,12 @@ footer {border-top-color:var(--ink)}
 
   function drawTable(){
     var tb = document.querySelector('#oosTable tbody');
-    var rowsData = DATA.slice();
+    var rowsData = sortData();
     tb.innerHTML = '';
     rowsData.forEach(function(d){
       var tr = document.createElement('tr');
       if(d.kind==='short') tr.className = 'hl';
-      var v3 = state.cost===3 ? d.c3 : d.c3;
+      var v3 = d.c3;
       tr.innerHTML =
         '<td><b>'+d.name+'</b></td>'+
         '<td class="mutc">'+d.struct+'</td>'+
@@ -1956,52 +1328,58 @@ footer {border-top-color:var(--ink)}
     b.addEventListener('click', function(){
       state.cost = +b.dataset.cost;
       document.querySelectorAll('[data-cost]').forEach(function(o){ o.setAttribute('aria-pressed', o===b?'true':'false'); });
-      document.getElementById('costHead').textContent = state.cost + '배 비용';
-      drawChart();
+      document.getElementById('costHead').textContent = '3배 비용';
+      drawChart(); drawTable();
     });
   });
   document.querySelectorAll('[data-sort]').forEach(function(b){
     b.addEventListener('click', function(){
       state.sort = b.dataset.sort;
       document.querySelectorAll('[data-sort]').forEach(function(o){ o.setAttribute('aria-pressed', o===b?'true':'false'); });
-      drawChart();
+      drawChart(); drawTable();
     });
   });
   drawChart();
   drawTable();
 
-  /* ── cases ── */
-  var details = {
-    1: '증상 단계에서 먼저 한 일은 “고치기”가 아니라 <b>어느 계좌의 어느 종목인지 확정</b>하는 것이었습니다. 원인은 만기 지정 예외가 빠진 잔고였고, 실매매 봇과 본체 대조기는 건드리지 않은 채 예외 등록만 추가했습니다. 다음 대조 사이클에서 ‘전부 맞음’을 확인하고 경고를 닫았습니다.',
-    2: '핵심은 반환 규약이었습니다. 실패를 빈 목록으로 돌려주면 “잔고 0”과 구분되지 않아 장부가 조용히 틀어집니다. 실패는 예외로 올리고, 조회 실패와 실제 0건을 다른 경로로 처리하도록 재시도 정책을 분리했습니다. 이후 토큰 만료를 일부러 만들어 재시도 경로를 확인했습니다.',
-    3: '거래소 에러코드에서 시작해 요청 payload를 역순으로 좁혔습니다. 시장가 경로를 재사용하면서 <b>지정가 필드가 빠진</b> 것이 원인이었습니다. 장 마감 후 핫픽스로 고치고 전량 체결을 확인했으며, 주문 전 필드 검사 단계를 추가해 같은 유형이 다시 나오지 않게 했습니다.',
-    4: '검증 도구가 만든 숫자를 의심한 사례입니다. 세 AI가 같은 표를 냈지만, 엔진을 뜯어 보니 신호를 하루 더 미뤄 <b>이틀 전 종가 → 당일 시가</b>로 계산하고 있었습니다. 실제 집행 기준(전일 종가 → 당일 시가)으로 다시 돌리자 현행 QQQ 180일선 규칙이 연 17.10% · MDD −23.79%(세후 14.36%)로, 새로 넣으려던 자체 SMA100(세후 8.61%)보다 5.8%p 앞섰습니다. 그날 바꾼 파일 세 개를 교체 전 해시(md5)와 똑같이 되돌리고 주문 0건·장부 일치까지 확인했습니다. 합의가 틀렸다기보다, <b>합의가 쓴 도구를 검증하지 않으면 셋이 같이 틀릴 수 있다</b>는 쪽으로 기억하고 있습니다.'
-  };
-  document.querySelectorAll('.flow').forEach(function(flow){
-    var id = flow.dataset.flow;
-    var steps = Array.prototype.slice.call(flow.querySelectorAll('.step'));
-    var detail = document.querySelector('[data-detail="'+id+'"]');
-    function reveal(i){
-      steps[i].classList.add('done');
-      if(i === steps.length-1){
-        detail.innerHTML = '<b style="color:var(--navy)">정리</b> — ' + details[id];
-      }
-    }
-    steps.forEach(function(st, i){
-      st.addEventListener('click', function(){
-        if(!st.classList.contains('done')) reveal(i);
+
+var details = {
+  "2": [
+    "먼저 계좌에 들어가 보유 수량을 봤습니다. 가지고 있던 수량은 그대로였고 프로그램에만 0으로 적혀 있었습니다.",
+    "AI로 작성한 코드에서 인증이 만료돼도 빈 목록을 돌려줬습니다. 장부를 쓰는 쪽에서는 빈 목록을 보고 보유한 종목이 없다고 처리했습니다.",
+    "조회에 실패하면 장부를 덮어쓰지 않고 다시 조회하게 했습니다. 정상적으로 받은 목록이 비어 있을 때만 0으로 기록합니다.",
+    "인증이 만료된 상황을 다시 만들고 직전 수량이 그대로 남아 있는지, 재조회가 실행되는지 확인했습니다."
+  ],
+  "1": [
+    "장부와 수량을 맞춰 보던 중 한 계좌에 장부에 없는 보유분이 잡혔습니다. 경고가 뜬 시각의 기록을 열어 계좌와 종목, 수량을 확인했습니다.",
+    "만기일까지 예외로 등록해 둬야 하는 종목이었습니다. 보유분은 남아 있는데 예외 목록에 빠져 있었습니다.",
+    "그 종목만 만기일을 지정해 예외로 등록했습니다. 주문 프로그램은 그대로 뒀고 다음 조회에서 경고가 사라졌습니다."
+  ],
+  "3": [
+    "주문이 거절돼서 응답에 찍힌 APBK1234를 보고, 그때 보낸 주문 내용을 다시 열어 봤습니다.",
+    "시장가 주문을 보내던 코드를 지정가 주문에도 쓰면서 가격을 넣어야 하는 칸을 빼먹었습니다.",
+    "장이 끝난 뒤 지정가 주문에 가격이 들어가도록 고쳤습니다. 이후에는 주문이 접수됐다는 응답을 받고 실제로 전량 체결됐는지도 조회했습니다."
+  ],
+  "4": [
+    "AI 세 개로 비교한 결과가 같았습니다. 그런데 세 번 다 같은 계산 프로그램을 쓰고 있어 프로그램 자체가 맞는지 확인해 보기로 했습니다.",
+    "전날 종가를 보고 오늘 시가로 거래하는 조건이었습니다. 신호를 하루 미루는 처리가 두 번 들어가서 실제 계산에는 그제 종가가 쓰였습니다.",
+    "날짜를 바로잡고 같은 기간을 다시 계산하니 처음과 다른 결론이 나왔습니다. 앞선 결과를 보고 바꿨던 매매 규칙은 원래대로 돌려놨습니다."
+  ]
+};
+document.querySelectorAll('.flow').forEach(function(flow){
+  var id = flow.dataset.flow;
+  var steps = flow.querySelectorAll('.step');
+  var detail = document.querySelector('[data-detail="'+id+'"]');
+  steps.forEach(function(step, i) {
+    step.addEventListener('click', function(){
+      steps.forEach(function(item){
+        item.classList.toggle('done',item===step);
+        item.setAttribute('aria-pressed',item===step?'true':'false');
       });
-    });
-    flow.addEventListener('dblclick', function(){
-      steps.forEach(function(_, i){ window.setTimeout(function(){ reveal(i); }, i*160); });
+      detail.textContent = details[id][i];
     });
   });
-
-  /* 첫 단계는 열어 두어 클릭 지점을 보여 준다 */
-  document.querySelectorAll('.flow').forEach(function(flow){
-    flow.querySelector('.step').classList.add('done');
-  });
-
+});
   /* ── lightbox ── */
   var lb = document.getElementById('lightbox');
   var lbImg = document.getElementById('lbImg');
