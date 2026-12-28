@@ -1,8 +1,8 @@
 # 김민송
 
-선박 전기공사 현장에서 배전반 결선과 자재 발주를 맡고 있습니다. [포트폴리오](https://kmt1379-sys.github.io/heyari-portfolio/)에는 도면과 견적서를 대조해 발주 물량을 확정한 과정, 반복 작업에 AI를 활용한 사례, 개인적으로 개발한 모아표, 창업 시뮬레이터와 HeyARI를 담았습니다.
+선박 전기공사 현장에서 배전반 결선과 자재 발주를 맡고 있습니다. [포트폴리오](https://kmt1379-sys.github.io/heyari-portfolio/)에는 도면과 견적서를 대조해 발주 물량을 확정한 과정, 반복 작업에 AI를 활용한 사례, 개인적으로 개발한 SheetRelay, 창업 시뮬레이터와 HeyARI를 담았습니다.
 
-[모아표 원본과 결과 비교하기](https://kmt1379-sys.github.io/heyari-portfolio/moapyo/)　·　[창업 시뮬레이터 시작하기](https://kmt1379-sys.github.io/heyari-portfolio/game/)　·　[HeyARI 화면 보기](https://kmt1379-sys.github.io/heyari-portfolio/#tab-1)　·　[발주서와 라벨 사진 보기](https://kmt1379-sys.github.io/heyari-portfolio/#tab-6)
+[SheetRelay 예제 3개 체험하기](https://kmt1379-sys.github.io/heyari-portfolio/moapyo/)　·　[창업 시뮬레이터 시작하기](https://kmt1379-sys.github.io/heyari-portfolio/game/)　·　[HeyARI 화면 보기](https://kmt1379-sys.github.io/heyari-portfolio/#tab-1)　·　[발주서와 라벨 사진 보기](https://kmt1379-sys.github.io/heyari-portfolio/#tab-6)
 
 ## 케이블 라벨 428장 제작과 검수
 
@@ -36,9 +36,19 @@ AI가 누락으로 표시한 번호를 그대로 추가하면 라벨이 중복�
 
 </details>
 
-## 모아표로 여러 파일을 엑셀 하나로 합치기
+## SheetRelay로 여러 파일을 엑셀 하나로 합치기
 
-파일마다 열 이름이 달라 같은 항목을 다시 찾는 일을 줄이고 싶었습니다. ‘품번, 로트번호, 검사결과, 불량사유, 검사자 순서로 해 줘’라고 적으면 프로그램이 원본에서 열을 찾아 순서대로 모아 줍니다. [출하검사표 예제](https://kmt1379-sys.github.io/heyari-portfolio/moapyo/)에서는 로컬 AI가 ‘불량사유’에 해당하는 열로 ‘부적합 원인’을 추천했습니다. 실제로 그 아래에 ‘가공 치수 초과’가 적혀 있는지 확인하고 연결을 확정했습니다.
+사내 PC 한 대에 로컬 AI를 연결하면 직원들은 링크를 열어 각자 문서를 정리할 수 있습니다. 별도 설치나 로그인은 필요 없습니다. 같은 PC에서 사용자 두 명을 재현해 서로 다른 결과를 받는지, 공유를 중지하면 기존 링크가 만료되는지 확인했습니다.
+
+가상 자료로 만든 예제를 브라우저에서 바로 써 볼 수 있습니다. 행을 선택하면 원본의 어느 열과 행에서 값이 왔는지 확인할 수 있습니다.
+
+| 예제 | 확인할 내용 | 실제 결과 파일 |
+| --- | --- | --- |
+| [발주 금액 검수](https://kmt1379-sys.github.io/heyari-portfolio/moapyo/#order) | 두 작업장 6행 중 1,000원이 어긋난 행 찾기 | [원본 유지](moapyo/files/order.xlsx) · [검토 후 수정](moapyo/files/order-reviewed.xlsx) |
+| [출하검사표 정리](https://kmt1379-sys.github.io/heyari-portfolio/moapyo/#quality) | 부적합 원인을 불량사유로 연결하고 품번 앞자리 0 유지 | [엑셀 3행](moapyo/files/quality.xlsx) |
+| [사진과 엑셀 합치기](https://kmt1379-sys.github.io/heyari-portfolio/moapyo/#mixed) | 사진 2장과 엑셀·CSV를 합쳐 수량과 개수 대조 | [엑셀 16행](moapyo/files/mixed.xlsx) |
+
+파일마다 열 이름이 달라 같은 항목을 다시 찾는 일을 줄이고 싶었습니다. ‘품번, 로트번호, 검사결과, 불량사유, 검사자 순서로 해 줘’라고 적으면 프로그램이 원본에서 열을 찾아 순서대로 모아 줍니다. [출하검사표 예제](https://kmt1379-sys.github.io/heyari-portfolio/moapyo/#quality)에서는 로컬 AI가 ‘불량사유’에 해당하는 열로 ‘부적합 원인’을 추천했습니다. 실제로 그 아래에 ‘가공 치수 초과’가 적혀 있는지 확인하고 연결을 확정했습니다.
 
 가상 양식 8개에서 열을 찾는 시험을 했습니다. 43개 항목 중 기본 규칙으로는 19개, 규칙에 Qwen2.5-VL 7B를 함께 쓰면 34개, GPT-OSS 120B를 함께 쓰면 43개가 미리 정한 답과 일치했습니다. 원본에 없는 송장번호를 비워 둔 경우도 포함했습니다.
 
