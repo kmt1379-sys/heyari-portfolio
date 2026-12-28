@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="game-build" content="316e9df8c74f35019150">
+<meta name="game-build" content="65e1ac7fa3f3ee392df2">
 <title>창업 시뮬레이터</title>
 <meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점·강아지 카페 11개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1306,6 +1306,25 @@ body.in-game .save-indicator:has(.warn) .status-dot{background:#ffd9c9}
  .own-card>b,.own-card>.own-cost{grid-column:2}
  .own-grid{gap:8px}
 }
+/* 휴대폰 세로 화면: 근무표는 한 사람의 한 주를 한 줄에 두고, 카드로 바꾼 표의 제목 위 머리글은 뺀다. */
+@media (max-width:700px) and (orientation:portrait){
+ .data-table.stk td.stk-h[data-l]::before{display:none}
+ .data-table.sched.stk tr{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:9px 8px}
+ .data-table.sched.stk td{text-align:center;padding:0}
+ .data-table.sched.stk td[data-l]::before{text-align:center;white-space:nowrap;letter-spacing:-.4px;font-weight:700}
+ .data-table.sched.stk td.stk-h{grid-column:1/6;text-align:left;border-bottom:0;padding:0 0 2px 2px}
+ .data-table.sched.stk td.stk-h br{display:none}
+ .data-table.sched.stk td.stk-h small{margin-left:6px}
+ .data-table.sched.stk td.r{grid-column:6/8;order:-1;text-align:right;align-self:center;padding-right:2px}
+ .data-table.sched.stk td.r[data-l]::before{display:inline;margin-right:4px}
+ .data-table.sched.stk td .sc{min-height:50px;padding:2px 0;border-radius:9px;font-size:13px;line-height:1.2}
+ .data-table.sched.stk td .sc small{font-size:11px;letter-spacing:-.3px}
+ .emp-meters{grid-template-columns:max-content minmax(0,1fr) 24px}
+ .emp-meters>span{white-space:nowrap}
+ /* 창업 설정 2~4단계에서는 단계의 입력 칸을 먼저 두고 컨설턴트 안내를 그 아래에 둔다. */
+ .startup-layout>section.panel:has(#setupForm>.form-section:first-child.st-off){display:flex;flex-direction:column}
+ .startup-layout>section.panel:has(#setupForm>.form-section:first-child.st-off)>#cs0Box{order:2;margin:14px 0 0}
+}
 /* 낮은 화면에서는 현황 띠를 고정하지 않는다. */
 @media (max-width:700px) and (orientation:portrait) and (max-height:620px){body.in-game .status-bar{position:static}body.in-game.tab-menu .status-bar,body.in-game .status-bar:has(#saveInfo.warn){position:sticky}}
 </style>
@@ -2055,7 +2074,7 @@ body.in-game #saveInfo{overflow-wrap:anywhere;min-width:0}
 })();
 
 </script>
-<script src="realism-core.js?v=316e9df8c74f35019150" integrity="sha256-12CvI4YjGK+nizxWaejrPBF3O2RAdwGh5SbDzqpFuRk="></script>
-<script src="app.js?v=316e9df8c74f35019150" integrity="sha256-+oAaW3RIGXQszUyGQVl4oXI+FOI6Cp6tGr7eXCe4gB4="></script>
+<script src="realism-core.js?v=65e1ac7fa3f3ee392df2" integrity="sha256-12CvI4YjGK+nizxWaejrPBF3O2RAdwGh5SbDzqpFuRk="></script>
+<script src="app.js?v=65e1ac7fa3f3ee392df2" integrity="sha256-3+HqIduyM231q/KcbPrRpPrqaoywQKsR6iyeoIN8mfY="></script>
 </body>
 </html>
