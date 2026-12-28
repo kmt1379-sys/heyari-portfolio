@@ -11533,7 +11533,7 @@ function webReady() {
   delete window.ssimWebProfile;
 }
 
-fetch('data/economy.json?v=316e9df8c74f35019150', {integrity:'sha256-Ub40c7FJCAErdZ97JCcah/im2HcVHTBgOdpfgFEV9t0='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=65e1ac7fa3f3ee392df2', {integrity:'sha256-Ub40c7FJCAErdZ97JCcah/im2HcVHTBgOdpfgFEV9t0='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
