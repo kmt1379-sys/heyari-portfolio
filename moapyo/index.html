@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="김민송의 개인 프로젝트 모아표. 서로 다른 양식의 엑셀과 사진을 한 표로 합치고, 포장반의 수량 250을 50으로 잘못 읽은 문제를 고친 과정입니다.">
+<title>모아표 | 김민송 작업 기록</title>
+<style>
+:root{
+  --bg:#f8f6ef;--card:#fffef9;--ink:#24231f;--mut:#555248;--line:#ccc7bb;
+  --rule:#aaa495;--dim:#efede4;--acc:#a2341c;--soft:#f7e9df;
+  --book:"Iowan Old Style",Georgia,"Noto Serif CJK KR","Noto Serif KR","NanumMyeongjo","나눔명조","AppleMyungjo","Batang","바탕",serif;
+  --sans:Pretendard,"Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 var(--sans);letter-spacing:-.012em;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
+::selection{background:#f2c6ac;color:var(--ink)}
+a{color:var(--acc);text-underline-offset:.25em;text-decoration-thickness:1px}
+a:hover{color:#7c2411}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+main,header,footer{width:min(calc(100% - 40px),1040px);margin:auto}
+header,footer,.brand,.head,.tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+header{padding:28px 0 19px;border-bottom:2px solid var(--ink)}
+.brand{font:700 28px/1.22 var(--book);letter-spacing:-.05em;text-decoration:none;color:var(--ink);gap:11px}
+.mark{display:grid;place-items:center;width:33px;height:33px;background:var(--acc);color:var(--card);outline:1px solid #fff4df;outline-offset:-4px;letter-spacing:0;font:700 22px Georgia,serif}
+.kind{border-left:1px solid var(--rule);padding-left:16px;font-size:14px;color:var(--mut)}
+header>a:last-child,footer a{margin-left:auto;font-size:13px;font-weight:700;text-decoration:none}
+header>a:last-child:hover,footer a:hover{text-decoration:underline}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{font-family:var(--book);line-height:1.42;letter-spacing:-.045em}
+.intro{padding:32px 0 31px;display:grid;grid-template-columns:30% 1fr;align-items:center;gap:22px}
+h1{font-size:clamp(38px,5vw,56px);line-height:1.22}
+.intro small{display:block;margin-top:8px;color:var(--mut);font-size:13px}
+.intro p{max-width:42em;font-size:16px;line-height:1.83}
+section{padding:28px 0 34px;border-top:1px solid var(--rule)}
+h2{font-size:clamp(23px,2.5vw,29px)}
+.head{align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.minor,figcaption,footer,.tip{font-size:13px;color:var(--mut)}
+.lead{max-width:54em}
+fieldset{position:relative;padding:0;margin:17px 0 0;border:0;min-width:0}
+.tools{gap:6px;margin-bottom:11px}
+.tools span{font-size:13px;color:var(--mut);margin-right:8px}
+.tools input,legend,.hidden{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.tools label{display:inline-flex;align-items:center;justify-content:center;padding:6px 14px;font-weight:600;font-size:13px;cursor:pointer;background:transparent;border:1px solid var(--rule)}
+.tools label:hover{border-color:var(--acc);color:var(--acc)}
+.tools input:focus-visible+label{outline:2px solid var(--acc);outline-offset:2px}
+.tools input:checked+label{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.sheet{background:var(--card);border:1px solid var(--line);padding:18px 22px}
+.scroll{overflow-x:auto;scrollbar-width:thin;overscroll-behavior-inline:contain}
+.sheet h3{font:700 13px/1.5 var(--sans);letter-spacing:0;margin-bottom:7px}
+.sheet h3 span{font-weight:400;color:var(--mut);margin-left:7px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;line-height:1.48}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid #e1ddd1}
+th{font-weight:600;color:#454236;background:var(--dim);border-top:1px solid var(--rule)}
+td+td,th+th{border-left:1px solid #e1ddd1}
+.mapping{display:none;align-items:baseline;flex-wrap:wrap;gap:4px 15px;margin:14px 0;color:var(--mut);font-size:13px}
+.mapping strong{font-size:15px;color:var(--acc)}
+.mapping span{color:var(--ink)}
+.to{display:inline-block;margin:0 9px;font-family:var(--sans);font-weight:400}
+fieldset:has(#m0:checked) .d0,fieldset:has(#m1:checked) .d1,fieldset:has(#m2:checked) .d2,fieldset:has(#m3:checked) .d3,fieldset:has(#m4:checked) .d4{display:flex}
+fieldset:has(#m0:checked) .c0,fieldset:has(#m1:checked) .c1,fieldset:has(#m2:checked) .c2,fieldset:has(#m3:checked) .c3,fieldset:has(#m4:checked) .c4{background:var(--soft);color:#6f2111}
+fieldset:has(#m0:checked) th.c0,fieldset:has(#m1:checked) th.c1,fieldset:has(#m2:checked) th.c2,fieldset:has(#m3:checked) th.c3,fieldset:has(#m4:checked) th.c4{background:var(--acc);color:white;border-color:var(--acc)}
+.tip{margin-top:10px}
+.model,.check{display:grid;gap:clamp(25px,5vw,68px);grid-template-columns:1fr 1fr;align-items:center}
+.model>*,.check>*{min-width:0}
+p+p,.model h2+p,.check h2+p{margin-top:13px}
+.bars{margin:0;padding:0;list-style:none}
+.bars li+li{margin-top:17px}
+.bars li{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:5px;font-size:14px}
+.bars strong{font:700 22px/1.25 Georgia,serif}
+.bars strong span{font:normal 13px var(--sans);color:var(--mut)}
+.bar{grid-column:1/-1;background:#e5e0d3;height:9px}
+.bar i{display:block;background:#726d61;height:100%}
+.bars li:last-child .bar i{background:var(--acc)}
+details{margin-top:18px}
+summary{width:fit-content;cursor:pointer;font-weight:700;font-size:13px;color:var(--acc)}
+details .scroll{margin-top:11px}
+details table{font-size:13px}
+details td:not(:first-child),details th:not(:first-child){text-align:right}
+.check{align-items:start}
+.check img{display:block;width:100%;height:auto;border:1px solid var(--line)}
+figcaption{margin-top:7px}
+.check strong{color:var(--acc)}
+.end{display:grid;grid-template-columns:30% 1fr;gap:22px}
+.end p{max-width:44em}
+footer{border-top:1px solid var(--ink);padding:19px 0 44px}
+@media(max-width:760px){
+ main,header,footer{width:calc(100% - 32px)}
+ header{padding:19px 0 16px}.kind{display:none}.brand{font-size:23px}.mark{width:29px;height:29px;font-size:19px}
+ .intro,.model,.check,.end{grid-template-columns:1fr;gap:17px}
+ section,.intro{padding:23px 0}
+ .intro p{font-size:15px}.head{gap:3px}
+ .sheet{padding:13px 10px}
+ .tools span{width:100%}.tools{gap:5px}.tools label{font-size:13px;padding:7px 9px}
+ .scroll table{font-size:13px}.scroll td,.scroll th{padding:8px}
+ .mapping{margin:12px 0}.mapping strong{display:block;width:100%}
+ .check figure{max-width:540px}
+}
+@media(max-width:550px){
+ .sheet .scroll{overflow:visible}
+ .sheet table,.sheet tbody{display:block;white-space:normal}
+ .sheet thead{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px}
+ .sheet tr{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid var(--rule)}
+ .sheet td{display:flex;flex-direction:column;gap:2px;border:0;padding:6px 5px;letter-spacing:-.04em;line-height:1.35}
+ .sheet td:before{content:attr(data-name);font-size:11px;color:var(--mut)}
+ .sheet .out td[data-name="불량사유"]{grid-column:span 2}
+ .tools label{padding:6px 8px}
+}
+@media(max-width:375px){.tools label{font-size:12px;padding:7px 6px}.sheet .scroll td{font-size:12px}}
+@media print{
+ @page{size:A4;margin:13mm}
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body{background:white;font-size:13px}
+ main,header,footer{width:100%}.tools,details,header>a:last-child,footer a{display:none}
+ section,figure,fieldset{break-inside:avoid}
+ .scroll{overflow:visible}.sheet td,.sheet th{padding:6px}
+}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><span class="mark" aria-hidden="true">M</span>김민송</a>
+  <span class="kind">작업 기록</span>
+  <a href="../#tab-6">← 발주서와 케이블 라벨</a>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <h1>모아표</h1>
+      <small>개인 프로젝트　·　Windows용 1.1　·　2026. 12.</small>
+    </div>
+    <p>거래처별로 발주서와 견적서를 정리하다 보면 파일을 열 때마다 같은 뜻의 열을 다시 찾게 됩니다. 한쪽에 ‘품명’, 다른 쪽에 ‘Item’이라고 적혀 있어도 제가 ‘품목’이라고 한 번만 쓰면 두 파일을 한 표로 모아 주는 프로그램을 만들었습니다.</p>
+  </div>
+  <section aria-labelledby="example">
+    <div class="head"><h2 id="example">‘불량사유’는 어느 열에 있을까</h2><span class="minor">가상 출하검사표로 해 본 작업</span></div>
+    <p class="lead">“품번, 로트번호, 검사결과, 불량사유, 검사자 순서로 해 줘”라고 입력했습니다. 원본에는 ‘불량사유’라는 제목이 없습니다. AI가 ‘부적합 원인’을 골랐고, 저는 그 아래 적힌 ‘가공 치수 초과’를 확인하고 연결을 확정했습니다.</p>
+    <fieldset>
+      <legend>출하검사표에서 원본과 비교할 열</legend>
+      <div class="tools">
+        <span>열을 골라 두 표를 비교해 보세요.</span>
+        <input type="radio" id="m0" name="col"><label for="m0">품번</label>
+        <input type="radio" id="m1" name="col"><label for="m1">로트번호</label>
+        <input type="radio" id="m2" name="col"><label for="m2">검사결과</label>
+        <input type="radio" id="m3" name="col" checked><label for="m3">불량사유</label>
+        <input type="radio" id="m4" name="col"><label for="m4">검사자</label>
+      </div>
+      <div class="sheet">
+        <h3 id="before">원본 <span>출하검사_실습.csv</span></h3>
+        <div class="scroll"><table aria-labelledby="before">
+          <thead><tr><th class="c1" scope="col">LOT No.</th><th scope="col">검사일자</th><th class="c2" scope="col">합격 여부</th><th class="c0" scope="col">품목코드</th><th class="c4" scope="col">검사 담당자</th><th class="c3" scope="col">부적합 원인</th></tr></thead>
+          <tbody>
+            <tr><td data-name="LOT No." class="c1">LOT-607</td><td data-name="검사일자">2026-12-01</td><td data-name="합격 여부" class="c2">합격</td><td data-name="품목코드" class="c0">000170</td><td data-name="검사 담당자" class="c4">검수1팀</td><td data-name="부적합 원인" class="c3">해당 없음</td></tr>
+            <tr><td data-name="LOT No." class="c1">LOT-608</td><td data-name="검사일자">2026-12-02</td><td data-name="합격 여부" class="c2">불합격</td><td data-name="품목코드" class="c0">000171</td><td data-name="검사 담당자" class="c4">검수2팀</td><td data-name="부적합 원인" class="c3">가공 치수 초과</td></tr>
+            <tr><td data-name="LOT No." class="c1">LOT-609</td><td data-name="검사일자">2026-12-03</td><td data-name="합격 여부" class="c2">합격</td><td data-name="품목코드" class="c0">000172</td><td data-name="검사 담당자" class="c4">검수2팀</td><td data-name="부적합 원인" class="c3">해당 없음</td></tr>
+          </tbody>
+        </table></div>
+        <div aria-live="polite">
+          <div class="mapping d0"><strong>품목코드<span class="to">→</span>품번</strong>기본 규칙으로 연결했습니다. 앞자리 0이 사라지지 않게 문자로 저장했습니다.</div>
+          <div class="mapping d1"><strong>LOT No.<span class="to">→</span>로트번호</strong>AI 추천을 확인했습니다. 원본 첫 번째 열을 결과의 두 번째로 옮겼습니다.</div>
+          <div class="mapping d2"><strong>합격 여부<span class="to">→</span>검사결과</strong>AI 추천을 확인했습니다. LOT-608의 불합격이 그대로 남았습니다.</div>
+          <div class="mapping d3"><strong>부적합 원인<span class="to">→</span>불량사유</strong>AI 추천을 확인했습니다. 원본 여섯 번째 열을 결과의 네 번째로 옮겼습니다.</div>
+          <div class="mapping d4"><strong>검사 담당자<span class="to">→</span>검사자</strong>AI 추천을 확인했습니다. 담당자란에 적힌 팀 이름을 그대로 가져왔습니다.</div>
+        </div>
+        <h3 id="after">저장한 엑셀 <span>통합 시트</span></h3>
+        <div class="scroll"><table class="out" aria-labelledby="after">
+          <thead><tr><th scope="col" class="c0">품번</th><th scope="col" class="c1">로트번호</th><th scope="col" class="c2">검사결과</th><th scope="col" class="c3">불량사유</th><th scope="col" class="c4">검사자</th></tr></thead>
+          <tbody>
+            <tr><td data-name="품번" class="c0">000170</td><td data-name="로트번호" class="c1">LOT-607</td><td data-name="검사결과" class="c2">합격</td><td data-name="불량사유" class="c3">해당 없음</td><td data-name="검사자" class="c4">검수1팀</td></tr>
+            <tr><td data-name="품번" class="c0">000171</td><td data-name="로트번호" class="c1">LOT-608</td><td data-name="검사결과" class="c2">불합격</td><td data-name="불량사유" class="c3">가공 치수 초과</td><td data-name="검사자" class="c4">검수2팀</td></tr>
+            <tr><td data-name="품번" class="c0">000172</td><td data-name="로트번호" class="c1">LOT-609</td><td data-name="검사결과" class="c2">합격</td><td data-name="불량사유" class="c3">해당 없음</td><td data-name="검사자" class="c4">검수2팀</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <p class="tip">이 예제에서 모델에 보낸 내용은 요청문과 열 제목뿐입니다. 엑셀을 다시 열어 보니 품번 000171의 앞자리 0도 남아 있었습니다.</p>
+    </fieldset>
+  </section>
+  <section aria-labelledby="test">
+    <div class="model">
+      <div>
+        <h2 id="test">어느 모델에 맡길지 정한 과정</h2>
+        <p>생산일보와 견적 대장 등 가상 양식 8개를 만들고, 필요한 열 43개가 어디에 있는지 먼저 적어 뒀습니다. 제목이 같거나 제가 등록해 둔 표현이면 기본 규칙으로 찾습니다. 나머지는 제 장비에서 로컬 AI 모델 두 가지를 번갈아 사용해 찾았습니다.</p>
+        <p>이번에는 GPT-OSS를 썼을 때 43개가 모두 맞아 엑셀의 열을 찾는 일에 쓰기로 했습니다. 사진 속 글씨를 읽는 일은 이미지 입력을 지원하는 Qwen에 맡겼습니다.</p>
+      </div>
+      <div>
+        <ol class="bars" aria-label="같은 43개 열을 연결해 미리 적은 답과 일치한 개수">
+          <li>기본 규칙<strong>19 <span>/ 43</span></strong><span class="bar" aria-hidden="true"><i style="width:44.186%"></i></span></li>
+          <li>기본 규칙 + Qwen2.5-VL 7B<strong>34 <span>/ 43</span></strong><span class="bar" aria-hidden="true"><i style="width:79.07%"></i></span></li>
+          <li>기본 규칙 + GPT-OSS 120B<strong>43 <span>/ 43</span></strong><span class="bar" aria-hidden="true"><i style="width:100%"></i></span></li>
+        </ol>
+        <p class="tip">원본에 없는 송장번호 한 칸을 비워 둔 경우도 정답에 포함했습니다.</p>
+      </div>
+    </div>
+    <details>
+      <summary>양식 8개를 각각 어떻게 읽었는지 보기</summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="양식별 열 연결 결과">
+        <table>
+          <thead><tr><th scope="col">가상 양식</th><th scope="col">대상 열</th><th scope="col">기본 규칙</th><th scope="col">규칙 + Qwen</th><th scope="col">규칙 + GPT-OSS</th></tr></thead>
+          <tbody>
+            <tr><td>생산일보</td><td>5</td><td>1</td><td>4</td><td>5</td></tr>
+            <tr><td>출하 전 품질검사</td><td>5</td><td>1</td><td>2</td><td>5</td></tr>
+            <tr><td>견적 발송 대장</td><td>6</td><td>3</td><td>6</td><td>6</td></tr>
+            <tr><td>창고별 자재 현황</td><td>6</td><td>4</td><td>4</td><td>6</td></tr>
+            <tr><td>직원 연차 현황</td><td>6</td><td>3</td><td>6</td><td>6</td></tr>
+            <tr><td>학생 성적표</td><td>5</td><td>2</td><td>5</td><td>5</td></tr>
+            <tr><td>택배 발송 내역</td><td>5</td><td>3</td><td>3</td><td>5</td></tr>
+            <tr><td>설비 수리 이력</td><td>5</td><td>2</td><td>4</td><td>5</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+  <section aria-labelledby="reading" class="check">
+    <div>
+      <h2 id="reading">테이프 수량 250이 50으로 나왔습니다</h2>
+      <p>자재 신청서 예제를 만들면서 포장반의 테이프 수량을 250으로 적었습니다. 사진을 읽힌 뒤 보니 수량 앞의 2가 빠져 있었습니다. 다른 표에서는 한 줄의 품번이 윗줄의 수량에 섞였습니다.</p>
+      <p>모델에 보낼 이미지 크기를 조절했습니다. 사진을 읽을 때는 원래 순서대로 표를 옮기고, 원하는 열을 고르는 일은 그 뒤에 하도록 나눴습니다.</p>
+      <p>두 표를 각각 PNG와 JPEG로 만들고 같은 표를 두 쪽짜리 PDF로도 저장했습니다. 제목까지 108칸을 원본과 대조해 보니 <strong>처음에는 19칸이 달랐습니다. 같은 자료로 다시 시험했을 때는 108칸 모두 원본과 일치했습니다.</strong></p>
+      <p>새 문서를 읽으면 또 틀릴 수 있습니다. 숫자가 일정하게 정렬된 열은 Windows 문자 인식으로도 읽어 두 결과가 다르면 표시합니다. 값을 고칠 때 원본을 바로 띄워 볼 수 있게 했습니다.</p>
+    </div>
+    <figure>
+      <a href="material.png" aria-label="가상 자재 신청서 원본 크게 보기"><img src="material.png" alt="가상 자재 신청서. 세 번째 데이터 행에 포장반, 수량 250, 테이프, 개수 10이 적혀 있습니다." width="1480" height="900" loading="lazy"></a>
+      <figcaption>시험에 쓴 자재 신청서입니다. 세 번째 줄의 수량과 개수를 다르게 적었습니다. <a href="material.png">원본 크게 보기</a></figcaption>
+    </figure>
+  </section>
+  <section class="end">
+    <h2>저장한 뒤 다시 확인한 것</h2>
+    <p>엑셀과 CSV에 자재 신청서와 보급품 출고표 이미지 두 장을 더해 파일 네 개를 합쳤습니다. 결과는 16행이었습니다. 나중에 수량 하나를 다시 확인할 때 처음부터 파일을 뒤지지 않도록 원본 파일명과 행 번호, 어떤 열을 골랐는지까지 별도 시트에 남겼습니다.</p>
+  </section>
+</main>
+<footer>
+  <span>김민송　·　2026년 12월 28일 가상 자료로 시험</span>
+  <a href="../#tab-6">← 발주서와 케이블 라벨</a>
+</footer>
+</body>
+</html>

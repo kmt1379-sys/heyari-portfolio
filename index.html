@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>김민송 포트폴리오 | 선박 전기공사, HeyARI, 창업 시뮬레이터</title>
-<meta name="description" content="선박 전기공사 현장에서 진행한 발주 검수와 케이블 라벨 제작, 개인 프로젝트 HeyARI와 창업 시뮬레이터의 설계·검증 기록입니다.">
+<title>김민송 포트폴리오 | 선박 전기공사, 모아표, HeyARI, 창업 시뮬레이터</title>
+<meta name="description" content="선박 전기공사 현장에서 진행한 발주 검수와 케이블 라벨 제작, 개인 프로젝트 모아표, HeyARI, 창업 시뮬레이터의 설계·검증 기록입니다.">
 <style>
 :root{
   --bg:#F4F7FA; --card:#FFFFFF; --ink:#1B2430; --navy:#173A5E; --navy2:#22496F;
@@ -263,7 +263,7 @@ tr.hl:hover td{background:#EAF4FF}
 .lb figcaption{color:#DCE8F4;font-size:13px;text-align:center}
 
 /* ── hero summary ── */
-.hero-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 2px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.33fr) repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 2px}
 .hero-card{display:flex;flex-direction:column;gap:3px;text-decoration:none;color:#EAF1F8;
   background:rgba(234,241,248,.07);border:1px solid rgba(220,232,244,.22);border-radius:12px;
   padding:12px 13px;transition:.16s}
@@ -375,7 +375,7 @@ img {max-width:100%}
 .hash {color:var(--mut);font-size:15px;line-height:1.75;margin:14px 0 21px}
 .hero-grid {gap:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);margin:0;padding:19px 0}
 .hero-grid .hero-card {
-  background:none;border:0;padding:0 24px;gap:6px;color:var(--ink);transition:color .15s
+  background:none;border:0;padding:0 16px;gap:6px;color:var(--ink);transition:color .15s
 }
 .hero-grid .hero-card+.hero-card {border-left:1px solid var(--line)}
 .hero-grid .hero-card:first-child {padding-left:0}
@@ -564,12 +564,17 @@ footer {border-top-color:var(--ink)}
       <h1 class="logo" style="margin:0"><span class="mark">M</span>김민송</h1>
 <div class="sub">포트폴리오</div>
 </div>
-<p class="hash">선박 전기공사 현장에서 배전반 결선과 자재 발주를 맡고 있습니다. 현장에서 개선한 업무와 개인적으로 개발한 HeyARI, 창업 시뮬레이터를 소개합니다.</p>
+<p class="hash">선박 전기공사 현장에서 배전반 결선과 자재 발주를 맡고 있습니다. 현장에서 개선한 업무와 개인적으로 개발한 모아표, HeyARI, 창업 시뮬레이터를 소개합니다.</p>
 <div class="hero-grid">
 <a class="hero-card" href="#tab-6" data-goto="6">
   <div class="v">전기자재 발주와 라벨 제작</div>
   <div class="d">견적과 발주 물량을 규격별로 대조하고, 손으로 작성한 케이블 목록을 인쇄용 라벨로 변환했습니다.</div>
   <div class="go">현장 자료와 검수 기준 →</div>
+</a>
+<a class="hero-card" href="moapyo/">
+  <div class="v">모아표</div>
+  <div class="d">엑셀과 사진, PDF를 한 표로 모으는 도구를 만들었습니다. 로컬 AI가 수량 250을 50으로 읽은 오류를 고쳤습니다.</div>
+  <div class="go">원본과 결과 비교하기 →</div>
 </a>
 <a class="hero-card" href="#tab-1" data-goto="1">
   <div class="v">HeyARI</div>
@@ -666,6 +671,12 @@ footer {border-top-color:var(--ink)}
 <a href="assets/windows_checks.json" target="_blank" rel="noopener noreferrer">시험 기록 파일 ↗</a>
 </details>
   <p class="note">원본 크기로 보기　<a href="assets/order_review_masked.png" target="_blank" rel="noopener noreferrer">검수 기록 30·33행 ↗</a>　·　<a href="assets/order_summary_masked.png" target="_blank" rel="noopener noreferrer">협력사별 원장 ↗</a>　·　<a href="assets/bom_list_masked.png" target="_blank" rel="noopener noreferrer">구매 목록 ↗</a>　·　<a href="assets/order_app_v3_4_import.png?v=3.4-1" target="_blank" rel="noopener noreferrer">발주정리 3.4 시제품 ↗</a></p>
+
+<h3 class="story-head">모아표로 서로 다른 양식의 표 합치기</h3>
+<p class="story">발주서 외에 출하검사표나 생산일보도 같은 방식으로 정리하고 싶었습니다. 원하는 열 이름과 순서만 적으면 엑셀, CSV, 사진, PDF에서 해당 열을 찾아 엑셀 한 파일로 모아 주는 ‘모아표’를 만들었습니다.</p>
+<p class="story">가상 양식 8개로 시험했습니다. 미리 정한 43개 항목 중 기본 규칙만 썼을 때는 19개가 정답과 일치했습니다. 규칙으로 찾지 못한 열을 로컬 AI에 맡기자 43개가 모두 맞았습니다. 원본에 없는 송장번호를 비워 둔 경우도 포함했습니다.</p>
+<p class="story">사진과 PDF는 원본과 한 칸씩 대조했습니다. 처음에는 108칸 중 19칸이 달랐습니다. 이미지 크기를 조절하고 원래 순서대로 표를 읽은 뒤에 열을 고르도록 바꿨습니다. 같은 자료로 다시 시험했을 때는 108칸 모두 원본과 일치했습니다.</p>
+<p class="story"><a href="moapyo/">출하검사표 원본과 통합 결과 비교하기 →</a></p>
 </section>
 <section class="panel" id="tab-1" role="tabpanel" aria-labelledby="t1">
 <div class="sec-head"><h2>HeyARI 계좌 관리와 주문 처리</h2></div>
