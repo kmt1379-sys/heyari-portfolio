@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
-<meta name="game-build" content="65e1ac7fa3f3ee392df2">
+<meta name="game-build" content="ae0161920413e2f229fd">
 <title>창업 시뮬레이터</title>
 <meta name="claude:search" content="한국 창업 시뮬레이션 게임. 자본금·대출·금리를 정하고 2026년 12월 실제 임대료·세금·4대보험 수치로 카페·한식·치킨·분식·중식·일식·양식·버거·제과점·주점·강아지 카페 11개 업종 중 하나를 차립니다. 시간대별 손님 흐름, 재고 발주와 마케팅, 메뉴 가격과 원가, 편의시설, 근무조, 이력서와 면접, 손님과의 대화, 감정을 가진 AI 직원과 돌발 사건, 3년 목표와 폐업 규칙이 있는 경영 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1327,6 +1327,191 @@ body.in-game .save-indicator:has(.warn) .status-dot{background:#ffd9c9}
 }
 /* 낮은 화면에서는 현황 띠를 고정하지 않는다. */
 @media (max-width:700px) and (orientation:portrait) and (max-height:620px){body.in-game .status-bar{position:static}body.in-game.tab-menu .status-bar,body.in-game .status-bar:has(#saveInfo.warn){position:sticky}}
+/* 글씨 크기는 표시 설정이다. 선택한 항목은 색과 표식, aria-pressed로 구별한다. */
+#reading{display:inline-flex;align-items:stretch;flex:none;gap:3px;padding:3px;background:#fff4df;border:1px solid #865330;border-radius:14px}
+#reading button{appearance:none;border:0;border-radius:10px;padding:5px 10px;min-height:40px;cursor:pointer;background:none;color:#512d1a;font:700 1rem/1.3 var(--font-body);white-space:nowrap}
+#reading [data-size=large]{font-size:1.125rem;font-weight:800}
+#reading [aria-pressed=true]{background:#653419;color:white}
+#reading [aria-pressed=true]::before{content:"";display:inline-block;width:.45em;height:.45em;border:solid currentColor;border-width:0 0 3px 3px;transform:translateY(-.15em) rotate(-45deg);margin-right:.45em}
+#reading button:focus-visible{outline:3px solid #11589b;outline-offset:2px}
+@media(max-width:700px) and (orientation:portrait){
+ body:not(.in-game) .header-inner{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px 4px}
+ body:not(.in-game) .header-actions{display:contents}
+ body:not(.in-game) .header-actions>.button{grid-column:span 2;min-height:44px;padding:4px;white-space:normal}
+ body:not(.in-game) .brand{grid-column:1/4;min-width:0;justify-content:center}
+ body:not(.in-game) .brand-title{white-space:normal;overflow:visible;word-break:keep-all}
+ body:not(.in-game) .brand-logo{display:none}
+ #reading{grid-column:4/7;justify-self:end;max-width:100%}
+ #reading button{padding:4px 6px;min-height:44px;white-space:normal;word-break:keep-all}
+ body.in-game:not(.tab-menu) #reading{display:none}
+ body.in-game.tab-menu .status-bar{position:sticky;top:0;max-height:45dvh;overflow-y:auto}
+ body.in-game.tab-menu .status-inner{gap:0}
+ body.in-game.tab-menu .status-inner>:is(.status-item,.speed-control),body.in-game.tab-menu .status-inner::before,body.in-game.tab-menu .status-inner::after{display:none}
+ body.in-game.tab-menu #reading{margin:2px auto}
+ body.in-game.tab-menu .header-actions{justify-content:center;align-items:stretch}
+ body.in-game.tab-menu #tabs{max-height:calc(100dvh - var(--vit-h,100px) - var(--top-h,140px) - 8px)}
+}
+
+/* 큰 글씨에서만 고정 높이를 풀고 본문, 설명, 제목의 위계를 유지한다. */
+html[data-reading=large]{
+ --text:#302117;--text-secondary:#503725;--text-muted:#624733;
+ --danger:#9b231b;--success:#205f38;--blue:#204f7c;--warning:#724305;
+ --read-body:1.1875rem;--read-label:1.0625rem;--read-small:1rem;
+ --font-display:var(--font-body);
+}
+html[data-reading=large] body{
+ font-size:var(--read-body);font-weight:600;line-height:1.65;letter-spacing:normal;
+ word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums
+}
+html[data-reading=large] :is(#setup,#game,#mbox,#sheet,#profileDialog,.v2-dialog,#vitPop,#vitHud) :where(p,li,dd,dt,td,blockquote,summary,label,.talk-log,.modal-body,.form-label,.section-body,.bubble,.choice,.real-card,.lab-box,.notice,.tip,.message,.desc){
+ font-size:var(--read-body);font-weight:600;line-height:1.6;letter-spacing:normal
+}
+html[data-reading=large] :is(#setup,#game,#mbox,#sheet,#profileDialog,.v2-dialog,#vitPop,#vitHud) :where(small,time,th,.muted,.small,.note,.sub,.hint,.tag,.panel-description,.stat-title,.talk-who,.stat-comparison,.event-log,.location-preview,.form-hint,.hq-disclaimer,.unit,.meta,.badge,.brief-btn,.modal-kicker,.st-foot){
+ font-size:var(--read-label);font-weight:600;line-height:1.55;letter-spacing:normal;white-space:normal;overflow-wrap:anywhere
+}
+html[data-reading=large] :is(#setup,#game,#mbox,#sheet,#profileDialog,.v2-dialog,#vitPop) :where(h2,h3,.panel-heading,.section-title,.modal-title,.sheet-title,.store-name,.form-section-title){
+ font-size:1.4375rem;font-weight:800;letter-spacing:normal;line-height:1.4;white-space:normal;overflow-wrap:anywhere
+}
+html[data-reading=large] :is(#game,#setup,#mbox,#sheet,.v2-dialog,#profileDialog,#vitHud,.game-header,#vitPop) :where(.button,.st-btn,.choice,.segmented button,.st-pill,summary,.v2-btn,button[data-t],.sc,select,input:not([type=checkbox],[type=radio],[type=range]),textarea){
+ font-size:var(--read-body);font-weight:700;letter-spacing:normal;line-height:1.4;min-height:48px;height:auto;max-width:100%
+}
+html[data-reading=large] :is(.button,.choice,.st-btn span,.segmented button,.st-pill,.st-pill b,.st-nav button,.st-nav button span,.sc,.v2-btn,.data-table td,.data-table th,.store-name,.stat-value,.store-info,.stat-title,.tag,.form-label,.status-detail,.save-indicator,#saveInfo){
+ white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-overflow:clip
+}
+html[data-reading=large] :is(.form-field,.input-group,.segmented,.choice,.lab-box,.emp-card,.data-table.stk td,.panel-header>div,.st-pill,.stat-card,.button>span,.vit-acts,select,input){min-width:0}
+html[data-reading=large] :is(.button,button,select,input,textarea,summary,[tabindex]):focus-visible{outline:3px solid #125585;outline-offset:2px}
+html[data-reading=large] :is(.button.button-primary,.start-game-button,#stTitle .st-btn.primary,.st-nav button[aria-selected=true],#vitNav button[aria-pressed=true],#tabs [role=tab][aria-selected=true],.v2-btn.hot){
+ background:#a34206;border-color:#77300b;color:white;text-shadow:none
+}
+html[data-reading=large] :is(.segmented,.panel-header,.choice,.st-bar-in,.speed-control,.sheet-foot,.modal-actions,.form-actions,.row){flex-wrap:wrap}
+html[data-reading=large] .segmented button{flex:1 1 7em;padding:7px}
+html[data-reading=large] :is(.form-grid,.office-grid,.own-grid){grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+html[data-reading=large] .st-bar{position:static}
+html[data-reading=large] .st-pill{flex:1 1 14rem}
+html[data-reading=large] .st-pill b{font-size:1.2rem}
+html[data-reading=large] body.art43 #stTitle .st-sign{width:min(100%,620px);max-width:100%;padding:0;margin:0;display:block;aspect-ratio:auto}
+html[data-reading=large] body.art43 .st-sign{background-position:top center;background-size:100% auto}
+html[data-reading=large] body.art43 #stTitle .st-sign h2.startup-title{display:grid;place-items:center;width:100%;aspect-ratio:900/287;margin:0;padding:8% 4% 0;font-size:clamp(1.75rem,9vw,3.65rem);letter-spacing:0;white-space:normal}
+html[data-reading=large] body.art43 #stTitle .st-sign p{position:static;transform:none;max-width:100%;width:fit-content;margin:6px auto 0;padding:5px 9px;font-size:var(--read-label);line-height:1.45;letter-spacing:normal;white-space:normal}
+html[data-reading=large] #stTitle .st-btn,html[data-reading=large] #profileOpen{min-height:56px;font-size:1.25rem}
+html[data-reading=large] #stTitle .st-btn span{overflow:visible}
+html[data-reading=large] #profileOpen b{font-size:var(--read-small)}
+html[data-reading=large] #profileDialog :is(button,input){font-size:var(--read-body);font-weight:700;min-height:48px}
+html[data-reading=large] #profileDialog :is(p,small,b,span){font-size:var(--read-label);line-height:1.45}
+html[data-reading=large] :is(.st-foot,.st-nav button,.st-pill small,#stNav button em,.game-header .button,.game-header .save-indicator){font-size:var(--read-label);line-height:1.4}
+html[data-reading=large] .st-nav button{min-height:52px}
+html[data-reading=large] body.in-game .side-col>.panel{flex-shrink:0}
+html[data-reading=large] .table-wrap{min-width:0;max-width:100%;overflow-x:auto}
+html[data-reading=large] :is(#setup,#game,#sheet,#mbox) .data-table:not(.stk) :is(th,td.r){white-space:nowrap}
+html[data-reading=large] .data-table:not(.stk) td{min-width:4.5em}
+/* 작은 고정 글꼴을 쓰던 선택지, 금액, 상태 표시도 확대한다. */
+html[data-reading=large] :is(#setup,#game,#sheet,#mbox) :where(.v2-tape,.v2-start>*,.v2-chapters button,.v2-chapters button span,.v2-choice i,.v2-choice b,.v2-note,.pick-card span,.input-suffix,.budget-group-title,.budget-balance span,.assume,.loan-facts span,.loan-facts b,.loan-facts em,.mk-star,.mk-r,.mk-pick button b,.rh-tabs button,.rh-seg>*,.rg-sort button,.legend-item,.lab-head b,.me-kind em,.lab-scale span,.rank,.emp-detail h4,.linkish,.iv-when>*,.iv-who>*,.iv-badge,.iv-badge b,.cand-row i,.cand-row b,.of-s,.fp-summary,.fp-state,.rh-n,.link){
+ font-size:var(--read-small);font-weight:600;line-height:1.45;letter-spacing:normal;white-space:normal
+}
+html[data-reading=large] :is(#setup,#game,#sheet,#mbox) :where(.sub-title,td>b,.pick-card span,.v2-choice b,.lab-head>b,.v2-start b){font-size:var(--read-label);font-weight:800}
+html[data-reading=large] :is(.pick-card,.rh-tabs button,.rh-seg button,.rg-sort button,.v2-chapters button,.linkish){min-height:44px;height:auto}
+html[data-reading=large] :is(.v2-start,.rh-tabs,.rh-seg,.loan-facts,.stage-dots,.iv-who,.lab-scale){flex-wrap:wrap}
+html[data-reading=large] .stage-dots i{width:1.7em;height:1.7em;font-size:var(--read-small)}
+html[data-reading=large] #game .coverage{overflow-x:auto;height:auto;min-height:5rem}
+html[data-reading=large] #game .cov{min-width:1.55em}
+html[data-reading=large] #game .cov span{font-size:var(--read-small)}
+html[data-reading=large] .mk-pick{grid-template-columns:repeat(auto-fit,minmax(min(100%,5.25rem),1fr))}
+html[data-reading=large] .rg-row{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))}
+html[data-reading=large] #game :is(.sum-pills span,.linkbtn,.lab-head,.emp-role,.emp-pay,.emp-meters,.meters,.ed-head span,.ed-title,.scene-legend,.scene-legend span,.stat-comparison){font-size:var(--read-small);line-height:1.45;letter-spacing:normal}
+html[data-reading=large] #game :is(.emp-name,.ed-head b,.stat-value){font-size:var(--read-body);font-weight:800}
+html[data-reading=large] #game .linkbtn{min-height:44px}
+html[data-reading=large] .data-table:not(.stk) td.r{min-width:5.5em}
+html[data-reading=large] #game .data-table td.r .price-input{width:9em}
+html[data-reading=large] .emp-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+html[data-reading=large] .meters{grid-template-columns:5em minmax(0,1fr)}
+html[data-reading=large] .emp-meters{grid-template-columns:4em minmax(0,1fr) 2.5em}
+html[data-reading=large] #panel .button{flex-shrink:0}
+html[data-reading=large] .sum-pills span{flex-basis:11rem}
+html[data-reading=large] :is(.vit-pop,.sheet-foot){max-height:calc(100dvh - var(--vit-h,60px) - 24px);overflow-y:auto}
+@media(max-height:620px) and (orientation:landscape){
+ html[data-reading=large] body.in-game{overflow-y:auto}
+ html[data-reading=large] body.in-game #game{height:auto;display:block}
+ html[data-reading=large] body.in-game .status-bar{position:static}
+ html[data-reading=large] body.in-game .header-actions{flex-wrap:wrap;max-width:100%}
+ html[data-reading=large] body.in-game :is(#helpBtn,#backupBtn,.save-indicator){display:inline-flex}
+ html[data-reading=large] body.in-game .game-layout{height:auto;grid-template-rows:auto auto;grid-template-columns:8rem minmax(0,1fr);grid-template-areas:"nav phase" "nav scene" "nav side";align-items:start}
+ html[data-reading=large] body.in-game.v-tab .game-layout{grid-template-areas:"nav panel"}
+ html[data-reading=large] body.in-game #tabs{position:sticky;top:0;max-height:calc(100dvh - var(--vit-h,60px));overflow-y:auto}
+ html[data-reading=large] body.in-game #phaseBar{max-height:none}
+ html[data-reading=large] body.in-game .store-scene-panel>.panel-header{position:static;justify-content:flex-end}
+ html[data-reading=large] body.in-game #scene{height:auto;min-height:14rem}
+ html[data-reading=large] body.in-game #panel{flex:auto}
+ html[data-reading=large] body.in-game .management-column .panel{flex:auto}
+}
+html[data-reading=large] body.in-game .status-inner{overflow:visible;gap:5px;flex-wrap:wrap}
+html[data-reading=large] body.in-game .status-item{max-width:100%;min-width:0;white-space:normal;flex-wrap:wrap}
+html[data-reading=large] body.in-game :is(.status-value,#tDate){font-size:var(--read-body);font-weight:800;line-height:1.35}
+html[data-reading=large] body.in-game :is(#tTime,.save-indicator,.header-actions .button,.status-label){font-size:var(--read-small);font-weight:700;line-height:1.4}
+html[data-reading=large] body.in-game .header-actions .button{min-height:44px}
+html[data-reading=large] body.in-game .status-item.date-status{flex-wrap:wrap}
+html[data-reading=large] body.in-game #tTime{max-width:none}
+html[data-reading=large] body.in-game #speed button{min-width:44px;min-height:44px}
+html[data-reading=large] body.in-game #tabs [role=tab]{font-size:var(--read-label);white-space:normal;line-height:1.35;min-height:48px}
+html[data-reading=large] body.in-game #tabs [role=tab] span{white-space:normal;overflow:visible}
+html[data-reading=large] .data-table.stk td[data-l]::before{font-size:var(--read-small);line-height:1.35;letter-spacing:normal;font-weight:700;color:var(--text-secondary)}
+html[data-reading=large] .vit-hud :is(.vit-i,.vit-v,.vit-ph,.vit-duty,.vit-acts .button,#vitNav button,#vitTabs,#vitSpeed){font-size:var(--read-small);line-height:1.3;letter-spacing:0;font-weight:700}
+html[data-reading=large] #vitHud .vit-acts .button{min-height:46px;font-size:var(--read-label)}
+html[data-reading=large] .vit-hud{flex-wrap:wrap}
+html[data-reading=large] :is(.vit-v,.vit-acts){min-width:0;flex-wrap:wrap}
+html[data-reading=large] #mbox :is(.choice small,.choice span){white-space:normal;line-height:1.45;font-size:var(--read-label)}
+html[data-reading=large] :is(.modal-body,.modal-content,.sheet-body,.sheet-card,.sheet-foot,#mbox){overflow-wrap:anywhere}
+@media(min-width:741px){
+ html[data-reading=large] #stTitle{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px 14px;padding:32px 3% 15px;align-content:center}
+ html[data-reading=large] #stTitle :is(.st-sign,.st-menu,.st-card,.st-foot,#v2Post){position:relative;inset:auto;transform:none;max-width:100%;margin:0}
+ html[data-reading=large] #stTitle :is(.st-sign,.st-card,.st-foot){grid-column:1/-1;justify-self:center}
+ html[data-reading=large] #stTitle .st-menu{width:min(100%,390px);align-self:center}
+ html[data-reading=large] #stTitle #v2Post{width:min(100%,420px);align-self:center;justify-self:end}
+}
+@media (max-width:700px) and (orientation:portrait){
+ html[data-reading=large] body:not(.in-game) .brand-title{font-size:1.0625rem;white-space:normal;overflow:visible;line-height:1.4;letter-spacing:normal}
+ html[data-reading=large] body:not(.in-game) .header-actions .button{font-size:var(--read-small);min-height:44px}
+ html[data-reading=large] #stTitle{gap:16px;padding-inline:8px}
+ html[data-reading=large] .st-bar-in,html[data-reading=large] #stNav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ html[data-reading=large] .st-bar-in .st-pill{align-items:center;text-align:center;padding:5px 3px}
+ html[data-reading=large] .st-bar-in :is(.st-back,.st-rh){font-size:var(--read-label);min-height:46px}
+ html[data-reading=large] #stWork .st-bar-in .st-go{font-size:var(--read-body);min-height:54px}
+ html[data-reading=large] #stNav button{flex-direction:row;flex-wrap:wrap;gap:4px;line-height:1.35;min-height:56px}
+ html[data-reading=large] .startup-layout .form-grid{grid-template-columns:minmax(0,1fr)}
+ html[data-reading=large] body.in-game:not(.tab-menu) .status-bar{position:static}
+ html[data-reading=large] body.in-game .status-inner{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:6px}
+ html[data-reading=large] body.in-game .status-inner::before{display:none}
+ html[data-reading=large] body.in-game .status-item{grid-column:span 2;flex-direction:column;align-items:center;gap:1px;padding:3px;background:#faecd9;border-radius:9px;text-align:center}
+ html[data-reading=large] body.in-game .status-item:nth-child(2),html[data-reading=large] body.in-game .status-item:nth-child(3){grid-column:span 3}
+ html[data-reading=large] body.in-game .status-item.date-status{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:0 6px;background:none;padding:0;text-align:left}
+ html[data-reading=large] body.in-game .status-label{gap:4px;font-size:var(--read-small)}
+ html[data-reading=large] body.in-game .speed-control{grid-column:1/-1;margin:0;gap:4px}
+ html[data-reading=large] body.in-game #speed button{flex:1 1 auto}
+ html[data-reading=large] body.in-game .header-actions{grid-column:1/-1;gap:4px}
+ html[data-reading=large] body.in-game .header-actions .button{flex:1 1 45%;background:#f9ead5;border-radius:9px}
+ html[data-reading=large] body.in-game.tab-menu #tabs{grid-template-columns:repeat(3,minmax(0,1fr));overscroll-behavior:contain}
+ html[data-reading=large] body.in-game #panelIdx:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-reading=large] #panelIdx button{font-size:var(--read-label);min-height:46px}
+ html[data-reading=large] .data-table.stk:not(.sched) tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-reading=large] .data-table.stk:not(.sched) td:has(button,select,input){grid-column:1/-1}
+ html[data-reading=large] .data-table.sched.stk tr{grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;padding:8px}
+ html[data-reading=large] .data-table.sched.stk td{grid-column:span 2}
+ html[data-reading=large] .data-table.sched.stk td[data-l]::before{white-space:normal}
+ html[data-reading=large] .data-table.sched.stk td.stk-h{grid-column:1/6}
+ html[data-reading=large] .data-table.sched.stk td.r{grid-column:6/-1}
+ html[data-reading=large] .data-table.sched.stk td .sc{font-size:var(--read-label);line-height:1.35;height:auto;min-height:60px}
+ html[data-reading=large] .data-table.sched.stk td .sc small{font-size:var(--read-small);letter-spacing:0}
+ html[data-reading=large] .vit-hud{grid-template-columns:repeat(5,minmax(0,1fr)) minmax(3.4rem,1.15fr);gap:4px}
+ html[data-reading=large] #vitHud .vit-v{padding:0;gap:1px;align-items:center}
+ html[data-reading=large] #vitHud .vit-i{gap:3px;white-space:nowrap}
+ html[data-reading=large] #vitHud .vit-acts{gap:3px}
+ html[data-reading=large] #vitNav button{min-height:50px;padding:3px 0;white-space:normal}
+ html[data-reading=large] #vitNav :is(.nav-ic,.nav-emo){display:none}
+ html[data-reading=large] #vitTabs{font-size:var(--read-small);min-height:50px;line-height:1.24}
+ html[data-reading=large] body.in-game .store-scene-panel>.panel-header{position:static;padding:6px 8px;justify-content:flex-end}
+ html[data-reading=large] body.in-game .store-scene-panel .panel-header .button{font-size:var(--read-label);min-height:44px}
+ html[data-reading=large] :is(.hq-grid,.daily-stats){min-width:0}
+ html[data-reading=large] .st-pill .pic{display:none}
+}
 </style>
 <style>
 .fp-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));align-items:start;gap:12px}
@@ -1389,7 +1574,12 @@ body.in-game #saveInfo{overflow-wrap:anywhere;min-width:0}
       <svg class="brand-logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="18" width="40" height="26" rx="4" fill="#fff3e2"/><path d="M2 18 8 6h32l6 12z" fill="#e8622c"/><path d="M8 18v-3m8 3v-3m8 3v-3m8 3v-3m8 3v-3" stroke="#fffdf8" stroke-width="2"/><rect x="10" y="26" width="12" height="18" rx="2" fill="#b8835d"/><rect x="26" y="26" width="13" height="10" rx="2" fill="#7293b2" opacity=".55"/></svg>
       <div><h1 class="brand-title" data-gname>창업 시뮬레이터</h1><p class="brand-subtitle">KOREAN STARTUP SIMULATOR</p></div>
     </div>
-    <div class="header-actions"><button class="button" id="helpBtn" type="button">도움말·용어</button><button class="button" id="saveBtn" type="button">저장</button><button class="button" id="backupBtn" type="button">백업</button><button class="button" id="homeBtn" type="button">처음 화면으로</button><span class="save-indicator"><span class="status-dot"></span><span id="saveInfo">자동 저장</span><span class="basis">· 수치 기준일 <b id="basisDate"></b></span></span></div>
+    <div class="header-actions">
+      <div id="reading" role="group" aria-label="글씨 크기">
+        <button type="button" data-size="normal" aria-pressed="true">일반</button>
+        <button type="button" data-size="large" aria-pressed="false">큰 글씨</button>
+      </div>
+      <button class="button" id="helpBtn" type="button">도움말·용어</button><button class="button" id="saveBtn" type="button">저장</button><button class="button" id="backupBtn" type="button">백업</button><button class="button" id="homeBtn" type="button">처음 화면으로</button><span class="save-indicator"><span class="status-dot"></span><span id="saveInfo">자동 저장</span><span class="basis">· 수치 기준일 <b id="basisDate"></b></span></span></div>
   </div>
 </header>
 
@@ -1479,7 +1669,7 @@ body.in-game #saveInfo{overflow-wrap:anywhere;min-width:0}
         </div>
         <div class="form-section">
           <div class="form-section-heading"><span class="form-step">04</span><h3>그 밖의 설정</h3></div>
-          <div class="form-grid"><div class="form-field"><label class="form-label" for="storeName">가게 이름</label><div class="input-group"><input id="storeName" value="우리 가게" maxlength="12"></div></div><div class="form-field full"><span class="form-label">사업자 유형</span><div class="segmented" id="bizType"><button type="button" data-v="general" aria-pressed="true">개인 일반과세</button><button type="button" data-v="simple" aria-pressed="false">개인 간이과세</button><button type="button" data-v="corp" aria-pressed="false">법인</button></div><p class="field-help" id="bizHint"></p></div><div class="form-field full"><span class="form-label">난이도</span><div class="segmented" id="diff"><button type="button" data-v="easy" aria-pressed="false">쉬움 (손님 2배)</button><button type="button" data-v="normal" aria-pressed="false">보통 (손님 1.5배)</button><button type="button" data-v="real" aria-pressed="true">현실 (통계 수치 그대로 · 업적 보상 없음)</button></div></div><div class="form-field full"><span class="form-label">사건 빈도</span><div class="segmented" id="evMode"><button type="button" data-v="real" aria-pressed="true">현실 (통계 빈도)</button><button type="button" data-v="many" aria-pressed="false">사건 많음 (체험용)</button></div><p class="field-help">현실: 화재·절도·식중독 등 사고가 실제 통계 빈도로 발생합니다 (예: 음식점 신고 화재 연 0.3% 수준). 사건 많음: 여러 사건을 짧은 기간에 체험하도록 빈도를 크게 높입니다. 사건별 수치와 근거는 「수치·출처」 탭에 표시합니다.</p></div><div class="form-field full"><span class="form-label">사장 근무 방식</span><div class="segmented" id="ownerWork"><button type="button" data-v="manage" aria-pressed="true">경영 전담</button><button type="button" data-v="shift" aria-pressed="false">직접 근무 허용</button></div><p class="field-help" id="ownerWorkHint"></p></div><div class="form-field full"><span class="form-label">수치 표시 방식</span><div class="segmented" id="numMode"><button type="button" data-v="show" aria-pressed="true">수치 표시</button><button type="button" data-v="observe" aria-pressed="false">관찰 모드</button></div><p class="field-help">수치 표시: 직원, 손님, 경쟁 매장의 상태를 수치로 표시합니다. 관찰 모드: 직원의 기분·스트레스·피로·숙련·충성도, 손님의 호감, 경쟁 매장의 점수를 수치 대신 낮음·보통·높음이나 관찰 내용으로 표시합니다. 컨설턴트 추천과 직원의 신뢰·친밀감은 두 방식 모두 표시합니다. 창업 후에는 바꿀 수 없습니다.</p></div><div class="form-field full"><label class="form-label" for="scenario">상황 (시나리오)</label><div class="input-group"><select id="scenario"></select></div></div><div class="form-field full"><span class="form-label">인테리어 등급</span><div class="segmented" id="interior"><button type="button" data-v="basic" aria-pressed="false">기본 (0.7배 · 공사 7일)</button><button type="button" data-v="mid" aria-pressed="true">중급 (공사 14일)</button><button type="button" data-v="premium" aria-pressed="false">고급 (1.55배 · 공사 21일)</button></div></div></div>
+          <div class="form-grid"><div class="form-field"><label class="form-label" for="storeName">가게 이름</label><div class="input-group"><input id="storeName" value="우리 가게" maxlength="12"></div></div><div class="form-field full"><span class="form-label">사업자 유형</span><div class="segmented" id="bizType"><button type="button" data-v="general" aria-pressed="true">개인 일반과세</button><button type="button" data-v="simple" aria-pressed="false">개인 간이과세</button><button type="button" data-v="corp" aria-pressed="false">법인</button></div><p class="field-help" id="bizHint"></p></div><div class="form-field full"><span class="form-label">난이도</span><div class="segmented" id="diff"><button type="button" data-v="easy" aria-pressed="false">쉬움 (손님 2배)</button><button type="button" data-v="normal" aria-pressed="false">보통 (손님 1.5배)</button><button type="button" data-v="real" aria-pressed="true">현실 (통계 수치 그대로 · 업적 보상 없음)</button></div></div><div class="form-field full"><span class="form-label">사건 빈도</span><div class="segmented" id="evMode"><button type="button" data-v="real" aria-pressed="true">현실 (통계 빈도)</button><button type="button" data-v="many" aria-pressed="false">사건 많음 (체험용)</button></div><p class="field-help">현실: 화재·절도·식중독 등 사고가 실제 통계 빈도로 발생합니다 (예: 음식점 신고 화재 연 0.3% 수준). 사건 많음: 여러 사건을 짧은 기간에 체험하도록 빈도를 크게 높입니다. 사건별 수치와 근거는 「수치·출처」 탭에 표시합니다.</p></div><div class="form-field full"><span class="form-label">사장 근무 방식</span><div class="segmented" id="ownerWork"><button type="button" data-v="manage" aria-pressed="true">경영 전담</button><button type="button" data-v="shift" aria-pressed="false">직접 근무 허용</button></div><p class="field-help" id="ownerWorkHint"></p></div><div class="form-field full"><span class="form-label">수치 표시 방식</span><div class="segmented" id="numMode"><button type="button" data-v="show" aria-pressed="true">수치 표시</button><button type="button" data-v="observe" aria-pressed="false">관찰 모드</button></div><p class="field-help">수치 표시: 직원, 손님, 경쟁 매장의 상태를 수치로 표시합니다. 관찰 모드: 직원의 기분·스트레스·피로·숙련·충성도, 손님의 호감, 경쟁 매장의 점수를 수치 대신 낮음·보통·높음이나 관찰 내용으로 표시합니다. 컨설턴트 추천과 직원의 신뢰·친밀감은 두 방식 모두 표시합니다. 창업 후에는 바꿀 수 없습니다.</p></div><div class="form-field full"><label class="form-label" for="scenario">상황 (시나리오)</label><div class="input-group"><select id="scenario"></select></div><span id="scenarioText" class="form-hint" hidden></span></div><div class="form-field full"><span class="form-label">인테리어 등급</span><div class="segmented" id="interior"><button type="button" data-v="basic" aria-pressed="false">기본 (0.7배 · 공사 7일)</button><button type="button" data-v="mid" aria-pressed="true">중급 (공사 14일)</button><button type="button" data-v="premium" aria-pressed="false">고급 (1.55배 · 공사 21일)</button></div></div></div>
         </div>
       </form>
     </section>
@@ -2074,7 +2264,7 @@ body.in-game #saveInfo{overflow-wrap:anywhere;min-width:0}
 })();
 
 </script>
-<script src="realism-core.js?v=65e1ac7fa3f3ee392df2" integrity="sha256-12CvI4YjGK+nizxWaejrPBF3O2RAdwGh5SbDzqpFuRk="></script>
-<script src="app.js?v=65e1ac7fa3f3ee392df2" integrity="sha256-3+HqIduyM231q/KcbPrRpPrqaoywQKsR6iyeoIN8mfY="></script>
+<script src="realism-core.js?v=ae0161920413e2f229fd" integrity="sha256-12CvI4YjGK+nizxWaejrPBF3O2RAdwGh5SbDzqpFuRk="></script>
+<script src="app.js?v=ae0161920413e2f229fd" integrity="sha256-IcSr8t/Z4gBZnxf+YzIb2MNUz6i3p8aNvu9dsGw67uo="></script>
 </body>
 </html>

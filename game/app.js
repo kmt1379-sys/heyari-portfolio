@@ -9,6 +9,44 @@ let ECON = null, OVR = {};
 const LS_SAVE = 'ssim.save.v2', LS_OVR = 'ssim.overrides.v1';
 // The web player and updater share a tab-fixed namespace. Offline and account builds keep their keys.
 const webProfile = window.ssimWebProfile;
+// 읽기 설정은 가게, 슬롯, 프로필과 독립적이다. 저장이 차단돼도 현재 화면은 바뀐다.
+(() => {
+  const group = document.getElementById('reading');
+  if (!group || !document.documentElement) return;
+  const key = 'ssim.reading.v1';
+  function select(size) {
+    document.documentElement.dataset.reading = size;
+    group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.size === size)));
+    showScenarioText();
+  }
+  try { if (localStorage.getItem(key) === 'large') select('large'); } catch (_) {}
+  group.addEventListener('click', ev => {
+    const button = ev.target.closest('button[data-size]');
+    if (!button) return;
+    ev.stopPropagation();
+    const size = button.dataset.size;
+    select(size);
+    try {
+      if (size === 'large') localStorage.setItem(key, size);
+      else localStorage.removeItem(key);
+    } catch (_) {}
+  });
+})();
+// 선택 상자는 긴 문장을 줄바꿈하지 않는다. 큰 글씨에서는 이름 아래에 설명을 따로 표시한다.
+function showScenarioText() {
+  const list = document.getElementById('scenario'), note = document.getElementById('scenarioText');
+  if (!note || !list?.options || !ECON) return;
+  const large = document.documentElement.dataset.reading === 'large';
+  for (const opt of list.options) {
+    const item = ECON.biz3.scenarios.find(s => s.id === opt.value);
+    if (large && item) opt.label = item.name;
+    else opt.removeAttribute('label');
+    if (opt.selected) note.textContent = large && item ? item.desc : '';
+  }
+  note.hidden = !large;
+  if (large) list.setAttribute('aria-describedby', note.id);
+  else list.removeAttribute('aria-describedby');
+}
 const profileKey = webProfile ? webProfile.key : k => k;
 const lsGet = k => { try { return webProfile?.temporary ? null : JSON.parse(localStorage.getItem(profileKey(k))); } catch (e) { return null; } };
 // 저장·복원·새 게임은 같은 쓰기 잠금을 사용한다. storage 이벤트를 받기 직전에도 원본을 대조한다.
@@ -2816,7 +2854,10 @@ function initSetup() {
     button.onclick = () => { const error = restoreShop(sv,'local'); if (error) toast(SAVE_FAILED,error); };
   }
   cloudOffer();
-  $('scenario').innerHTML = ECON.biz3.scenarios.map(x => `<option value="${x.id}">${esc(x.name)}: ${esc(x.desc)}</option>`).join(''); $('hallList').innerHTML = (lsGet(LS_RES) || []).length ? '<h3 class="section-title">지난 게임 결과</h3>' + resultTable() : '';
+  $('scenario').innerHTML = ECON.biz3.scenarios.map(x => `<option value="${x.id}">${esc(x.name)}: ${esc(x.desc)}</option>`).join('');
+  $('scenario').onchange = showScenarioText;
+  showScenarioText();
+  $('hallList').innerHTML = (lsGet(LS_RES) || []).length ? '<h3 class="section-title">지난 게임 결과</h3>' + resultTable() : '';
   $('loading').hidden = true; $('setup').hidden = false; updateQuote();
 }
 function showGame() { ensureV3(); $('setup').hidden = true; $('game').hidden = false; gmEnter(); render(true); renderTalk();
@@ -11533,7 +11574,7 @@ function webReady() {
   delete window.ssimWebProfile;
 }
 
-fetch('data/economy.json?v=65e1ac7fa3f3ee392df2', {integrity:'sha256-Ub40c7FJCAErdZ97JCcah/im2HcVHTBgOdpfgFEV9t0='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
+fetch('data/economy.json?v=ae0161920413e2f229fd', {integrity:'sha256-Ub40c7FJCAErdZ97JCcah/im2HcVHTBgOdpfgFEV9t0='}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { ECON = j; OVR = lsGet(LS_OVR) || {}; realSync(); initSetup(); webReady(); })
   .catch(err => { $('loadmsg').textContent = '수치 파일(data/economy.json)을 불러오지 못했습니다: ' + err.message; });
 let tries = 0;
 (function hookAI() { if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {}); else if (++tries < 20) setTimeout(hookAI, 500); })();
